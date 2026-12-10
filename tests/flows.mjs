@@ -169,6 +169,23 @@ ok(await ev(async () => { const t = await (await fetch("index.html", {cache: "no
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300); await ev(() => checkUpdate(false)); await p.waitForTimeout(500);
 ok(await p.isHidden("#updBar"), "サンプルでも出さない");
 
+// 13. 使えるお金の金額を隠す：表示が隠れ、設定が保存され、開き直しても隠れたまま。ほかに金額が出る所も隠す
+await p.goto(BASE); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.click("#wEmpty"); await p.waitForTimeout(200);
+await p.click("#suNext"); await p.locator("#suBank input").nth(0).fill("100000"); await p.click("#suNext");
+await p.fill("#suIncAmt", "250000"); await p.click("#suNext"); await p.click("#suCardNo"); await p.click("#suNext"); await p.click("#suNext");
+await p.click("#tHome");
+ok(/[0-9]/.test(await p.textContent("#freeAmt")), "はじめは金額を表示");
+await p.click("#hideFree");
+ok(!/[0-9]/.test(await p.textContent("#freeAmt")) && !/¥[0-9]/.test(await p.textContent("#freePerDay")), "押すと金額が隠れる");
+ok(await ev(() => JSON.parse(localStorage.getItem("kakeibo-v1")).settings.hideFree === true), "隠した設定を保存する");
+ok(await ev(() => !/¥[0-9]/.test(document.querySelector("#freeBdBody .bdRow.total").textContent)), "計算の内訳の結果も隠す");
+await p.reload(); await p.waitForTimeout(300); await p.click("#tHome");
+ok(!/[0-9]/.test(await p.textContent("#freeAmt")) && (await p.getAttribute("#hideFree", "aria-pressed")) === "true", "開き直しても隠れたまま");
+await p.click("#tAdd"); await p.fill("#amt", "100"); await p.click("#save");
+ok(!/使えるお金は残り/.test(await p.textContent("#toast")), "隠しているときは記録後のメッセージにも金額を出さない");
+await p.click("#tHome"); await p.click("#hideFree");
+ok(/[0-9]/.test(await p.textContent("#freeAmt")) && await ev(() => JSON.parse(localStorage.getItem("kakeibo-v1")).settings.hideFree === false), "もう一度押すと表示に戻り、保存される");
+
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);

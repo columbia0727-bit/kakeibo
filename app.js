@@ -473,14 +473,26 @@ function goBank(){ showTab("tAdd"); bankForm(true); setTimeout(() => { $("bankSe
 $("goBank").addEventListener("click", goBank);
 
 /* ---------- 確認：使えるお金 ---------- */
+// 「使えるお金」の金額は隠せる（人に画面を見られるときなど）。隠したかどうかは設定に保存する
+const freeHidden = () => !!S().hideFree;
+const freeYen = n => freeHidden() ? "¥ ••••••" : fmtYen(n);
+function renderHide(){
+  const h = freeHidden();
+  $("hideFree").setAttribute("aria-pressed", String(h));
+  $("hideFree").setAttribute("aria-label", h ? "金額を表示する" : "金額を隠す");
+  $("hideFreeText").textContent = h ? "表示する" : "隠す";
+  $("hideFree").classList.toggle("shut", h);
+}
+$("hideFree").addEventListener("click", () => { change(st => st.settings.hideFree = !freeHidden()); renderAll(); });
 function renderHome(){
+  renderHide();
   const f = freeMoney(), today = f.today, st = S(), noBal = !f.est.rec;
   $("freeDays").textContent = f.valid ? `${md(f.next)}まで あと${f.days}日` : "収入の予定が未設定";
   $("freeMain").hidden = noBal; $("noBal").hidden = !noBal;
   $("freeWarn").hidden = noBal || f.valid;
   $("freeWarn").textContent = "収入の予定を入れると、次の収入日まで使えるお金を計算します（いまは30日分で計算しています）。";
-  $("freeAmt").textContent = fmtYen(f.free); $("freeAmt").classList.toggle("bad", f.free < 0);
-  $("freePerDay").textContent = `1日あたり ${fmtYen(f.perDay)}`;
+  $("freeAmt").textContent = freeYen(f.free); $("freeAmt").classList.toggle("bad", f.free < 0 && !freeHidden());
+  $("freePerDay").textContent = `1日あたり ${freeYen(f.perDay)}`;
   // 計算の内訳：何から何を引いた金額か
   $("freeBd").hidden = noBal;
   if (!noBal) {
@@ -492,7 +504,7 @@ function renderHome(){
     if (st.savings.length) row("貯金用の口座", fmtYen(f.est.saving), "使えるお金には含めていません", "muted");
     row(`− ${md(last)}までの引き落とし`, fmtYen(sum(f.before, i => i.amt)), f.before.length ? f.before.map(i => `${md(i.date)} ${i.name}`).join("、") : "なし");
     if (st.save) row("− 先取り貯金", fmtYen(f.saveLeft), f.saveLeft ? (f.moved ? `毎月${fmtYen(st.save)}のうち${fmtYen(f.moved)}は移動済み` : `毎月${fmtYen(st.save)}`) : "今回の分は貯金用の口座へ移動済み");
-    row("＝ 使えるお金", fmtYen(f.free), `÷ ${f.days}日 ＝ 1日あたり ${fmtYen(f.perDay)}`, "total");
+    row("＝ 使えるお金", freeYen(f.free), `÷ ${f.days}日 ＝ 1日あたり ${freeYen(f.perDay)}`, "total");
   }
   $("fxWarn").hidden = noBal || state.fixed.length > 0;
   // 引き落とし口座の不足
@@ -509,8 +521,8 @@ function renderHome(){
     const names = [...new Set(f.afterInc.map(e => e.name))].join("・");
     $("afterK").textContent = `${md(f.next)}以降の見込み`;
     $("afterH").textContent = `1か月の収入（${names} ${fmtYen(incSum)}）が入ったあと（${md(f.next)}〜${md(addDays(f.afterEnd, -1))}）。${md(f.next)}まで、ほかに使わなかった場合の金額です`;
-    $("afterAmt").textContent = fmtYen(f.afterFree);
-    $("afterDay").textContent = `（1日 ${fmtYen(f.afterPerDay)}）`;
+    $("afterAmt").textContent = freeYen(f.afterFree);
+    $("afterDay").textContent = `（1日 ${freeYen(f.afterPerDay)}）`;
   } else $("afterBox").hidden = true;
   $("goIncome").textContent = f.valid ? "収入の予定・先取り貯金を見る ›" : "収入の予定を入れる ›";
 
@@ -955,7 +967,7 @@ function saveAdd(inBal){
   renderAll();
   // 記録したあとの「使えるお金」を一緒に出して、見に行けるようにする
   const fm = freeMoney();
-  if (fm.est.rec) msg += ` 使えるお金は残り${fmtYen(fm.free)}です。`;
+  if (fm.est.rec && !freeHidden()) msg += ` 使えるお金は残り${fmtYen(fm.free)}です。`;
   toast(msg, () => { undo(); $("amt").value = keep.amt; $("memo").value = keep.memo; $("date").value = keep.date; renderAll(); show($("saveMsg"), true, "取り消しました。入力内容を戻したので、直して記録し直せます。"); },
     fm.est.rec ? ["使えるお金を見る", () => { showTab("tHome"); showChk("now"); }] : null);
 }
@@ -2099,7 +2111,7 @@ function renderSetup(){
     const fm = freeMoney();
     if (fm.est.rec) {
       const li = el("li", "suFree");
-      li.append(el("b", "", fm.valid ? `${md(fm.next)}まで使えるお金：${fmtYen(fm.free)}` : `30日分で使えるお金：${fmtYen(fm.free)}`),
+      li.append(el("b", "", fm.valid ? `${md(fm.next)}まで使えるお金：${freeYen(fm.free)}` : `30日分で使えるお金：${freeYen(fm.free)}`),
         el("span", "", "固定費（家賃・サブスクなど）を登録すると、その分も引いて計算します。"));
       ul.appendChild(li);
     }

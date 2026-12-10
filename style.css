@@ -396,3 +396,9 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 #catsMore{margin-top:6px}
 @media (max-width:600px){ .toast{flex-wrap:wrap} .toast>span:first-child{flex:1 1 100%} .toast .tBtns{margin-left:auto} }
 .line .c.bad{color:var(--bad,#b3261e);font-weight:700}
+/* 使えるお金の金額を隠す／表示する */
+.eyeBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-top:2px;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:999px;padding:5px 12px 5px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.eyeBtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.eyeBtn .eyeShut{display:none}
+.eyeBtn.shut .eyeShut{display:inline}
+.eyeBtn.shut .eyeOpen{display:none}
