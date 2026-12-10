@@ -27,7 +27,7 @@ ok(await ev(() => state.incomes[0] && state.incomes[0].day === 31 && state.incom
 // 3. 記録する：記録・取り消し・移動・新しく作る
 await p.click("#tAdd"); await p.fill("#amt", "500"); await p.click("#save");
 ok(await ev(() => state.tx.length === 1), "支出の記録");
-await p.click("#toast button"); ok(await ev(() => state.tx.length === 0), "取り消す");
+await p.click("#toast button.undo"); ok(await ev(() => state.tx.length === 0), "取り消す");
 await p.click("#kindMove"); ok(await p.isHidden("#memoWrap"), "移動では内容欄を出さない");
 await p.fill("#amt", "3000"); await p.click("#save");
 ok(await ev(() => state.tx[0].cat === "移動" && state.tx[0].to), "移動の記録");
@@ -93,6 +93,73 @@ ok(await ev(() => {
   state.cardUses.push({id: "q", date: "2026-12-01", card: "クレジットカード", amt: 500, cat: "食費", memo: "店A", at: 1});
   const it = csvItems(); return it[0].maybe && !it[0].dup && it[1].dup;
 }), "CSV：内容が違えば要確認、同じなら登録済み");
+
+// 10. 2回目のレビューで見つかった点：口座の不足・残高記録後の過去日付・カード固定費のひも付け・月をまたぐ休日・初回表示
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
+ok(await p.isVisible("#vHome") && await p.isVisible("#freeAmt"), "サンプルは「使えるお金」から開く");
+ok(await p.isHidden("#bankForm"), "残高の入力欄はふだん閉じている");
+await p.click("#tAdd"); await p.click("#bankOpen"); ok(await p.isVisible("#bankInputs input"), "「残高を更新する」で開く");
+// 合計は足りていても、引き落とし口座が0円なら不足を出す
+ok(await ev(() => {
+  const t = todayIso(), tm = addDays(t, 1);
+  state.fixed.push({id: "t1", cat: "その他", name: "テスト引き落とし", amt: 5000, method: "メイン銀行", day: Number(tm.slice(8)), rule: "keep", from: "", to: ""});
+  state.balances.push({id: "bb", date: t, at: Date.now() - 1000, vals: {"メイン銀行": 0, "貯金口座": 0, "PayPay": 0, "交通系IC": 0, "現金": 200000}});
+  renderAll(); const f = freeMoney();
+  return f.free > 0 && f.shorts.some(i => i.name === "テスト引き落とし" && i.short === 5000);
+}), "使えるお金がプラスでも、引き落とし口座の不足を見つける");
+await p.click("#tHome");
+ok(await p.isVisible("#shortWarn") && /メイン銀行/.test(await p.textContent("#shortWarn")), "不足の注意を出す");
+ok(await p.locator("#sched .c.warn", {hasText: "不足"}).count() > 0, "引き落とし一覧にも不足を出す");
+await p.click("#shortMove"); ok(await ev(() => kind === "move" && toAcct === "メイン銀行"), "不足の口座への移動を記録できる");
+// 残高を記録したあとに、それより前の日付の支出を入れる
+await p.click("#kindOut");
+const tot0 = await ev(() => estimate(todayIso(), Date.now()).total);
+await p.fill("#date", await ev(() => addDays(todayIso(), -1))); await p.fill("#amt", "1000"); await p.click("#save");
+ok(await p.isVisible("#balAsk"), "残高の記録より前の日付なら、反映済みかを聞く");
+await p.click("#balAskYes");
+ok(await ev(() => state.tx[state.tx.length - 1].inBal === true), "反映済みの印が付く");
+ok(await ev(() => estimate(todayIso(), Date.now()).total) === tot0, "反映済みなら残高は変わらない");
+await p.fill("#date", await ev(() => addDays(todayIso(), -1))); await p.fill("#amt", "1000"); await p.click("#save"); await p.click("#balAskNo");
+ok(await ev(() => estimate(todayIso(), Date.now()).total) === tot0 - 1000, "まだなら残高から引く");
+await p.fill("#date", await ev(() => todayIso())); await p.fill("#amt", "300"); await p.click("#save");
+ok(await p.isHidden("#balAsk") && await ev(() => estimate(todayIso(), Date.now()).total) === tot0 - 1300, "今日記録した残高のあとの今日の支出は、聞かずに引く");
+ok(await ev(() => { state.balances.push({id: "b2", date: addDays(todayIso(), -2), at: Date.now() + 5, vals: {"メイン銀行": 0, "貯金口座": 0, "PayPay": 0, "交通系IC": 0, "現金": 100}}); return true; }), "");
+await p.fill("#date", await ev(() => addDays(todayIso(), -2))); await p.fill("#amt", "300"); await p.click("#save");
+ok(await p.isVisible("#balAsk"), "残高を記録した日（今日以外）と同じ日付なら聞く");
+await p.click("#balAskNo"); await ev(() => { state.balances = state.balances.filter(b => b.id !== "b2"); });
+// カード払いの固定費は、同じ金額の別の買い物では消えない。ひも付けたときだけ消える
+ok(await ev(() => {
+  const key = monthKey(todayIso()), c = "クレジットカード";
+  state.cardUses = state.cardUses.filter(u => u.amt !== 2980);
+  state.cardUses.push({id: "u1", date: todayIso(), card: c, amt: 2980, cat: "食費", memo: "関係ない買い物", at: 1});
+  const a = cardFixedPending(c, key).some(f => f.name === "スマホ");
+  state.cardUses.find(u => u.id === "u1").fx = state.fixed.find(f => f.name === "スマホ").id;
+  const b2 = !cardFixedPending(c, key).some(f => f.name === "スマホ");
+  return a && b2;
+}), "カード固定費：同じ金額の別の利用では消えず、ひも付けたら消える");
+await p.click("#kindOut"); await p.fill("#date", await ev(() => todayIso()));
+await ev(() => { state.cardUses = state.cardUses.filter(u => u.id !== "u1"); pay = "クレジットカード"; renderAddChips(); });
+await p.fill("#amt", "2980");
+ok(await p.isVisible("#fxLink"), "記録画面：同じ金額のカード固定費があれば、ひも付けるか選べる");
+// 休日の「次の平日」は月をまたいでも次の平日
+ok(await ev(() => adjustWeekday("2026-12-31", "next") === "2027-01-04" && adjustWeekday("2027-05-01", "prev") === "2027-04-30"), "次の平日・前の平日は月をまたぐ");
+ok(await ev(() => { state.fixed.push({id: "t31", cat: "その他", name: "月末払い", amt: 100, method: "メイン銀行", day: 31, rule: "next", from: "", to: ""}); return plannedOn("2027-01-04").some(x => x.name === "月末払い") && !plannedOn("2026-12-30").some(x => x.name === "月末払い"); }), "月をまたいだ予定がカレンダーに出る");
+// よく使う記録：金額がまちまちなら「前回の金額を使う」
+await p.click("#kindOut");
+const varFav = p.locator("#favChips .fav").filter({has: p.locator(".fTop .num:text-is('')")}).first();
+if (await varFav.count()) { await varFav.click(); ok(await p.isVisible("#lastAmt"), "前回の金額を使うボタン"); await p.click("#lastAmt"); ok((await p.inputValue("#amt")) !== "", "押すと前回の金額が入る"); }
+await p.fill("#date", await ev(() => addDays(todayIso(), 1))); await p.fill("#amt", "100"); await p.click("#save");
+ok(await p.locator("#toast button", {hasText: "使えるお金を見る"}).count() === 1, "記録したあと、使えるお金を見に行ける");
+
+// 11. version 3 のデータ：同じ金額の利用はひも付けとして残し、カードの確定額に請求月を付ける
+await p.goto(BASE);
+const v3 = {version: 3, settings: {accounts: ["銀行A"], cats: ["食費", "通信費"], cards: ["カードA"], cardInfo: {"カードA": {close: 0, lag: 1, pay: 27, account: "銀行A"}}, save: 0, lastExport: Date.now()},
+  tx: [{id: "p", date: "2026-11-27", memo: "請求", cat: "カード払い", card: "カードA", amt: 5000, pay: "銀行A", at: 1}],
+  cardUses: [{id: "c1", date: "2026-11-05", card: "カードA", amt: 1980, cat: "", memo: "", at: 1}],
+  fixed: [{id: "f1", cat: "通信費", name: "スマホ", amt: 1980, method: "カード", card: "カードA", day: null, rule: "keep", from: "", to: ""}], balances: [], incomes: [], plans: []};
+await p.evaluate(d => { localStorage.clear(); localStorage.setItem("kakeibo-v1", JSON.stringify(d)); }, v3);
+await p.reload(); await p.waitForTimeout(300);
+ok(await ev(() => state.cardUses[0].fx === "f1" && state.tx[0].billKey === "2026-11" && state.version === 4), "version 3 からの引き継ぎ");
 
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();

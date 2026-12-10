@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612101900">
+<link rel="stylesheet" href="style.css?v=202612101700b">
 </head>
 <body>
 <div class="wrap">
@@ -86,10 +86,15 @@
           <p>まず今の残高を入れてください。残高がわかると、使えるお金を計算できます。</p>
           <button class="btn primary small" id="goBank" type="button">残高を入れる</button>
         </div>
+        <div id="shortWarn" class="note bad" hidden><span id="shortText"></span><button class="noteLink" id="shortMove" type="button">口座の間の移動を記録する ›</button></div>
         <div id="freeWarn" class="note" hidden></div>
         <div id="fxWarn" class="note" hidden>固定費（家賃・サブスクなど）がまだ登録されていないので、計算に入っていません。<button class="noteLink" id="fxWarnAdd" type="button">固定費を追加する ›</button></div>
         <div class="after" id="afterBox" hidden><span class="afterK" id="afterK"></span><span id="afterH"></span><span>使えるお金 <b class="num" id="afterAmt"></b><span class="muted" id="afterDay"></span></span></div>
         <button class="heroLink" id="goIncome" type="button">収入の予定・先取り貯金を設定する ›</button>
+      </section>
+      <section aria-labelledby="schH">
+        <h2 id="schH">これからの引き落とし</h2>
+        <div id="sched"></div>
       </section>
       <div class="tiles">
         <div class="tile"><span class="k">今月の収入</span><span class="v num" id="inc">—</span><span class="n" id="incPrev"></span></div>
@@ -97,14 +102,11 @@
         <div class="tile"><span class="k">今月の収支</span><span class="v num" id="bal">—</span><span class="n" id="balNote"></span></div>
         <div class="tile"><span class="k">今の残高</span><span class="v num" id="bank">—</span><span class="n" id="bankNote"></span></div>
       </div>
-      <section aria-labelledby="schH">
-        <h2 id="schH">これからの引き落とし</h2>
-        <div id="sched"></div>
-      </section>
       <section aria-labelledby="catH">
         <h2 id="catH">今月の使い道</h2>
         <p class="hint">記録とカードの利用に、今月の固定費（引き落とし日がまだのものも含む）を足した金額です</p>
         <div class="cats" id="cats"></div>
+        <button class="link" id="catsMore" type="button" hidden>すべてのカテゴリと明細は「振り返り」で ›</button>
       </section>
     </div>
     <div class="view" id="pLook" hidden>
@@ -150,6 +152,7 @@
       </div>
       <h2 id="addH" class="sr">記録する</h2>
       <div class="amountBox"><span class="yen">¥</span><input id="amt" class="amount num" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="金額（円）"></div>
+      <button class="lastAmt" id="lastAmt" type="button" hidden></button>
       <div class="pickRow" id="pickRow">
         <button type="button" class="pickChip" id="pcCat"><small>カテゴリ</small><b id="pcCatText">—</b></button>
         <button type="button" class="pickChip" id="pcPay"><small id="payLabel">支払方法</small><b id="pcPayText">—</b></button>
@@ -157,11 +160,13 @@
         <label class="pickChip" id="pcDate" for="date"><small>日付</small><b id="pcDateText">今日</b><input id="date" type="date" aria-label="日付"></label>
       </div>
       <span class="hint" id="payHint" hidden></span>
+      <label class="ckLine" id="fxLink" hidden><input type="checkbox" id="fxLinkCk"><span id="fxLinkText"></span></label>
       <label for="memo" id="memoWrap" class="memoLine"><span class="sr">内容（任意）</span><input id="memo" placeholder="内容（任意）例：スーパー" autocomplete="off"></label>
       <div class="saveRow">
         <button class="btn ghost" id="clearAdd" type="button">クリア</button>
         <button class="btn primary" id="save" type="button">記録する</button>
       </div>
+      <div id="balAsk" class="delAsk soft" hidden><p id="balAskText"></p><div class="btns"><button class="btn ghost small" id="balAskNo" type="button">まだ（残高から引く）</button><button class="btn primary small" id="balAskYes" type="button">反映済み（残高は変えない）</button></div></div>
       <div id="saveMsg" class="msg" hidden></div>
       <div id="favWrap" class="field favArea" hidden>
         <span class="label">よく使う記録（タップで入力欄に入ります）</span>
@@ -170,10 +175,13 @@
       </div>
     </section>
     <section aria-labelledby="bankH" id="bankSec">
-      <h2 id="bankH">残高を更新する</h2>
-      <p class="hint" id="bankHint"></p>
-      <div class="row2" id="bankInputs"></div>
-      <button class="btn secondary" id="saveBank" type="button">今日の残高として記録する</button>
+      <h2 id="bankH">今の残高</h2>
+      <div class="bankSum" id="bankSum"><div><b class="num" id="bankTotal">—</b><small id="bankWhen"></small></div><button class="btn ghost small" id="bankOpen" type="button" aria-expanded="false" aria-controls="bankForm">残高を更新する</button></div>
+      <div id="bankForm" hidden>
+        <p class="hint" id="bankHint"></p>
+        <div class="row2" id="bankInputs"></div>
+        <button class="btn secondary" id="saveBank" type="button">今日の残高として記録する</button>
+      </div>
       <div id="bankMsg" class="msg" hidden></div>
     </section>
   </div>
@@ -361,6 +369,7 @@
         <button type="button" id="fPrev" aria-pressed="false">前の平日</button>
         <button type="button" id="fNext" aria-pressed="false">次の平日</button>
       </div>
+      <p class="hint" id="fNextDate"></p>
     </div>
     <p class="hint" id="fCardNote" hidden>カード払いの固定費は、そのカードの毎月の請求に含めて計算します。</p>
     <div class="field"><span class="label">カテゴリ</span><div class="chips" id="fCats"></div></div>
@@ -407,6 +416,7 @@
         <div class="lab"><span class="label">毎月の入金日</span><div class="pick" id="iDay"></div></div>
         <label for="iRule">休日のとき<select id="iRule"><option value="prev">前の平日</option><option value="next">次の平日</option><option value="keep">その日のまま</option></select></label>
       </div>
+      <p class="hint" id="iNextDate"></p>
       <div class="row2">
         <div class="lab"><span class="label">いつから</span><div class="pick" id="iFrom"></div></div>
         <div class="lab"><span class="label">いつまで</span><div class="pick" id="iTo"></div></div>
@@ -448,6 +458,7 @@
     <div class="row2">
       <label for="cuMemo">内容<input id="cuMemo" placeholder="例：ネット通販" autocomplete="off"></label>
       <label for="cuDate">利用日<input id="cuDate" type="date"></label>
+      <div class="field" id="cuFxWrap" hidden><span class="label">カード払いの固定費の引き落としですか？</span><div class="chips" id="cuFx"></div><span class="hint">固定費とひも付けると、その月の請求の見込みに固定費を二重に足しません。</span></div>
     </div>
     <div class="field"><span class="label" id="cuCatLabel">カテゴリ</span><div class="chips" id="cuCats"></div></div>
     <div class="splitBox">
@@ -580,6 +591,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612101900"></script>
+<script src="app.js?v=202612101700b"></script>
 </body>
 </html>
