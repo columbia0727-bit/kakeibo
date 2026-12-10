@@ -51,7 +51,7 @@ ok(await ev(() => state.fixed.length === 1 && state.fixed[0].day === 31 && state
 
 // 5. 設定：全画面・確認してから・× の確認・週のはじまり
 await p.click("#openSet"); await p.waitForTimeout(200);
-await p.click("#stSetup"); ok(await p.isHidden("#setupBg") && await p.locator("#setBg .delAsk").count() === 1, "はじめの設定のやり直しは確認してから");
+await p.click("#stSetup"); ok(await p.isHidden("#setupBg") && await p.locator("#setBg .delAsk:visible").count() === 1, "はじめの設定のやり直しは確認してから");
 await p.click("#wsMon"); ok(await ev(() => document.querySelector("#pCal .wd").textContent === "月"), "週のはじまり");
 await p.locator("#stAcc .edRow").first().locator("button[aria-label$='を消す']").click();
 ok(await p.locator("#stAcc .delAsk").count() === 1, "使っている口座を消すときは確認");
@@ -147,7 +147,8 @@ ok(await ev(() => { state.fixed.push({id: "t31", cat: "その他", name: "月末
 // よく使う記録：金額がまちまちなら「前回の金額を使う」
 await p.click("#kindOut");
 const varFav = p.locator("#favChips .fav").filter({has: p.locator(".fTop .num:text-is('')")}).first();
-if (await varFav.count()) { await varFav.click(); ok(await p.isVisible("#lastAmt"), "前回の金額を使うボタン"); await p.click("#lastAmt"); ok((await p.inputValue("#amt")) !== "", "押すと前回の金額が入る"); }
+await p.fill("#amt", "777");
+if (await varFav.count()) { await varFav.click(); ok((await p.inputValue("#amt")) === "777", "よく使う記録を押しても、入れていた金額は消えない"); await p.click("#clearAdd"); await varFav.click(); ok(await p.isVisible("#lastAmt"), "前回の金額を使うボタン"); await p.click("#lastAmt"); ok((await p.inputValue("#amt")) !== "", "押すと前回の金額が入る"); }
 await p.fill("#date", await ev(() => addDays(todayIso(), 1))); await p.fill("#amt", "100"); await p.click("#save");
 ok(await p.locator("#toast button", {hasText: "使えるお金を見る"}).count() === 1, "記録したあと、使えるお金を見に行ける");
 
@@ -273,6 +274,97 @@ ok(await ev(() => {
   csv = {rows: [[todayIso(), "どこかの店", String(f.amt)]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: c, on: []};
   renderCsv(false); return !!document.querySelector("#csvPreview .fxAsk") && csv.fxOn[0] === false;
 }), "CSV：固定費と同じ金額の行は、自動ではひも付けずに選ばせる");
+
+// 17. 4回目のレビュー：読み込み前の確認と戻す・保存の失敗・金額の入力・記録後の入力欄・口座の削除・設定の未保存・はじめの設定・検索・CSVの取り消し
+await p.goto(BASE); await ev(() => localStorage.clear()); await p.reload(); await p.click("#wEmpty"); await p.waitForTimeout(200);
+ok(await p.textContent("#suStep") === "1 / 5" && /5つの手順/.test(await p.textContent("#suLead")), "はじめの設定に手順の数と所要時間");
+await p.click("#suClose");
+ok(await ev(() => !!state.settings.setupLater), "「あとで」を覚える");
+await p.reload(); await p.waitForTimeout(300);
+ok(await p.isHidden("#setupBg") && await p.isVisible("#setupBar"), "「あとで」のあとは勝手に開かず、続きの案内を出す");
+await p.click("#setupResume"); await p.click("#suNext"); await p.click("#suNext"); await p.click("#suNext"); await p.click("#suCardNo"); await p.click("#suNext");
+ok(/あと少し/.test(await p.textContent("#suTitle")) && /今の残高がまだ/.test(await p.textContent("#suDone")) && /毎月の収入がまだ/.test(await p.textContent("#suDone")), "最後の手順で、入れていない残高・収入を知らせる");
+await p.click("#suDone button:has-text('残高を入れる')"); ok(await p.textContent("#suStep") === "2 / 5", "そこから残高の手順に戻れる");
+await p.locator("#suBank input").nth(0).type("-5000");
+ok((await p.locator("#suBank input").nth(0).inputValue()) === "-5,000", "はじめの設定の残高はマイナスも入れられる");
+await p.locator("#suBank input").nth(0).fill(""); await p.locator("#suBank input").nth(0).type("200000");
+await p.click("#suNext"); await p.fill("#suIncAmt", "250000"); await p.click("#suNext"); await p.click("#suNext"); await p.click("#suNext");
+ok(await ev(() => !state.settings.setupLater && state.balances.length === 1), "設定を終えたら「あとで」の印は消える");
+// 金額の入力
+await p.click("#tAdd"); await p.fill("#amt", ""); await p.type("#amt", "１２３");
+ok((await p.inputValue("#amt")) === "123", "全角の数字も入る");
+await p.fill("#amt", ""); await p.type("#amt", "100.5");
+ok(await ev(() => Number(digits($("amt").value))) === 100 && /小数点/.test(await p.textContent(".minusWarn")), "小数点は切り捨てて知らせる（100.5 が 1005 にならない）");
+// 残高のマイナス
+await ev(() => bankForm(true)); await p.locator("#bankInputs input").nth(0).type("-3000"); await p.click("#saveBank");
+ok(await ev(() => state.balances[state.balances.length - 1].vals["メイン銀行"] === -3000), "残高のマイナスはマイナスのまま記録する");
+// 大きな金額は確かめる
+await p.fill("#amt", "1500000"); await p.click("#save");
+ok(await p.isVisible("#bigAsk") && await ev(() => state.tx.length === 0), "100万円以上は記録する前に桁を確かめる");
+await p.click("#bigYes"); ok(await ev(() => state.tx.length === 1 && state.tx[0].amt === 1500000), "確かめたら記録する");
+await p.waitForTimeout(400); await ev(() => document.querySelector("#toast button.undo").click());
+// 記録したあと、日付は今日に戻る。取り消しても入力中の内容は消さない
+await p.fill("#date", await ev(() => addDays(todayIso(), -1))); await p.fill("#amt", "500"); await p.click("#save");
+if (await p.isVisible("#balAsk")) await p.click("#balAskNo");
+ok((await p.inputValue("#date")) === await ev(() => todayIso()), "記録したら日付は今日に戻る");
+await p.fill("#amt", "300"); await p.waitForTimeout(400); await ev(() => document.querySelector("#toast button.undo").click());
+ok((await p.inputValue("#amt")) === "300" && await ev(() => !state.tx.some(x => x.amt === 500)), "取り消しても、入力中の金額は消さない");
+await p.click("#clearAdd");
+// 支払方法は種類ごとに覚える
+await p.click("#kindIn"); await ev(() => { pay = "PayPay"; renderAddChips(); }); await p.fill("#amt", "1000"); await p.click("#save");
+await p.click("#kindOut"); await p.click("#kindIn");
+ok(await ev(() => pay === "PayPay"), "収入の入金先は前回のものを覚えている");
+// 保存に失敗したら入力を残す
+await ev(() => { window._set = Storage.prototype.setItem; Storage.prototype.setItem = function(){ throw new Error("full"); }; });
+await p.click("#kindOut"); const n0 = await ev(() => state.tx.length);
+await p.fill("#amt", "700"); await p.click("#save");
+ok((await p.inputValue("#amt")) === "700" && await p.isVisible("#saveMsg") && /保存できません/.test(await p.textContent("#saveMsg")) && await ev(() => state.tx.length) === n0, "保存できなかったら、入力を残して知らせる");
+await ev(() => { Storage.prototype.setItem = window._set; }); await p.click("#clearAdd");
+// 読み込み：先に確認、置き換える前のデータに戻せる
+const fileData = {version: 4, settings: {accounts: ["銀行X"], cats: ["食費"], cards: [], cardInfo: {}}, tx: [{id: "f1", date: "2026-01-05", memo: "x", cat: "食費", amt: 100, pay: "銀行X", at: 1}], cardUses: [], fixed: [], balances: [], incomes: [], plans: []};
+const buf = Buffer.from(JSON.stringify(fileData));
+await ev(() => openSettings()); const nBefore = await ev(() => state.tx.length);
+await ev(() => { fileMode = "check"; }); await p.setInputFiles("#stFile", {name: "kakeibo-x.json", mimeType: "application/json", buffer: buf});
+ok(/ファイルの中身：記録 1件/.test(await p.textContent("#dataMsg")) && await ev(() => state.tx.length) === nBefore, "書き出したファイルの中身を、読み込まずに確かめられる");
+await ev(() => { fileMode = "import"; }); await p.setInputFiles("#stFile", {name: "kakeibo-x.json", mimeType: "application/json", buffer: buf});
+ok(await p.isVisible("#impAsk") && /今のデータ：記録/.test(await p.textContent("#impText")) && await ev(() => state.tx.length) === nBefore, "読み込む前に、今のデータとファイルの中身を見せて確かめる");
+await p.click("#impYes");
+ok(await ev(() => state.tx.length === 1 && state.settings.accounts[0] === "銀行X") && await p.isVisible("#impUndo") && await p.isVisible("#dataMsg"), "読み込んだら結果をボタンの近くに出す");
+await p.click("#impUndo");
+ok(await ev(() => state.tx.length) === nBefore, "読み込む前のデータに戻せる");
+await ev(() => openSettings()); await ev(() => { fileMode = "import"; });
+await p.setInputFiles("#stFile", {name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}")});
+ok(await p.isVisible("#dataMsg") && /読めませんでした/.test(await p.textContent("#dataMsg")) && !/JSON/.test(await p.textContent("#dataMsg")), "読めないファイルは近くに、わかる言葉で知らせる");
+// 口座を消すときの説明
+await p.locator("#stAcc .edRow").first().locator("button[aria-label$='を消す']").click();
+ok(/今の残高/.test(await p.textContent("#stAcc")) && /合計/.test(await p.textContent("#stAcc")), "残高のある口座を消すときは、合計から外れることを説明する");
+await p.locator("#stAcc .delAsk button:has-text('やめる')").click();
+// 保存していない変更
+await p.locator("#stAcc input").first().fill("名前を変えた");
+await p.click("#setClose");
+ok(await p.isVisible("#setBg") && await p.isVisible("#unsavedAsk"), "保存していない変更があれば、閉じる前に聞く");
+await p.click("#unsavedAsk button:has-text('保存しないで閉じる')");
+ok(await p.isHidden("#setBg") && await ev(() => !state.settings.accounts.includes("名前を変えた")), "保存しないで閉じられる");
+// 今月の収支の表示
+ok(/ここまで/.test(await ev(() => $("bal").closest(".tile").textContent)), "今月の収支は「ここまで」の分と書く");
+// 検索：金額・ひらがな・カテゴリ未設定
+await ev(() => { state.tx.push({id: "s1", date: todayIso(), memo: "コンビニ", cat: "食費", amt: 1234, pay: "現金", at: Date.now()}); renderAll(); });
+await p.click("#tFixed"); await p.click("#moreTx");
+await p.fill("#txQ", "こんびに"); ok(/コンビニ/.test(await p.textContent("#ledgerAll")), "ひらがなでもカタカナの記録が見つかる");
+await p.fill("#txQ", "1234"); ok(/コンビニ/.test(await p.textContent("#ledgerAll")), "金額でも探せる");
+await p.fill("#txQ", "1,234"); ok(/コンビニ/.test(await p.textContent("#ledgerAll")), "カンマつきの金額でも探せる");
+// サンプルでは書き出し・読み込みができないことを書く
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300); await ev(() => openSettings());
+ok(await p.isVisible("#sampleDataNote") && await p.isHidden("#stCheck"), "サンプルでは書き出し・読み込みができないと説明する");
+// CSV取り込みの取り消し
+ok(await ev(() => {
+  const c = state.settings.cards[0], n = state.cardUses.length;
+  csv = {rows: [["2026-12-03", "テスト店A", "1111"], ["2026-12-04", "テスト店B", "2222"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: c, on: []};
+  renderCsv(false); csv.on = csv.on.map(() => true); $("csvGo").click();
+  const added = state.cardUses.length - n;
+  document.querySelector("#toast button.undo").click();
+  return added === 2 && state.cardUses.length === n;
+}), "CSVで取り込んだ分を、まとめて取り消せる");
 
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();

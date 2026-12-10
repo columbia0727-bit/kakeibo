@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612102030">
+<link rel="stylesheet" href="style.css?v=202612102230">
 </head>
 <body>
 <div class="wrap">
@@ -45,6 +45,11 @@
       <span>サンプルのデータを消して、はじめの設定に進みます。</span>
       <div class="btns"><button class="btn small ghost" id="sbNo" type="button">やめる</button><button class="btn small primary" id="sbYes" type="button">消して始める</button></div>
     </div>
+  </div>
+
+  <div class="banner" id="setupBar" hidden>
+    <span>はじめの設定が途中です。残高と収入を入れると「使えるお金」が出ます。</span>
+    <button class="btn small primary" id="setupResume" type="button">続きを設定する</button>
   </div>
 
   <div class="banner" id="backupBar" hidden>
@@ -99,8 +104,8 @@
       </section>
       <div class="tiles">
         <div class="tile"><span class="k">今月の収入</span><span class="v num" id="inc">—</span><span class="n" id="incPrev"></span></div>
-        <div class="tile"><span class="k">今月の支出</span><span class="v num" id="exp">—</span><span class="n" id="expPrev"></span></div>
-        <div class="tile"><span class="k">今月の収支</span><span class="v num" id="bal">—</span><span class="n" id="balNote"></span></div>
+        <div class="tile"><span class="k">今月の支出（予定込み）</span><span class="v num" id="exp">—</span><span class="n" id="expPrev"></span></div>
+        <div class="tile"><span class="k">今月ここまでの収支</span><span class="v num" id="bal">—</span><span class="n" id="balNote"></span></div>
         <div class="tile"><span class="k">今の残高</span><span class="v num" id="bank">—</span><span class="n" id="bankNote"></span></div>
       </div>
       <section aria-labelledby="catH">
@@ -168,6 +173,7 @@
         <button class="btn primary" id="save" type="button">記録する</button>
       </div>
       <div id="balAsk" class="delAsk soft" hidden><p id="balAskText"></p><div class="btns"><button class="btn ghost small" id="balAskNo" type="button">まだ（残高から引く）</button><button class="btn primary small" id="balAskYes" type="button">反映済み（残高は変えない）</button></div></div>
+      <div id="bigAsk" class="delAsk soft" hidden><p id="bigAskText"></p><div class="btns"><button class="btn ghost small" id="bigNo" type="button">直す</button><button class="btn primary small" id="bigYes" type="button">このまま記録する</button></div></div>
       <div id="saveMsg" class="msg" hidden></div>
       <div id="favWrap" class="field favArea" hidden>
         <span class="label">よく使う記録（タップで入力欄に入ります）</span>
@@ -242,7 +248,7 @@
     <section aria-labelledby="recAllH">
       <h2 id="recAllH">記録の一覧</h2>
       <div class="row2">
-        <label for="txQ">探す<input id="txQ" type="search" placeholder="内容・カテゴリ・支払方法" autocomplete="off"></label>
+        <label for="txQ">探す<input id="txQ" type="search" placeholder="内容・カテゴリ・金額など（例：コンビニ、1200）" autocomplete="off"></label>
         <label for="txMonth">月<select id="txMonth"></select></label>
       </div>
       <div class="hint" id="txCount"></div>
@@ -274,7 +280,7 @@
 <!-- はじめの設定 -->
 <div class="sheetBg" id="setupBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="suTitle">
-    <div class="top"><div class="dots" id="suDots" aria-hidden="true"></div><button class="btn ghost small" id="suClose" type="button">あとで</button></div>
+    <div class="top"><div class="dots" id="suDots" aria-hidden="true"></div><span class="suStep" id="suStep"></span><button class="btn ghost small" id="suClose" type="button">あとで</button></div>
     <h2 id="suTitle" class="sheetTitle"></h2>
     <p class="hint" id="suLead"></p>
     <div class="step" id="su1">
@@ -627,6 +633,11 @@
       <button class="btn ghost" id="stExport" type="button">書き出す</button>
       <button class="btn ghost" id="stImport" type="button">読み込む</button>
     </div>
+    <button class="link left" id="stCheck" type="button">書き出したファイルの中身を確かめる（読み込まずに見るだけ）</button>
+    <p class="hint" id="sampleDataNote" hidden>サンプルでは、書き出し・読み込み・データを消す操作はできません（自分の家計簿では、ここからできます）。</p>
+    <div id="impAsk" class="delAsk" hidden><p id="impText"></p><div class="btns"><button class="btn ghost small" id="impNo" type="button">やめる</button><button class="btn danger solid small" id="impYes" type="button">置き換える</button></div></div>
+    <div id="dataMsg" class="msg" hidden></div>
+    <button class="btn ghost" id="impUndo" type="button" hidden>読み込む前のデータに戻す</button>
     <input type="file" id="stFile" accept="application/json,.json" hidden>
     <details class="fold">
       <summary>別の端末（スマホ⇔PC、機種変更）にデータを移すには</summary>
@@ -646,6 +657,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612102030"></script>
+<script src="app.js?v=202612102230"></script>
 </body>
 </html>
