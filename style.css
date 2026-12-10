@@ -324,3 +324,18 @@ ol.steps{margin:0;padding-left:1.4em;font-size:13.5px;display:flex;flex-directio
 .chips .newPay .btn{border-radius:var(--radius-s);font-weight:700}
 .chips .newPay .btn.ghost{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .chips .newPay .btn.primary{background:var(--accent);color:var(--accent-ink)}
+/* 予定・修正：上の項目ボタンとカレンダー */
+.subNav{position:sticky;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:9;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:6px 2px;margin:-4px -2px 0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.subNav::-webkit-scrollbar{display:none}
+.subNav button{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.subNav button.on,.setNav button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.cal button{position:relative}
+.cal button.future{background:var(--surface)}
+.cal .dots{display:flex;gap:3px;height:6px;align-items:center}
+.cal .dots i{width:6px;height:6px;border-radius:50%}
+.cal .dots i.in,.dotI{background:var(--inc)} .cal .dots i.out,.dotO{background:var(--exp)}
+.dotI,.dotO{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 2px;vertical-align:0}
+.dayH{margin:4px 0 0;font-size:15px}
+.pickPanel button:disabled{opacity:.3;cursor:default}
+.btns:has(> button[hidden]){grid-template-columns:1fr}
+@media (min-width:900px){ #vFixed>.subNav{column-span:all;margin-bottom:12px} }

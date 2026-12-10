@@ -181,7 +181,7 @@ function fixedDate(f, key){
 /* カード：締め日（0 は月末）までの利用を、締めた月の lag か月後の pay 日に請求する */
 function cardInfo(name){
   const i = S().cardInfo[name] || {};
-  return {close: Number(i.close) || 0, lag: Number(i.lag) === 2 ? 2 : 1, pay: Number(i.pay) || 27, account: i.account && S().accounts.includes(i.account) ? i.account : S().accounts[0]};
+  return {close: Number(i.close) || 0, lag: Number(i.lag) === 2 ? 2 : 1, pay: Number(i.pay) || 27, rule: i.rule === "prev" ? "prev" : "next", account: i.account && S().accounts.includes(i.account) ? i.account : S().accounts[0]};
 }
 const allCards = () => { const c = S().cards.slice(); state.cardUses.forEach(u => { if (u.card && !c.includes(u.card)) c.push(u.card); }); return c; };
 const isCard = name => S().cards.includes(name);
@@ -192,9 +192,10 @@ function billKeyOfUse(card, iso){
 }
 function cardPayDate(card, billKey){
   const [y, m] = billKey.split("-").map(Number);
-  return adjustWeekday(isoOf(y, m, Math.min(cardInfo(card).pay, daysIn(y, m))), "next");
+  const i = cardInfo(card);
+  return adjustWeekday(isoOf(y, m, Math.min(i.pay, daysIn(y, m))), i.rule);
 }
-function closeLabel(card){ const i = cardInfo(card); return `${i.close ? i.close + "日" : "月末"}締め・${i.lag === 2 ? "翌々月" : "翌月"}${i.pay}日払い`; }
+function closeLabel(card){ const i = cardInfo(card); return `${i.close ? i.close + "日" : "月末"}締め・${i.lag === 2 ? "翌々月" : "翌月"}${dayText(i.pay)}払い（休日は${i.rule === "prev" ? "前" : "次"}の平日）`; }
 const cardFixed = card => state.fixed.filter(f => f.method === CARD_METHOD && (card == null || f.card === card));
 // カード払いの固定費のうち、その月のカードの利用に同じ金額がまだ出ていないもの（利用として記録したら二重に数えない）
 function cardFixedPending(card, key){
@@ -338,10 +339,15 @@ function monthStats(key){
 function chips(box, list, get, set, cls){
   box.innerHTML = "";
   list.forEach(name => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = name;
+    const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.dataset.v = name;
     if (cls && cls(name)) b.className = cls(name);
     b.setAttribute("aria-pressed", String(get() === name));
-    b.addEventListener("click", () => { set(name); chips(box, list, get, set, cls); });
+    // 押したら、その場で選択の色だけ付け直す（set の中で画面を作り直しても、古い状態で上書きしない）
+    b.addEventListener("click", () => {
+      set(name);
+      if (!b.isConnected) return;
+      box.querySelectorAll(":scope > button[data-v]").forEach(x => x.setAttribute("aria-pressed", String(get() === x.dataset.v)));
+    });
     box.appendChild(b);
   });
 }
@@ -389,6 +395,7 @@ function showTab(tid){
   TABS.forEach(([t, v]) => { const on = t === tid; $(t).setAttribute("aria-selected", String(on)); $(v).hidden = !on; });
   SUBS.forEach(v => $(v).hidden = true);
   window.scrollTo(0, 0);
+  if (tid === "tFixed") setTimeout(fxNavMark, 0);
 }
 function openSub(vid){
   TABS.forEach(([t, v]) => { $(t).setAttribute("aria-selected", String(t === "tFixed")); $(v).hidden = true; });
@@ -585,29 +592,36 @@ function dayItems(iso){
   state.cardUses.forEach(c => { if (c.date === iso) cuParts(c).forEach(p => items.push([p.cat, p.memo || "カードの利用", c.card, p.amt, false])); });
   return items;
 }
-function renderCal(){
-  const box = $("lCal"); box.innerHTML = "";
-  const [y, m] = lookMonth.split("-").map(Number);
-  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), days = daysIn(y, m);
-  "日月火水木金土".split("").forEach(w => box.appendChild(el("span", "wd", w)));
+// カレンダーの表（振り返り・予定・修正で共通）。info(iso) → {amt 使った金額, inc 収入あり, out 引き落としあり}
+const weekStart = () => Number(S().weekStart) === 1 ? 1 : 0;
+function calGrid(box, key, sel, info, onPick){
+  box.innerHTML = "";
+  const ws = weekStart(), [y, m] = key.split("-").map(Number), names = "日月火水木金土";
+  for (let i = 0; i < 7; i++) box.appendChild(el("span", "wd", names[(i + ws) % 7]));
+  const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() - ws + 7) % 7, days = daysIn(y, m);
   for (let i = 0; i < first; i++) box.appendChild(document.createElement("span"));
-  const sums = [0], incs = [false];
-  for (let d = 1; d <= days; d++) { const it = dayItems(isoOf(y, m, d)); sums.push(sum(it.filter(x => !x[4]), x => x[3])); incs.push(it.some(x => x[4])); }
-  const max = Math.max(1, ...sums), today = todayIso();
-  if (!calDay.startsWith(lookMonth)) calDay = "";
+  const infos = [null]; for (let d = 1; d <= days; d++) infos.push(info(isoOf(y, m, d)));
+  const max = Math.max(1, ...infos.slice(1).map(x => x.amt || 0)), today = todayIso();
   for (let d = 1; d <= days; d++) {
-    const iso = isoOf(y, m, d), n = sums[d];
+    const iso = isoOf(y, m, d), x = infos[d], n = x.amt || 0;
     const b = el("button"); b.type = "button";
     if (iso === today) b.classList.add("today");
+    if (iso > today) b.classList.add("future");
     const hol = holidayName(iso); if (hol || dow(iso) === 0) b.classList.add("hol");
-    b.setAttribute("aria-pressed", String(calDay === iso));
-    b.setAttribute("aria-label", `${m}月${d}日${hol ? "（" + hol + "）" : ""} 支出 ${fmtYen(n)}` + (incs[d] ? "・収入あり" : ""));
+    b.setAttribute("aria-pressed", String(sel === iso));
+    b.setAttribute("aria-label", `${m}月${d}日${hol ? "（" + hol + "）" : ""} 支出 ${fmtYen(n)}` + (x.inc ? "・収入あり" : "") + (x.out ? "・引き落としあり" : ""));
     if (hol) b.title = hol;
     if (n) b.style.background = `color-mix(in srgb, var(--exp) ${Math.round(12 + n / max * 48)}%, var(--bg))`;
-    b.append(el("span", incs[d] ? "inc" : "", String(d)), el("span", "a", n ? (n >= 10000 ? manYen(n) : n.toLocaleString("ja-JP")) : ""));
-    b.addEventListener("click", () => { calDay = calDay === iso ? "" : iso; renderCal(); });
+    const dots = el("span", "dots"); if (x.inc) dots.appendChild(el("i", "in")); if (x.out) dots.appendChild(el("i", "out"));
+    b.append(el("span", x.inc ? "inc" : "", String(d)), el("span", "a", n ? (n >= 10000 ? manYen(n) : n.toLocaleString("ja-JP")) : ""), dots);
+    b.addEventListener("click", () => onPick(iso));
     box.appendChild(b);
   }
+}
+function renderCal(){
+  if (!calDay.startsWith(lookMonth)) calDay = "";
+  calGrid($("lCal"), lookMonth, calDay, iso => { const it = dayItems(iso); return {amt: sum(it.filter(x => !x[4]), x => x[3]), inc: it.some(x => x[4])}; },
+    iso => { calDay = calDay === iso ? "" : iso; renderCal(); });
   const det = $("lCalDay"); det.innerHTML = "";
   if (!calDay) { det.hidden = true; return; }
   det.hidden = false;
@@ -622,6 +636,73 @@ function renderCal(){
   });
 }
 
+/* ---------- 予定・修正：カレンダー（その日の記録と予定をタップして直す） ---------- */
+let planMonth = "", planDay = "";
+const WD = "日月火水木金土";
+// その日の予定：固定費（口座から）・収入の予定・カードの請求
+function plannedOn(iso){
+  const key = monthKey(iso), out = [];
+  state.fixed.forEach(f => { if (fixedDate(f, key) === iso) out.push({type: "fixed", name: f.name, amt: fixedAmt(f, key), sub: `固定費・${f.method}`, f}); });
+  state.incomes.forEach(inc => { if (incomeDate(inc, key) === iso) out.push({type: "inc", name: inc.name, amt: Number(inc.amt) || 0, sub: `毎月の収入・${inc.account}`, inc}); });
+  state.plans.forEach(p => { if (p.date === iso) out.push({type: "plan", name: p.name, amt: Number(p.amt) || 0, sub: `1回だけの収入・${p.account}`, p}); });
+  allCards().forEach(card => { const b = cardBill(card, key); if (b.date === iso && b.amt) out.push({type: "bill", name: `${card}の引き落とし`, amt: b.amt, sub: b.confirmed ? "確定" : "見込み", card, key}); });
+  return out;
+}
+function renderPlanCal(){
+  const today = todayIso();
+  if (!planMonth) planMonth = monthKey(today);
+  if (!planDay) planDay = today;
+  $("pcalM").textContent = `${planMonth.slice(0, 4)}年${Number(planMonth.slice(5))}月`;
+  calGrid($("pCal"), planMonth, planDay, iso => {
+    const it = dayItems(iso), pl = plannedOn(iso);
+    return {amt: sum(it.filter(x => !x[4]), x => x[3]), inc: it.some(x => x[4]) || pl.some(x => x.type === "inc" || x.type === "plan"), out: pl.some(x => x.type === "fixed" || x.type === "bill")};
+  }, iso => { planDay = iso; renderPlanCal(); });
+  const det = $("pCalDay"); det.innerHTML = "";
+  if (!planDay.startsWith(planMonth)) return;
+  const iso = planDay, hol = holidayName(iso);
+  const head = el("div", "secHead");
+  head.append(el("h3", "dayH", `${Number(iso.slice(5, 7))}月${Number(iso.slice(8))}日（${WD[dow(iso)]}）${hol ? " " + hol : ""}`));
+  const add = el("button", "btn secondary small", "＋ この日の記録を追加"); add.type = "button";
+  add.addEventListener("click", () => { showTab("tAdd"); $("date").value = iso; payHint(); $("amt").focus(); show($("saveMsg"), true, `${md(iso)}の記録として入れます。`); });
+  det.append(head);
+  const recs = allRecords().filter(x => x.date === iso);
+  const box = el("div", "ledger");
+  if (!recs.length) box.appendChild(el("span", "empty", "この日の記録はありません。"));
+  recs.forEach(x => box.appendChild(recordLine(x)));
+  det.append(box, add);
+  const pl = plannedOn(iso);
+  if (pl.length) {
+    det.appendChild(el("div", "groupH", iso > today ? "この日の予定" : "この日の引き落とし・収入の予定"));
+    const pb = el("div", "ledger");
+    pl.forEach(x => {
+      const tap = x.type === "fixed" ? () => openFx(x.f) : x.type === "inc" ? () => openInc(x.inc, "monthly") : x.type === "plan" ? () => openInc(x.p, "once") : () => openBill(x.card, x.key);
+      pb.appendChild(line("", x.name, x.sub, x.amt, {tap, plus: x.type === "inc" || x.type === "plan"}));
+    });
+    det.appendChild(pb);
+  }
+}
+$("pcalPrev").addEventListener("click", () => { planMonth = addMonthKey(planMonth, -1); renderPlanCal(); });
+$("pcalNext").addEventListener("click", () => { planMonth = addMonthKey(planMonth, 1); renderPlanCal(); });
+
+// 上の項目ボタン：押すとその項目まで動き、いま見ている項目に色が付く
+function navSpy(nav, scroller, offset){
+  const btns = [...nav.querySelectorAll("button[data-go]")];
+  const top = t => scroller === window ? t.getBoundingClientRect().top : t.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  btns.forEach(b => b.addEventListener("click", () => {
+    const t = $(b.dataset.go), y = top(t) - offset() - 8;
+    if (scroller === window) window.scrollTo({top: window.scrollY + y, behavior: "smooth"}); else scroller.scrollTo({top: scroller.scrollTop + y, behavior: "smooth"});
+  }));
+  const mark = () => {
+    if (nav.offsetParent === null) return;
+    let cur = btns[0];
+    btns.forEach(b => { const t = $(b.dataset.go); if (t && t.offsetParent !== null && top(t) - offset() - 24 <= 0) cur = b; });
+    btns.forEach(b => b.classList.toggle("on", b === cur));
+    if (cur) { const l = cur.offsetLeft - nav.clientWidth / 2 + cur.offsetWidth / 2; nav.scrollTo({left: l}); }
+  };
+  (scroller === window ? window : scroller).addEventListener("scroll", mark, {passive: true});
+  return mark;
+}
+const fxNavMark = navSpy($("fxNav"), window, () => document.querySelector(".tabs").offsetHeight + $("fxNav").offsetHeight + 4);
 
 /* ---------- 記録する ---------- */
 let kind = "out", cat = null, pay = null, toAcct = null;
@@ -793,12 +874,17 @@ let edit = null;
 function editChips(){
   $("eCatWrap").hidden = edit.kind !== "out"; $("eToWrap").hidden = edit.kind !== "move"; $("eMemoWrap").hidden = edit.kind === "move";
   $("ePayLabel").textContent = edit.kind === "in" ? "入金先" : edit.kind === "move" ? "どこから" : "支払方法";
-  if (edit.kind === "out") chips($("eCats"), outCats(edit.cat), () => edit.cat, v => edit.cat = v);
-  chips($("ePays"), pays(edit.pay), () => edit.pay, v => { edit.pay = v; editChips(); });
+  if (edit.kind === "out") {
+    chips($("eCats"), outCats(edit.cat), () => edit.cat, v => edit.cat = v);
+    addNewChip($("eCats"), "カテゴリ名", v => { const e = createCat(v); if (e) return e; edit.cat = v; editChips(); renderAll(); });
+  }
+  chips($("ePays"), pays(edit.pay), () => edit.pay, v => { edit.pay = v; editChips(); }, n => isSaving(n) ? "saving" : "");
+  addPayChip($("ePays"), false, v => { edit.pay = v; editChips(); renderAll(); });
   if (edit.kind === "move") {
     const tos = pays(edit.to).filter(a => a !== edit.pay);
     if (!tos.includes(edit.to)) edit.to = tos[0] || null;
     chips($("eTos"), tos, () => edit.to, v => edit.to = v, n => isSaving(n) ? "saving" : "");
+    addPayChip($("eTos"), false, v => { edit.to = v; editChips(); renderAll(); });
   }
   [["eOut","out"],["eIn","in"],["eMove","move"]].forEach(([id, v]) => $(id).setAttribute("aria-pressed", String(edit.kind === v)));
 }
@@ -834,8 +920,10 @@ let cu = null;
 const NO_CAT = "未設定";
 function cuChips(){
   chips($("cuCats"), [NO_CAT, ...outCats(cu.cat)], () => cu.cat || NO_CAT, v => { cu.cat = v === NO_CAT ? "" : v; cuRest(); });
-  const cards = S().cards.includes(cu.card) ? S().cards : [...S().cards, cu.card];
-  chips($("cuCards"), cards, () => cu.card, v => { cu.card = v; cuWhen(); });
+  addNewChip($("cuCats"), "カテゴリ名", v => { const e = createCat(v); if (e) return e; cu.cat = v; cuChips(); renderSplits(); renderAll(); });
+  const cards = !cu.card || S().cards.includes(cu.card) ? S().cards : [...S().cards, cu.card];
+  chips($("cuCards"), cards, () => cu.card, v => { cu.card = v; cuWhen(); }, () => "card");
+  addPayChip($("cuCards"), "only", v => { cu.card = v; cuChips(); renderAll(); });
   cuWhen();
 }
 function cuWhen(){
@@ -863,7 +951,14 @@ function renderSplits(){
     const row = el("div", "split");
     const sel = el("select"); sel.setAttribute("aria-label", `内訳${i + 1}のカテゴリ`);
     outCats(x.cat).forEach(c => { const o = el("option", "", c); o.value = c; if (c === x.cat) o.selected = true; sel.appendChild(o); });
-    sel.addEventListener("change", () => { x.cat = sel.value; cuRest(); });
+    const on = el("option", "", "＋ 新しく作る…"); on.value = "__new"; sel.appendChild(on);
+    sel.addEventListener("change", () => {
+      if (sel.value !== "__new") { x.cat = sel.value; cuRest(); return; }
+      sel.value = x.cat;
+      if (row.nextElementSibling && row.nextElementSibling.classList.contains("newPay")) return;
+      const f = newForm("カテゴリ名", v => { const e = createCat(v); if (e) return e; x.cat = v; renderSplits(); cuChips(); renderAll(); }, () => f.remove());
+      row.after(f);
+    });
     const amt = el("input", "num"); amt.inputMode = "numeric"; amt.placeholder = "金額"; amt.autocomplete = "off";
     amt.setAttribute("aria-label", `内訳${i + 1}の金額`); amt.value = x.amt;
     moneyInput(amt); amt.addEventListener("input", () => { x.amt = amt.value; cuRest(); });
@@ -1043,18 +1138,20 @@ function renderFixed(box = $("fixed")){
   box.appendChild(t);
 }
 // 選択肢の最後に「＋ 新しく作る」。押すとその場で名前を入れて追加できる。onAdd がエラー文を返したら表示する
+function newForm(placeholder, onAdd, onCancel){
+  const w = el("div", "newPay"), inp = el("input"); inp.placeholder = placeholder; inp.autocomplete = "off";
+  const msg = el("span", "hint over"); msg.hidden = true;
+  const no = el("button", "btn ghost small", "やめる"), ok = el("button", "btn primary small", "追加"); no.type = ok.type = "button";
+  const go = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } const e = onAdd(v); if (e) { msg.hidden = false; msg.textContent = e; } };
+  ok.addEventListener("click", go); no.addEventListener("click", onCancel);
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+  const bt = el("div", "btns"); bt.append(no, ok);
+  w.append(inp, msg, bt); setTimeout(() => inp.focus(), 0);
+  return w;
+}
 function addNewChip(box, placeholder, onAdd){
   const b = el("button", "addNew", "＋ 新しく作る"); b.type = "button";
-  b.addEventListener("click", () => {
-    const w = el("div", "newPay"), inp = el("input"); inp.placeholder = placeholder; inp.autocomplete = "off";
-    const msg = el("span", "hint over"); msg.hidden = true;
-    const no = el("button", "btn ghost small", "やめる"), ok = el("button", "btn primary small", "追加"); no.type = ok.type = "button";
-    const go = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } const e = onAdd(v); if (e) { msg.hidden = false; msg.textContent = e; } };
-    ok.addEventListener("click", go); no.addEventListener("click", () => w.replaceWith(b));
-    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
-    const bt = el("div", "btns"); bt.append(no, ok);
-    w.append(inp, msg, bt); b.replaceWith(w); inp.focus();
-  });
+  b.addEventListener("click", () => { const w = newForm(placeholder, onAdd, () => w.replaceWith(b)); b.replaceWith(w); });
   box.appendChild(b);
 }
 const nameTaken = v => S().accounts.includes(v) || S().cards.includes(v) ? `「${v}」はもうあります。` : "";
@@ -1063,12 +1160,12 @@ function createCat(v){
   if ([INCOME, CARD_PAY, MOVE].includes(v)) return `「${v}」はカテゴリの名前に使えません。`;
   change(st => st.settings.cats.push(v)); return "";
 }
-function createPay(v, card, close, payDay){
+function createPay(v, card, close, payDay, rule){
   const e = nameTaken(v); if (e) return e;
   change(st => {
     if (!card) { st.settings.accounts.push(v); return; }
     st.settings.cards.push(v);
-    st.settings.cardInfo[v] = {close, lag: 1, pay: payDay, account: st.settings.accounts.find(a => !st.settings.savings.includes(a)) || st.settings.accounts[0]};
+    st.settings.cardInfo[v] = {close, lag: 1, pay: payDay, rule: rule === "prev" ? "prev" : "next", account: st.settings.accounts.find(a => !st.settings.savings.includes(a)) || st.settings.accounts[0]};
   });
   return "";
 }
@@ -1076,7 +1173,7 @@ function createPay(v, card, close, payDay){
 function addPayChip(box, allowCard, onDone){
   const b = el("button", "addNew", "＋ 新しく作る"); b.type = "button";
   b.addEventListener("click", () => {
-    let card = false;
+    let card = allowCard === "only";
     const w = el("div", "newPay");
     const seg = el("div", "seg"); seg.setAttribute("role", "group");
     const sA = el("button", "", "口座・お財布"), sC = el("button", "", "クレジットカード"); sA.type = sC.type = "button"; seg.append(sA, sC);
@@ -1085,6 +1182,7 @@ function addPayChip(box, allowCard, onDone){
     const mk = (label, opts, val) => { const l = el("label", "", label), sel = el("select"); opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; sel.appendChild(o); }); sel.value = val; l.appendChild(sel); grid.appendChild(l); return sel; };
     const close = mk("締め日", [[0, "月末"], ...[...Array(28)].map((_, d) => [d + 1, `${d + 1}日`])], 0);
     const payD = mk("引き落とし日（翌月）", [...Array(31)].map((_, d) => [d + 1, `${d + 1}日`]), 27);
+    const ruleS = mk("引き落とし日が休日のとき", [["next", "次の平日"], ["prev", "前の平日"]], "next");
     const note = el("span", "hint", "引き落とし口座や「翌々月払い」は、あとで設定で変えられます。");
     const msg = el("span", "hint over"); msg.hidden = true;
     const draw = () => {
@@ -1097,12 +1195,12 @@ function addPayChip(box, allowCard, onDone){
     no.addEventListener("click", () => w.replaceWith(b));
     ok.addEventListener("click", () => {
       const v = inp.value.trim(); if (!v) { inp.focus(); return; }
-      const e = createPay(v, card, Number(close.value), Number(payD.value));
+      const e = createPay(v, card, Number(close.value), Number(payD.value), ruleS.value);
       if (e) { msg.hidden = false; msg.textContent = e; return; }
       onDone(v, card);
     });
     const bt = el("div", "btns"); bt.append(no, ok);
-    if (allowCard) w.append(seg);
+    if (allowCard === true) w.append(seg);
     w.append(inp, grid, note, msg, bt); draw(); b.replaceWith(w); inp.focus();
   });
   box.appendChild(b);
@@ -1133,14 +1231,15 @@ function picker(host, o){
       panel.appendChild(el("span", "hint", "29〜31日がない月は、その月の最後の日になります。"));
       return;
     }
-    if (!year) year = Number((v || monthKey(todayIso())).slice(0, 4));
+    if (!year) year = Number((v || (o.min && o.min()) || monthKey(todayIso())).slice(0, 4));
     const nav = el("div", "pickNav");
     const pv = el("button", "iconbtn", "‹"), nx = el("button", "iconbtn", "›"); pv.type = nx.type = "button";
     pv.setAttribute("aria-label", "前の年"); nx.setAttribute("aria-label", "次の年");
     pv.addEventListener("click", () => { year--; draw(); }); nx.addEventListener("click", () => { year++; draw(); });
     nav.append(pv, el("b", "num", `${year}年`), nx);
     const g = el("div", "pickGrid months"), now = monthKey(todayIso());
-    for (let m = 1; m <= 12; m++) { const k = `${year}-${pad(m)}`; g.appendChild(cell(`${m}月`, k === v, () => set(k), k === now ? "now" : "")); }
+    const lo = o.min ? o.min() : "";
+    for (let m = 1; m <= 12; m++) { const k = `${year}-${pad(m)}`, c = cell(`${m}月`, k === v, () => set(k), k === now ? "now" : ""); if (lo && k < lo) c.disabled = true; g.appendChild(c); }
     panel.append(nav, g);
     if (o.empty) panel.appendChild(cell(o.empty, v === "", () => set(""), "wide"));
   };
@@ -1155,8 +1254,7 @@ function fxChips(){
   chips($("fCats"), outCats(fx.cat), () => fx.cat, v => fx.cat = v);
   addNewChip($("fCats"), "カテゴリ名", v => { const e = createCat(v); if (e) return e; fx.cat = v; fxChips(); renderAll(); });
   const methods = [...pays(fx.method === CARD_METHOD ? null : fx.method), ...S().cards];
-  const cur = fx.method === CARD_METHOD ? fx.card : fx.method;
-  chips($("fMethods"), methods, () => cur, v => { if (isCard(v)) { fx.method = CARD_METHOD; fx.card = v; } else { fx.method = v; fx.card = ""; } fxChips(); }, n => isCard(n) ? "card" : "");
+  chips($("fMethods"), methods, () => fx.method === CARD_METHOD ? fx.card : fx.method, v => { if (isCard(v)) { fx.method = CARD_METHOD; fx.card = v; } else { fx.method = v; fx.card = ""; } fxChips(); }, n => isCard(n) ? "card" : "");
   addPayChip($("fMethods"), true, (v, card) => {
     if (card) { fx.method = CARD_METHOD; fx.card = v; } else { fx.method = v; fx.card = ""; }
     fxChips(); renderAll();
@@ -1185,7 +1283,7 @@ function openFx(f){
   $("fName").value = f ? f.name : ""; $("fAmt").value = f ? yenStr(f.amt) : "";
   picker($("fDay"), {type: "day", value: f && f.day ? f.day : ""});
   picker($("fFrom"), {type: "month", empty: "はじめから", value: f ? (f.from || "") : key});
-  picker($("fTo"), {type: "month", empty: "ずっと", value: f ? (f.to || "") : ""});
+  picker($("fTo"), {type: "month", empty: "ずっと", value: f ? (f.to || "") : "", min: () => pickVal("fFrom")});
   picker($("fOverMonth"), {type: "month", value: key});
   $("fOverAmt").value = "";
   $("fOverBox").open = false;
@@ -1257,7 +1355,7 @@ function openInc(r, kind){
   picker($("iDay"), {type: "day", value: r && kind === "monthly" ? r.day : 25});
   $("iRule").value = r && kind === "monthly" ? (r.rule || "keep") : "prev";
   picker($("iFrom"), {type: "month", empty: "はじめから", value: r && kind === "monthly" ? (r.from || "") : key});
-  picker($("iTo"), {type: "month", empty: "ずっと", value: r && kind === "monthly" ? (r.to || "") : ""});
+  picker($("iTo"), {type: "month", empty: "ずっと", value: r && kind === "monthly" ? (r.to || "") : "", min: () => pickVal("iFrom")});
   $("iDate").value = r && kind === "once" ? r.date : "";
   $("iSave").textContent = r ? "保存する" : "追加する";
   $("iDel").hidden = !r; $("iDelConfirm").hidden = true; $("iMsg").hidden = true;
@@ -1403,7 +1501,8 @@ function renderCsv(keepChecks){
   const items = csvItems();
   if (!keepChecks) csv.on = items.map(x => !x.dup);
   csv.items = items;
-  chips($("csvCards"), S().cards, () => csv.card, v => { csv.card = v; renderCsv(false); });
+  chips($("csvCards"), S().cards, () => csv.card, v => { csv.card = v; renderCsv(false); }, () => "card");
+  addPayChip($("csvCards"), "only", v => { csv.card = v; renderCsv(false); renderAll(); });
   const box = $("csvPreview"); box.innerHTML = "";
   if (!items.length) box.innerHTML = '<span class="empty">取り込める行が見つかりませんでした。「読み取る列を変える」で利用日と金額の列を選んでください。</span>';
   items.forEach((x, i) => {
@@ -1543,11 +1642,12 @@ function cardEditor(box, rows, accounts){
       mkSel("締め日", [[0, "月末"], ...[...Array(28)].map((_, d) => [d + 1, `${d + 1}日`])], r.close, v => r.close = Number(v)),
       mkSel("引き落とし", [[1, "翌月"], [2, "翌々月"]], r.lag, v => r.lag = Number(v)),
       mkSel("引き落とし日", [...Array(31)].map((_, d) => [d + 1, `${d + 1}日`]), r.pay, v => r.pay = Number(v)),
-      mkSel("引き落とし口座", accounts().map(a => [a, a]), accounts().includes(r.account) ? r.account : accounts()[0], v => r.account = v));
+      mkSel("引き落とし口座", accounts().map(a => [a, a]), accounts().includes(r.account) ? r.account : accounts()[0], v => r.account = v),
+      mkSel("引き落とし日が休日のとき", [["next", "次の平日"], ["prev", "前の平日"]], r.rule || "next", v => r.rule = v));
     wrap.append(head, grid); box.appendChild(wrap);
   });
 }
-const newCardRow = accts => ({orig: null, name: "", close: 0, lag: 1, pay: 27, account: accts[0] || ""});
+const newCardRow = accts => ({orig: null, name: "", close: 0, lag: 1, pay: 27, rule: "next", account: accts[0] || ""});
 const cardRowsFromState = () => S().cards.map(c => Object.assign({orig: c, name: c}, cardInfo(c)));
 const clean = rows => rows.map(r => Object.assign({}, r, {name: String(r.name || "").trim()})).filter(r => r.name);
 function dupName(rows){ const seen = new Set(); for (const r of rows) { if (seen.has(r.name)) return r.name; seen.add(r.name); } return ""; }
@@ -1579,7 +1679,7 @@ function saveLists(accRows, cardRows, catRows){
     st.settings.savings = acc.filter(r => r.saving).map(r => r.name);
     st.settings.cards = cardNames;
     st.settings.cardInfo = {};
-    cards.forEach(r => st.settings.cardInfo[r.name] = {close: r.close, lag: r.lag, pay: r.pay, account: accMap[r.account] || r.account});
+    cards.forEach(r => st.settings.cardInfo[r.name] = {close: r.close, lag: r.lag, pay: r.pay, rule: r.rule === "prev" ? "prev" : "next", account: accMap[r.account] || r.account});
     if (cats) st.settings.cats = cats.map(r => r.name);
   });
   return "";
@@ -1600,8 +1700,8 @@ function openSettings(){
   $("exportHint").textContent = "データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。" +
     (S().lastExport ? `（最後に書き出した日：${md(new Date(S().lastExport).toISOString().slice(0, 10))}）` : "（まだ書き出していません）");
   if (SAMPLE_MODE) ["stImport","stExport","stWipe","stRestore","stSetup","stSample","stSampleHint"].forEach(id => $(id).hidden = true);
-  renderSetLists();
-  openSheet($("setBg"));
+  renderSetLists(); renderWeekStart();
+  openSheet($("setBg")); setTimeout(setNavMark, 50);
 }
 const closeSettings = sheet($("setBg"), $("setClose"));
 $("openSet").addEventListener("click", openSettings);
@@ -1611,10 +1711,10 @@ const drawCats = () => listEditor($("stCats"), stCats, "カテゴリ", null, {us
 $("stAccAdd").addEventListener("click", () => { stAcc.push({orig: null, name: "", saving: false}); drawAcc(); [...$("stAcc").querySelectorAll("input")].pop().focus(); });
 $("stCardAdd").addEventListener("click", () => { stCards.push(newCardRow(stAccts())); cardEditor($("stCards"), stCards, stAccts); [...$("stCards").querySelectorAll(".cardRow input")].pop().focus(); });
 $("stCatAdd").addEventListener("click", () => { stCats.push({orig: null, name: ""}); drawCats(); [...$("stCats").querySelectorAll("input")].pop().focus(); });
-document.querySelectorAll(".setNav button").forEach(b => b.addEventListener("click", () => {
-  const t = $(b.dataset.go), sh = $("setBg").querySelector(".sheet"), top = $("setBg").querySelector(".setTop");
-  sh.scrollTo({top: t.offsetTop - top.offsetHeight - 8, behavior: "smooth"});
-}));
+const setNavMark = navSpy($("setBg").querySelector(".setNav"), $("setBg").querySelector(".sheet"), () => $("setBg").querySelector(".setTop").offsetHeight - 10);
+function renderWeekStart(){ $("wsSun").setAttribute("aria-pressed", String(weekStart() === 0)); $("wsMon").setAttribute("aria-pressed", String(weekStart() === 1)); }
+$("wsSun").addEventListener("click", () => { change(st => st.settings.weekStart = 0); renderWeekStart(); renderAll(); });
+$("wsMon").addEventListener("click", () => { change(st => st.settings.weekStart = 1); renderWeekStart(); renderAll(); });
 $("stSave").addEventListener("click", () => {
   const err = saveLists(stAcc, stCards, stCats);
   if (err) { show($("stMsg"), false, err); return; }
@@ -1993,7 +2093,7 @@ setTimeout(() => checkUpdate(false), 4000);
 /* ---------- 起動 ---------- */
 function renderAll(){
   $("sampleBar").hidden = !state.sample;
-  renderFav(); renderAddChips(); renderBankInputs(); renderTx(); renderBills(); renderFixed(); renderIncomes(); renderHome(); renderLook(); renderBackup(); renderMiss();
+  renderFav(); renderAddChips(); renderBankInputs(); renderTx(); renderPlanCal(); renderBills(); renderFixed(); renderIncomes(); renderHome(); renderLook(); renderBackup(); renderMiss();
   if (!$("setBg").hidden) renderSetLists();
 }
 state = SAMPLE_MODE ? null : load();

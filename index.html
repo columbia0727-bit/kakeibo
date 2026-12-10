@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612101500">
+<link rel="stylesheet" href="style.css?v=202612101600">
 </head>
 <body>
 <div class="wrap">
@@ -188,12 +188,23 @@
 
   <!-- 予定・修正 -->
   <div class="view" id="vFixed" role="tabpanel" aria-labelledby="tFixed" hidden>
-    <section aria-labelledby="recH">
+    <nav class="subNav" id="fxNav" aria-label="予定・修正の項目">
+      <button type="button" data-go="calSec">カレンダー</button><button type="button" data-go="recSec">記録</button><button type="button" data-go="incSec">収入</button><button type="button" data-go="billSec">カード</button><button type="button" data-go="fxSec">固定費</button>
+    </nav>
+    <section aria-labelledby="pcalH" id="calSec">
+      <div class="secHead"><h2 id="pcalH">カレンダー</h2>
+        <div class="miniNav"><button class="iconbtn" id="pcalPrev" type="button" aria-label="前の月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><span class="num" id="pcalM"></span><button class="iconbtn" id="pcalNext" type="button" aria-label="次の月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div>
+      </div>
+      <p class="hint">日付をタップすると、その日の記録と予定が出ます。タップして修正できます。数字はその日に使った金額。<span class="dotI"></span>は収入、<span class="dotO"></span>は引き落としの日です</p>
+      <div class="cal" id="pCal"></div>
+      <div class="stack" id="pCalDay"></div>
+    </section>
+    <section aria-labelledby="recH" id="recSec">
       <div class="secHead"><h2 id="recH">最近の記録</h2><button class="link" id="moreTx" type="button">すべて見る・探す</button></div>
       <p class="hint">タップすると修正・削除できます</p>
       <div class="ledger" id="ledger"></div>
     </section>
-    <section aria-labelledby="incH">
+    <section aria-labelledby="incH" id="incSec">
       <h2 id="incH">収入の予定</h2>
       <p class="hint">登録しておくと、次の収入日と金額が自動で決まり、「使えるお金」の計算に使います</p>
       <div class="ledger" id="incomes"></div>
@@ -208,7 +219,7 @@
       <p class="hint" style="margin:0">先取り貯金は、使えるお金からあらかじめ引いておく金額です。給料が入ったあと貯金用の口座へ「移動」で移したら、その分はもう引きません。</p>
       <div id="setMsg" class="msg" hidden></div>
     </section>
-    <section aria-labelledby="billH">
+    <section aria-labelledby="billH" id="billSec">
       <div class="secHead"><h2 id="billH">カードの請求</h2><button class="link" id="moreBill" type="button">すべて見る</button></div>
       <p class="hint" id="billHint">請求額が確定したら、タップして金額を入れてください。見込みが確定額に置き換わります</p>
       <div class="ledger" id="bills"></div>
@@ -218,7 +229,7 @@
       </div>
       <div id="csvDone" class="msg" hidden></div>
     </section>
-    <section aria-labelledby="fxLinkH">
+    <section aria-labelledby="fxLinkH" id="fxSec">
       <div class="secHead"><h2 id="fxLinkH">毎月の固定費</h2><button class="link" id="openFx" type="button">すべて見る</button></div>
       <p class="hint" id="fxSummary">家賃やサブスクなど。引き落とし日が来ると自動で残高から引かれます</p>
       <button class="btn ghost small" id="addFx2" type="button">＋ 固定費を追加する</button>
@@ -503,7 +514,7 @@
     <div class="setTop">
       <div class="top"><h2 id="setH" class="sheetTitle">設定</h2><button class="btn ghost small" id="setClose" type="button">閉じる</button></div>
       <nav class="setNav" aria-label="設定の項目">
-        <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secInc">収入</button><button type="button" data-go="secFx">固定費</button><button type="button" data-go="secApp">ホーム画面</button><button type="button" data-go="secData">データ・引っ越し</button>
+        <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secView">表示</button><button type="button" data-go="secInc">収入</button><button type="button" data-go="secFx">固定費</button><button type="button" data-go="secApp">ホーム画面</button><button type="button" data-go="secData">データ・引っ越し</button>
       </nav>
     </div>
     <h3 id="secAcc">口座・お財布</h3>
@@ -511,13 +522,20 @@
     <div class="listEd" id="stAcc"></div>
     <button class="link left" id="stAccAdd" type="button">＋ 追加する</button>
     <h3 id="secCard">クレジットカード</h3>
-    <p class="hint">締め日までの利用が、その翌月（または翌々月）の引き落とし日に請求されます。引き落とし日が土日・祝日・年末年始なら次の平日で計算します。</p>
+    <p class="hint">締め日までの利用が、その翌月（または翌々月）の引き落とし日に請求されます。引き落とし日が土日・祝日・年末年始のときは、カードごとに「次の平日」か「前の平日」を選べます。</p>
     <div class="cardEd" id="stCards"></div>
     <button class="link left" id="stCardAdd" type="button">＋ カードを追加する</button>
     <h3 id="secCat">支出のカテゴリ</h3>
     <div class="listEd" id="stCats"></div>
     <button class="link left" id="stCatAdd" type="button">＋ 追加する</button>
     <div class="stickySave"><button class="btn primary" id="stSave" type="button">設定を保存する</button><div id="stMsg" class="msg" hidden></div></div>
+
+    <h3 id="secView">カレンダーの表示</h3>
+    <p class="hint">「予定・修正」と「振り返り」のカレンダーの、週のはじまりです。すぐに保存されます。</p>
+    <div class="seg" role="group" aria-label="週のはじまり">
+      <button type="button" id="wsSun" aria-pressed="true">日曜はじまり</button>
+      <button type="button" id="wsMon" aria-pressed="false">月曜はじまり</button>
+    </div>
 
     <h3 id="secInc">収入の予定</h3>
     <p class="hint">タップすると直せます。ここでの変更はすぐに保存されます。</p>
@@ -560,6 +578,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612101500"></script>
+<script src="app.js?v=202612101600"></script>
 </body>
 </html>
