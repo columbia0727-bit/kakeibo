@@ -103,7 +103,11 @@ h3{font-size:14px;margin:10px 0 0;font-weight:700}
 .cat.tap{cursor:pointer;border-radius:8px}
 .bar{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+/* 色の点と文字は、フォントによらず上下の中央でそろえる */
+.legend span,.dotName{display:inline-flex;align-items:center}
+.cat > span.dotName{display:flex;min-width:0}
+.dotName > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .det{padding:0 0 4px 10px;border-left:2px solid var(--line)}
 
 /* 入力 */
@@ -265,7 +269,8 @@ ol.steps{margin:0;padding-left:1.4em;font-size:13.5px;display:flex;flex-directio
 .wipeBox p{margin:0;font-size:14px;color:var(--muted)} .wipeBox b{color:var(--bad)}
 .wipeBox label{text-align:left}
 .wipeBox h2{font-size:20px}
-.wipeIcon{width:64px;height:64px;border-radius:50%;background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad);display:grid;place-items:center;font-size:34px;font-weight:700;margin:0 auto}
+.wipeIcon{width:64px;height:64px;border-radius:50%;background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad);display:flex;align-items:center;justify-content:center;margin:0 auto}
+.wipeIcon svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
 /* 記録したあとの「取り消す」 */
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,24px);opacity:0;visibility:hidden;z-index:30;width:min(440px,calc(100% - 24px));background:var(--ink);color:var(--surface);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .25s;pointer-events:none}
 .toast.on{transform:translate(-50%,0);opacity:1;visibility:visible;pointer-events:auto;transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s}
@@ -334,7 +339,7 @@ ol.steps{margin:0;padding-left:1.4em;font-size:13.5px;display:flex;flex-directio
 .cal .dots{display:flex;gap:3px;height:6px;align-items:center}
 .cal .dots i{width:6px;height:6px;border-radius:50%}
 .cal .dots i.in,.dotI{background:var(--inc)} .cal .dots i.out,.dotO{background:var(--exp)}
-.dotI,.dotO{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 2px;vertical-align:0}
+.dotI,.dotO{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 2px;vertical-align:middle}
 .dayH{margin:4px 0 0;font-size:15px}
 .pickPanel button:disabled{opacity:.3;cursor:default}
 .btns:has(> button[hidden]){grid-template-columns:1fr}
@@ -454,7 +459,8 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 .gCard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;border-top:4px solid var(--accent)}
 .gCard.key{background:var(--accent-soft);border-color:var(--accent-text)}
 .guide .gCard h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px;color:var(--accent-text)}
-.gIco{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);font-size:16px;flex:none}
+.gIco{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text);flex:none}
+.gIco svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .gCard.key .gIco{background:var(--surface)}
 .guide b{color:var(--ink)}
 .gWarn{background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--radius-s);padding:10px 12px;font-size:13.5px;margin-top:8px!important}
@@ -466,11 +472,12 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 .gRow.bad{background:color-mix(in srgb,var(--bad) 10%,var(--surface));border-left:4px solid var(--bad)}
 .gRow.good{background:color-mix(in srgb,var(--good) 10%,var(--surface));border-left:4px solid var(--good)}
 .gList{list-style:none;padding:0!important;margin:0}
-.gList li{position:relative;padding:8px 10px 8px 30px;background:color-mix(in srgb,var(--bad) 7%,var(--surface));border-radius:8px;margin-bottom:6px;font-size:13.5px}
-.gList li::before{content:"!";position:absolute;left:9px;top:8px;width:15px;height:15px;border-radius:50%;background:var(--bad);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.gList li{display:flex;align-items:center;gap:8px;padding:8px 10px;background:color-mix(in srgb,var(--bad) 7%,var(--surface));border-radius:8px;margin-bottom:6px;font-size:13.5px}
+/* 「!」は文字だと端末のフォントで上下にずれるので、図形（SVG）で描く */
+.gList li::before{content:"";flex:none;width:16px;height:16px;border-radius:50%;background:var(--bad) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3.6v5.4' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='11.9' r='1.15' fill='white'/%3E%3C/svg%3E") center/16px 16px no-repeat}
 .gSteps{list-style:none;counter-reset:st;padding:0!important}
-.gSteps li{counter-increment:st;position:relative;padding:4px 0 4px 36px;margin-bottom:8px}
-.gSteps li::before{content:counter(st);position:absolute;left:0;top:2px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;display:grid;place-items:center;font-size:13px}
+.gSteps li{counter-increment:st;display:flex;align-items:center;gap:10px;padding:2px 0;margin-bottom:8px}
+.gSteps li::before{content:counter(st);flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-weight:700;line-height:1;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
 
 /* お金のイメージの黄色。明るいテーマでは、黄色の上の文字を濃い茶色にして読みやすく */
 @media (prefers-color-scheme: light){

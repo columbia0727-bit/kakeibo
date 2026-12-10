@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612102230">
+<link rel="stylesheet" href="style.css?v=202612102300">
 </head>
 <body>
 <div class="wrap">
@@ -446,7 +446,7 @@
 <!-- すべてのデータを消す（全画面の確認） -->
 <div class="wipeBg" id="wipeBg" hidden role="alertdialog" aria-modal="true" aria-labelledby="wipeH">
   <div class="wipeBox">
-    <div class="wipeIcon" aria-hidden="true">!</div>
+    <div class="wipeIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v9"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/></svg></div>
     <h2 id="wipeH">すべてのデータを消します</h2>
     <p>記録・残高・固定費・カード・設定がすべて消え、<b>元に戻せません</b>。データはこの端末の中にしかないため、こちらでも復元できません。</p>
     <p>残しておきたい場合は、先に書き出して保存してください。</p>
@@ -536,46 +536,46 @@
     <div class="setTop"><div class="top"><button class="btn ghost small" id="guideClose" type="button">‹ 戻る</button><h2 id="guideH" class="sheetTitle">使い方と大切な注意</h2></div></div>
     <div class="guide">
       <section class="gCard">
-        <h3><span class="gIco">📱</span>データはどこに保存される？</h3>
+        <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg></span>データはどこに保存される？</h3>
         <p>記録したデータは、<b>このスマホ（またはPC）のブラウザの中だけ</b>に保存されます。インターネット上のどこにも送られないので、ほかの人に見られる心配はありません。</p>
         <p class="gWarn">そのかわり、<b>この端末の中のデータが消えると、元に戻せません。</b>下の「書き出す」で備えておきましょう。</p>
       </section>
       <section class="gCard">
-        <h3><span class="gIco">🌐</span>使っているブラウザで違う？</h3>
+        <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/></svg></span>使っているブラウザで違う？</h3>
         <div class="gRow bad"><b>iPhone・iPad（Safari・Chrome などすべて）／Mac の Safari</b><span>しばらく（7日ほど）開かないと、データが自動で消されることがあります。→ <b>ホーム画面に追加して使えば、自動では消えません。</b></span></div>
         <div class="gRow good"><b>Android の Chrome／PC の Chrome・Edge・Firefox</b><span>開かない日が続いても、自動では消えません。ただし、ブラウザのデータを消したときや、端末の空き容量がとても少ないときは消えることがあります。</span></div>
       </section>
       <section class="gCard">
-        <h3><span class="gIco">⚠️</span>データが消えてしまうのはどんなとき？</h3>
+        <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/></svg></span>データが消えてしまうのはどんなとき？</h3>
         <ul class="gList">
-          <li>iPhone などで、ホーム画面に追加せずに使っていて、しばらく開かなかったとき</li>
-          <li>ホーム画面のアイコンを消したとき</li>
-          <li>機種変更したとき（新しいスマホには自動では移りません）</li>
-          <li>ブラウザの「履歴とWebサイトデータを消去」などをしたとき</li>
+          <li><span>iPhone などで、ホーム画面に追加せずに使っていて、しばらく開かなかったとき</span></li>
+          <li><span>ホーム画面のアイコンを消したとき</span></li>
+          <li><span>機種変更したとき（新しいスマホには自動では移りません）</span></li>
+          <li><span>ブラウザの「履歴とWebサイトデータを消去」などをしたとき</span></li>
         </ul>
       </section>
       <section class="gCard key">
-        <h3><span class="gIco">💾</span>いちばん大事：ときどき「書き出す」</h3>
+        <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 16.5v2.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2.5"/></svg></span>いちばん大事：ときどき「書き出す」</h3>
         <p>「設定」→「データ・引っ越し」→「<b>書き出す</b>」で、データを1つのファイルにして保存できます。万一消えても、このファイルを「読み込む」と元に戻せます。</p>
         <p class="gTip"><b>月に1回くらい</b>書き出して、メールや Googleドライブなど端末の外に置いておくと安心です。しばらく書き出していないと、画面の上でお知らせします。</p>
       </section>
       <section class="gCard">
-        <h3><span class="gIco">🏠</span>ホーム画面に追加するには</h3>
+        <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg></span>ホーム画面に追加するには</h3>
         <div class="gRow"><b>iPhone</b><span>Safari でこのページを開き、下の共有ボタン（<span class="shareIco" role="img" aria-label="共有ボタンのマーク"></span>）→「ホーム画面に追加」</span></div>
         <div class="gRow"><b>Android</b><span>Chrome でこのページを開き、右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</span></div>
         <p class="gWarn">iPhone では、<b>Safari で使っていたデータと、ホーム画面のアイコンから開いたデータは別々</b>です。Safari で使い始めてからホーム画面に追加したときは、Safari で「書き出す」→ アイコンから開いて「読み込む」で移してください。</p>
       </section>
       <section class="gCard">
-        <h3><span class="gIco">🔁</span>別のスマホやPCへ移すには（機種変更など）</h3>
+        <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13l-3.5-3.5M20 15H7l3.5 3.5"/></svg></span>別のスマホやPCへ移すには（機種変更など）</h3>
         <ol class="gSteps">
-          <li>今の端末で「設定」→「<b>書き出す</b>」を押します。</li>
-          <li>出てきた共有の画面で、新しい端末へ送ります（iPhone 同士なら AirDrop、ほかは自分あてのメール・LINE・Googleドライブなど）。</li>
-          <li>新しい端末でこのアプリを開き、「設定」→「<b>読み込む</b>」で受け取ったファイルを選びます。</li>
+          <li><span>今の端末で「設定」→「<b>書き出す</b>」を押します。</span></li>
+          <li><span>出てきた共有の画面で、新しい端末へ送ります（iPhone 同士なら AirDrop、ほかは自分あてのメール・LINE・Googleドライブなど）。</span></li>
+          <li><span>新しい端末でこのアプリを開き、「設定」→「<b>読み込む</b>」で受け取ったファイルを選びます。</span></li>
         </ol>
         <p class="gTip">読み込むと、新しい端末のデータはファイルの内容に置き換わります。2つの端末で別々に記録すると合わせられないので、使う端末は1つに決めてください。</p>
       </section>
       <section class="gCard">
-        <h3><span class="gIco">🧪</span>サンプルについて</h3>
+        <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5M10.5 3v6L5 18.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L13.5 9V3"/><path d="M7.5 15h9"/></svg></span>サンプルについて</h3>
         <p>「サンプル」は架空のデータで試せる別のページです。サンプルで何をしても、あなたのデータは変わりません。</p>
       </section>
     </div>
@@ -657,6 +657,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612102230"></script>
+<script src="app.js?v=202612102300"></script>
 </body>
 </html>

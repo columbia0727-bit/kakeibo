@@ -588,7 +588,7 @@ function renderHome(){
   const rest = cur.cats.slice(5);
   cur.cats.slice(0, 5).forEach(([name, n]) => {
     const row = el("div", "cat");
-    const a = el("span", "", name); const dot = el("i", "dot"); dot.style.background = catColor(name); a.prepend(dot);
+    const a = el("span", "dotName"); const dot = el("i", "dot"); dot.style.background = catColor(name); a.append(dot, el("span", "", name));
     const bar = el("div", "bar"), i = el("i"); i.style.width = (n / max * 100).toFixed(1) + "%"; i.style.background = catColor(name); bar.appendChild(i);
     row.append(a, bar, el("span", "num", fmtYen(n)));
     box.appendChild(row);
@@ -656,7 +656,7 @@ function renderLook(){
   const max = Math.max(1, ...m.cats.map(c => c[1]));
   m.cats.forEach(([name, n]) => {
     const row = el("div", "cat tap"); row.setAttribute("aria-expanded", String(lookOpen === name));
-    const a = el("span", "", name); const dot = el("i", "dot"); dot.style.background = catColor(name); a.prepend(dot);
+    const a = el("span", "dotName"); const dot = el("i", "dot"); dot.style.background = catColor(name); a.append(dot, el("span", "", name));
     const bar = el("div", "bar"), i = el("i"); i.style.width = (n / max * 100).toFixed(1) + "%"; i.style.background = catColor(name); bar.appendChild(i);
     row.append(a, bar, el("span", "num", fmtYen(n)));
     tappable(row, () => { lookOpen = lookOpen === name ? "" : name; renderLook(); });

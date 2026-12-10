@@ -366,6 +366,14 @@ ok(await ev(() => {
   return added === 2 && state.cardUses.length === n;
 }), "CSVで取り込んだ分を、まとめて取り消せる");
 
+// 18. 丸いアイコンは文字ではなく図形で描き、行の上下の中央にそろえる（端末のフォントで下にずれた, 12/10）
+await ev(() => { openSettings(); $("openGuide").click(); }); await p.waitForTimeout(300);
+ok(await ev(() => [...document.querySelectorAll(".gIco")].every(x => x.querySelector("svg") && !x.textContent.trim())), "使い方ページのアイコンは文字（絵文字）ではなく図形");
+ok(await ev(() => [...document.querySelectorAll(".gList li")].every(li => getComputedStyle(li, "::before").content === '""')), "「!」の丸は文字ではなく図形");
+ok(await ev(() => [...document.querySelectorAll(".gList li, .gSteps li")].every(li => { const r = li.getBoundingClientRect(), t = li.firstElementChild.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (t.top + t.bottom) / 2) <= 1.5 && getComputedStyle(li).alignItems === "center"; })), "「!」と番号の丸は行の上下の中央");
+ok(await ev(() => !document.querySelector(".wipeIcon").textContent.trim() && !!document.querySelector(".wipeIcon svg")), "全部消す画面の「!」も図形");
+await ev(() => { $("guideBg").hidden = true; closeSettings(true); });
+
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);
