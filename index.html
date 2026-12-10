@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612102010">
+<link rel="stylesheet" href="style.css?v=202612101830">
 </head>
 <body>
 <div class="wrap">
@@ -77,7 +77,7 @@
     <div class="view" id="pNow">
       <section class="hero" aria-labelledby="freeH">
         <div class="heroTop"><h2 id="freeH">次の収入まで使えるお金</h2><span class="pill" id="freeDays"></span></div>
-        <button class="eyeBtn" id="hideFree" type="button" aria-pressed="false" aria-label="金額を隠す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="eyeOpen" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eyeOpen" cx="12" cy="12" r="3"/><path class="eyeShut" d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span id="hideFreeText">隠す</span></button>
+        <button class="eyeBtn" id="hideFree" type="button" aria-pressed="false" aria-label="金額を隠す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="eyeOpen" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eyeOpen" cx="12" cy="12" r="3"/><path class="eyeShut" d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span id="hideFreeText">金額を隠す</span></button>
         <div id="freeMain">
           <div class="big num" id="freeAmt">—</div>
           <div class="perday num" id="freePerDay"></div>
@@ -500,7 +500,8 @@
 <div class="sheetBg" id="csvBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="csvH">
     <div class="top"><h2 id="csvH" class="sheetTitle">カード明細を取り込む</h2><button class="btn ghost small" id="csvClose" type="button">閉じる</button></div>
-    <p class="hint">カード会社のサイトやアプリからダウンロードした利用明細のCSVファイルを選ぶと、カードの利用としてまとめて登録します。ファイルはこの端末の中で読むだけで、どこにも送りません。</p>
+    <p class="hint">カード会社のサイトやアプリからダウンロードした利用明細のCSVファイルを選ぶと、カードの利用としてまとめて登録します。「利用日」「利用先」「金額」の列があれば読めます（列の並びは自由）。読み取った結果は次の画面で確かめてから取り込めます。ファイルはこの端末の中で読むだけで、どこにも送りません。</p>
+    <button class="link left" id="csvSample" type="button">見本のCSVをダウンロードする（形式の確認用）</button>
     <button class="btn primary small" id="csvPick" type="button">CSVファイルを選ぶ</button>
     <input type="file" id="csvFile" accept=".csv,text/csv,text/plain" hidden>
     <div id="csvBody" class="stack" hidden>
@@ -564,7 +565,7 @@
     <button class="btn ghost small" id="stAddFx" type="button">＋ 固定費を追加する</button>
 
     <h3 id="secApp">ホーム画面に追加</h3>
-    <p class="hint" id="installHint">ホーム画面に追加すると、アプリのようにアイコンから開けて、電波がないところでも使えます。iPhone は Safari の共有ボタン（□に↑）→「ホーム画面に追加」、Android は Chrome のメニュー（︙）→「ホーム画面に追加」から追加できます。</p>
+    <p class="hint" id="installHint">ホーム画面に追加すると、アプリのようにアイコンから開けて、電波がないところでも使えます。iPhone の Safari では、しばらく開かないとサイトのデータが消されることがありますが、ホーム画面に追加すると消えにくくなります。<br>・iPhone：Safari の共有ボタン（□に↑）→「ホーム画面に追加」<br>・Android：Chrome の右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</p>
     <button class="btn ghost" id="installBtn" type="button" hidden>ホーム画面に追加する</button>
     <div class="saveLine"><p class="hint" id="verHint" style="margin:0"></p><button class="btn ghost small" id="checkUpd" type="button">新しい版を確かめる</button></div>
 
@@ -592,6 +593,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612102010"></script>
+<script src="app.js?v=202612101830"></script>
 </body>
 </html>

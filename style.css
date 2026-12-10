@@ -402,3 +402,22 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 .eyeBtn .eyeShut{display:none}
 .eyeBtn.shut .eyeShut{display:inline}
 .eyeBtn.shut .eyeOpen{display:none}
+/* 上のタブ・項目ボタンの背景は不透明に（本文の文字が透けて重ならないように） */
+.tabs{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+.subNav{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+/* 設定の項目ボタンはスマホでも全部見えるように折り返す */
+.setNav{flex-wrap:wrap;overflow-x:visible}
+/* カードの請求（支出ではなく引き落とし） */
+.line.billLine{background:var(--surface2);border-radius:10px;padding-left:8px;padding-right:8px}
+.badge{display:inline-block;font-size:10.5px;font-weight:700;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:0 5px;margin-right:6px;vertical-align:1px}
+/* 今月の使い道：ほか・合計 */
+.cat.rest .restNames{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat.total{border-top:1px solid var(--line);padding-top:8px;font-weight:700}
+/* カレンダーの金額は丸めずに出す。桁が多い日は少し小さく */
+.cal button .a.long{font-size:9px;letter-spacing:-.03em}
+.cal button .a.xlong{font-size:8px;letter-spacing:-.05em}
+.line .t .badge{align-self:flex-start;margin-bottom:2px}
+/* 履歴・予定の項目ボタンも、スマホ幅で全部が画面に入るように */
+@media (max-width:600px){ .subNav button{flex:1 1 auto;padding:7px 8px;font-size:12.5px} }
+/* 上に貼りつくタブ・項目ボタンは、左右の端まで背景で覆う（PCで横から本文が透けて見えないように） */
+.tabs,.subNav{box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(-12px -100vmax 0 -100vmax)}

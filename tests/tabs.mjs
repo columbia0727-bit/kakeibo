@@ -61,6 +61,11 @@ await p.click("#kindOut");
 await p.evaluate(() => window.scrollTo(0, 0));
 const sb = await p.evaluate(() => $("save").getBoundingClientRect().bottom);
 if (W < 600 && sb > 844) bad.push(`記録ボタンが最初の画面に入らない（${Math.round(sb)}px）`);
+// 項目ボタンは横にはみ出さず、全部が画面に入っている（はみ出して見えない項目があった）
+await p.evaluate(() => { if (!$("setBg").hidden) closeSettings(); }); await p.click("#tFixed"); await p.waitForTimeout(150);
+if (await p.evaluate(() => [...document.querySelectorAll("#fxNav button")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("履歴・予定の項目ボタンが画面からはみ出す");
+await p.evaluate(() => openSettings()); await p.waitForTimeout(150);
+if (await p.evaluate(() => [...document.querySelectorAll(".setNav button")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("設定の項目ボタンが画面からはみ出す");
 console.log("tabs " + W + "px:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);

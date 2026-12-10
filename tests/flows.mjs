@@ -186,6 +186,35 @@ ok(!/使えるお金は残り/.test(await p.textContent("#toast")), "隠して�
 await p.click("#tHome"); await p.click("#hideFree");
 ok(/[0-9]/.test(await p.textContent("#freeAmt")) && await ev(() => JSON.parse(localStorage.getItem("kakeibo-v1")).settings.hideFree === false), "もう一度押すと表示に戻り、保存される");
 
+// 14. 3回目のレビュー：請求の見た目・カレンダーの金額・使い道の合計・隠す範囲・収入の予定・CSVの除外行・上のタブ・設定の項目
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
+ok(await ev(() => { const s = monthStats(monthKey(todayIso())); return sum(s.cats, c => c[1]) === s.exp; }), "使い道の合計＝今月の支出");
+ok(await ev(() => /合計（今月の支出）/.test($("cats").textContent) && (monthStats(monthKey(todayIso())).cats.length <= 5 || /ほか\d+カテゴリ/.test($("cats").textContent))), "使い道に「ほか」と合計の行");
+await p.click("#hideFree");
+ok(await ev(() => !/¥\s?[0-9]/.test($("pNow").innerText)), "隠すと使えるお金の画面の金額がすべて隠れる");
+await p.click("#hideFree");
+ok(await ev(() => /¥[0-9]/.test($("bank").textContent)), "表示に戻すと金額が出る");
+await p.click("#tFixed");
+ok(await ev(() => ![...document.querySelectorAll("#pCal .a")].some(e => /万/.test(e.textContent))), "カレンダーの金額は丸めない");
+ok(await ev(() => { const r = allRecords().find(x => x.r.cat === "カード払い"); if (!r) return true; const l = recordLine(r); return l.classList.contains("billLine") && /請求/.test(l.textContent) && /支出の合計には入りません/.test(l.textContent); }), "カードの請求は支出と見た目を分ける");
+ok(await ev(() => { const t = state.tx.find(x => x.cat === "カード払い"); if (!t) return true; planDay = t.date; planMonth = monthKey(t.date); renderPlanCal(); return $("pCalDay").textContent.split(t.card + "の").length - 1 === 1; }), "確定した請求を記録と予定に重ねて出さない");
+ok(await ev(() => getComputedStyle($("tAdd").parentElement).backgroundColor.startsWith("rgb(") && getComputedStyle($("fxNav")).backgroundColor.startsWith("rgb(")), "上のタブ・項目ボタンの背景は不透明");
+// 収入を予定と違う金額で記録したら、予定を合わせるか聞く
+await p.click("#tAdd"); await p.click("#kindIn");
+await ev(() => { const inc = state.incomes[0]; const t = todayIso(); inc.day = Number(t.slice(8)); inc.rule = "keep"; pay = inc.account; renderAddChips(); });
+await p.fill("#amt", await ev(() => String(state.incomes[0].amt - 3000))); await p.fill("#memo", await ev(() => state.incomes[0].name)); await p.click("#save");
+if (await p.isVisible("#balAsk")) await p.click("#balAskNo");
+const upd = p.locator("#toast button", {hasText: "予定を"});
+ok(await upd.count() === 1, "予定と違う金額の収入なら、予定を合わせるボタン");
+if (await upd.count()) { const want = await ev(() => state.incomes[0].amt - 3000); await upd.click(); ok(await ev(() => state.incomes[0].amt) === want, "押すと毎月の予定が変わる"); }
+// CSV：マイナスの行も理由つきで見える
+ok(await ev(() => { csv = {rows: [["2026-12-01", "店A", "500"], ["2026-12-02", "返品", "-300"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "クレジットカード", on: []}; renderCsv(false); return /返品/.test($("csvPreview").textContent) && /取り込みません/.test($("csvPreview").textContent); }), "CSV：取り込まない行も理由つきで出す");
+ok(await ev(() => !!$("csvSample")), "CSVの見本がある");
+// 設定：項目ボタンがスマホ幅でも全部見える・ホーム画面の案内は Android まで書いてある
+await ev(() => { csv = null; openSettings(); }); await p.waitForTimeout(200);
+ok(await ev(() => [...document.querySelectorAll(".setNav button")].every(b => b.getBoundingClientRect().right <= innerWidth)), "設定の項目ボタンが全部画面に入る");
+ok(await ev(() => /Android：Chrome/.test($("installHint").textContent) && /消えにくく/.test($("installHint").textContent)), "ホーム画面の案内は最後まで・理由つき");
+
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);

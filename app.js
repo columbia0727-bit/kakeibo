@@ -479,11 +479,18 @@ const freeYen = n => freeHidden() ? "¥ ••••••" : fmtYen(n);
 function renderHide(){
   const h = freeHidden();
   $("hideFree").setAttribute("aria-pressed", String(h));
-  $("hideFree").setAttribute("aria-label", h ? "金額を表示する" : "金額を隠す");
-  $("hideFreeText").textContent = h ? "表示する" : "隠す";
+  $("hideFree").setAttribute("aria-label", h ? "この画面の金額を表示する" : "この画面の金額を隠す");
+  $("hideFreeText").textContent = h ? "金額を表示する" : "金額を隠す";
   $("hideFree").classList.toggle("shut", h);
 }
 $("hideFree").addEventListener("click", () => { change(st => st.settings.hideFree = !freeHidden()); renderAll(); });
+// 隠しているときは「使えるお金」の画面にある金額（残高・収入・支出・引き落とし・使い道・内訳）をすべて伏せる
+const MASK = "¥\u00A0••••••";
+function maskAmounts(root){
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const re = /[-−+＋]?\s?¥\s?[0-9][0-9,]*/g;
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (re.test(n.nodeValue)) { re.lastIndex = 0; n.nodeValue = n.nodeValue.replace(re, MASK); }
+}
 function renderHome(){
   renderHide();
   const f = freeMoney(), today = f.today, st = S(), noBal = !f.est.rec;
@@ -540,6 +547,7 @@ function renderHome(){
   const max = Math.max(1, ...cur.cats.map(c => c[1]));
   // ここでは多い順に5つだけ。すべてのカテゴリと明細は「振り返り」で見る
   $("catsMore").hidden = cur.cats.length <= 5;
+  const rest = cur.cats.slice(5);
   cur.cats.slice(0, 5).forEach(([name, n]) => {
     const row = el("div", "cat");
     const a = el("span", "", name); const dot = el("i", "dot"); dot.style.background = catColor(name); a.prepend(dot);
@@ -547,6 +555,14 @@ function renderHome(){
     row.append(a, bar, el("span", "num", fmtYen(n)));
     box.appendChild(row);
   });
+  // 6番目以降は「ほか」にまとめて、合計が今月の支出と合うようにする
+  if (rest.length) {
+    const row = el("div", "cat rest");
+    const a = el("span", "", `ほか${rest.length}カテゴリ`); a.title = rest.map(r => r[0]).join("・");
+    row.append(a, el("span", "restNames", rest.map(r => r[0]).join("・")), el("span", "num", fmtYen(sum(rest, r => r[1]))));
+    box.appendChild(row);
+  }
+  if (cur.cats.length) { const t = el("div", "cat total"); t.append(el("span", "", "合計（今月の支出）"), el("span", ""), el("span", "num", fmtYen(cur.exp))); box.appendChild(t); }
 
   const sb = $("sched"); sb.innerHTML = "";
   if (!f.before.length && !f.after.length) sb.innerHTML = '<span class="empty">予定されている引き落としはありません。固定費やカードの利用を入れると、ここに出ます。</span>';
@@ -556,6 +572,8 @@ function renderHome(){
     sb.appendChild(el("div", "divider", "収入が入ったあと"));
     f.after.forEach(i => { const r = sline(i); r.classList.add("later"); sb.appendChild(r); });
   }
+  $("bal").classList.toggle("good", bal > 0 && !freeHidden()); $("bal").classList.toggle("bad", bal < 0 && !freeHidden());
+  if (freeHidden()) maskAmounts($("pNow"));
 }
 moneyInput($("sSave")); $("sSave").addEventListener("input", e => e.target.dataset.touched = "1");
 $("saveSet").addEventListener("click", () => {
@@ -710,7 +728,7 @@ function calGrid(box, key, sel, info, onPick){
     if (hol) b.title = hol;
     if (n) b.style.background = `color-mix(in srgb, var(--exp) ${Math.round(12 + n / max * 48)}%, var(--bg))`;
     const dots = el("span", "dots"); if (x.inc) dots.appendChild(el("i", "in")); if (x.out) dots.appendChild(el("i", "out"));
-    b.append(el("span", x.inc ? "inc" : "", String(d)), el("span", "a", n ? (n >= 10000 ? manYen(n) : n.toLocaleString("ja-JP")) : ""), dots);
+    b.append(el("span", x.inc ? "inc" : "", String(d)), el("span", "a" + (n >= 100000 ? " xlong" : n >= 10000 ? " long" : ""), n ? n.toLocaleString("ja-JP") : ""), dots);
     b.addEventListener("click", () => onPick(iso));
     box.appendChild(b);
   }
@@ -741,8 +759,8 @@ function plannedOn(iso){
   const out = [];
   keysAround(iso, iso).forEach(key => {
     state.fixed.forEach(f => { if (fixedDate(f, key) === iso) out.push({type: "fixed", name: f.name, amt: fixedAmt(f, key), sub: `固定費・${f.method}`, f}); });
-    state.incomes.forEach(inc => { if (incomeDate(inc, key) === iso) out.push({type: "inc", name: inc.name, amt: Number(inc.amt) || 0, sub: `毎月の収入・${inc.account}`, inc}); });
-    allCards().forEach(card => { const b = cardBill(card, key); if (b.date === iso && b.amt) out.push({type: "bill", name: `${card}の引き落とし`, amt: b.amt, sub: b.confirmed ? "確定" : "見込み", card, key}); });
+    state.incomes.forEach(inc => { if (incomeDate(inc, key) === iso) out.push({type: "inc", name: inc.name, amt: Number(inc.amt) || 0, sub: `毎月の収入の予定（目安）・${inc.account}`, inc}); });
+    allCards().forEach(card => { const b = cardBill(card, key); if (b.date === iso && b.amt) out.push({type: "bill", name: `${card}の引き落とし`, amt: b.amt, sub: b.confirmed ? "確定" : "見込み", confirmed: b.confirmed, card, key}); });
   });
   state.plans.forEach(p => { if (p.date === iso) out.push({type: "plan", name: p.name, amt: Number(p.amt) || 0, sub: `1回だけの収入・${p.account}`, p}); });
   return out;
@@ -769,7 +787,8 @@ function renderPlanCal(){
   if (!recs.length) box.appendChild(el("span", "empty", "この日の記録はありません。"));
   recs.forEach(x => box.appendChild(recordLine(x)));
   det.append(box, add);
-  const pl = plannedOn(iso);
+  // 確定したカードの請求は上の記録に出ているので、予定には重ねて出さない
+  const pl = plannedOn(iso).filter(x => !(x.type === "bill" && x.confirmed));
   if (pl.length) {
     det.appendChild(el("div", "groupH", iso > today ? "この日の予定" : "この日の引き落とし・収入の予定"));
     const pb = el("div", "ledger");
@@ -778,6 +797,8 @@ function renderPlanCal(){
       pb.appendChild(line("", x.name, x.sub, x.amt, {tap, plus: x.type === "inc" || x.type === "plan"}));
     });
     det.appendChild(pb);
+    if (pl.some(x => x.type === "inc" || x.type === "plan"))
+      det.appendChild(el("p", "hint", "収入の予定の金額は目安です。実際に入った金額を記録すれば、残高と使えるお金はその金額で計算します。毎月の金額が変わったときは、予定をタップして直せます。"));
   }
 }
 $("pcalPrev").addEventListener("click", () => { planMonth = addMonthKey(planMonth, -1); renderPlanCal(); });
@@ -968,8 +989,18 @@ function saveAdd(inBal){
   // 記録したあとの「使えるお金」を一緒に出して、見に行けるようにする
   const fm = freeMoney();
   if (fm.est.rec && !freeHidden()) msg += ` 使えるお金は残り${fmtYen(fm.free)}です。`;
+  // 毎月の収入の予定と金額が違うときは、予定をこの金額に合わせるか聞く（見込みのずれを減らす）
+  let extra = fm.est.rec ? ["使えるお金を見る", () => { showTab("tHome"); showChk("now"); }] : null;
+  if (kind === "in") {
+    const ev = incomeEvents(addDays(iso, -7), addDays(iso, 7)).find(e => e.inc && Number(e.amt) !== amount && (e.name === memoIn || (e.acct === pay && e.amt && Math.abs(amount - e.amt) <= e.amt * 0.3)));
+    if (ev) {
+      const target = ev.inc;
+      msg += ` 毎月の「${target.name}」の予定は${fmtYen(target.amt)}です。`;
+      extra = [`予定を${fmtYen(amount)}にする`, () => { change(st => { const x = st.incomes.find(v => v.id === target.id); if (x) x.amt = amount; }); renderAll(); toast(`毎月の「${target.name}」の予定を${fmtYen(amount)}にしました。`); }];
+    }
+  }
   toast(msg, () => { undo(); $("amt").value = keep.amt; $("memo").value = keep.memo; $("date").value = keep.date; renderAll(); show($("saveMsg"), true, "取り消しました。入力内容を戻したので、直して記録し直せます。"); },
-    fm.est.rec ? ["使えるお金を見る", () => { showTab("tHome"); showChk("now"); }] : null);
+    extra);
 }
 
 function renderBankInputs(){
@@ -1022,7 +1053,12 @@ function recordLine(x){
     return line(md(c.date), c.memo || "（内容なし）", `${label}・${c.card}`, c.amt, {tap: () => openCu(c), subWarn: !c.cat && !split});
   }
   const t = x.r;
-  if (t.cat === CARD_PAY) return line(md(t.date), t.memo || `${t.card}の請求`, `確定した請求額・${t.pay}`, t.amt, {tap: () => openBill(t.card, billKeyOfTx(t))});
+  if (t.cat === CARD_PAY) {
+    // カードの請求は支出ではなく「口座からの引き落とし」。使った分はカードの利用として数えてあるので、支出の合計には入らない
+    const r = line(md(t.date), t.memo || `${t.card}の請求`, `${t.pay}から引き落とし・支出の合計には入りません`, t.amt, {tap: () => openBill(t.card, billKeyOfTx(t))});
+    r.classList.add("billLine"); r.querySelector(".t").prepend(el("span", "badge", "請求"));
+    return r;
+  }
   if (t.cat === MOVE) return line(md(t.date), t.memo, `移動・${t.pay}→${t.to}`, t.amt, {tap: () => openEdit(t), move: true});
   return line(md(t.date), t.memo, `${t.cat}・${t.pay || ""}`, t.amt, {tap: () => openEdit(t), plus: t.cat === INCOME});
 }
@@ -1240,7 +1276,8 @@ function renderBills(){
   cards.forEach(card => {
     box.appendChild(el("div", "groupH", `${card}　${closeLabel(card)}`));
     billsOf(card).forEach(b => {
-      const st = b.confirmed ? "確定" : b.date < today ? "引き落とし済み（見込み）" : b.amt ? "見込み・タップで確定額を入れる" : "利用の記録なし・請求があればタップして入れる";
+      const parts = !b.confirmed && b.amt ? `（利用${fmtYen(sum(b.uses, c => c.amt))}＋固定費${fmtYen(sum(b.fixedItems, f => f.amt))}）` : "";
+      const st = b.confirmed ? "確定" : b.date < today ? "引き落とし済み（見込み）" + parts : b.amt ? "見込み" + parts + "・タップで確定額を入れる" : "利用の記録なし・請求があればタップして入れる";
       box.appendChild(line(md(b.date), `${Number(b.key.slice(5))}月の引き落とし`, st, b.amt, {tap: () => openBill(card, b.key), subWarn: !b.confirmed && b.date >= today && b.amt > 0}));
     });
   });
@@ -1253,7 +1290,7 @@ function renderBillsAll(){
     box.appendChild(el("div", "groupH", `${card}　${closeLabel(card)}`));
     const list = monthsFrom(addMonthKey(startKey(), 1), end).map(k => cardBill(card, k)).filter(b => b.amt || b.confirmed).reverse();
     if (!list.length) box.appendChild(el("span", "empty", "まだ請求はありません。"));
-    list.forEach(b => box.appendChild(line(md(b.date), `${b.key.slice(0, 4)}年${Number(b.key.slice(5))}月の引き落とし`, b.confirmed ? "確定" : b.date < today ? "引き落とし済み（見込み）" : "見込み", b.amt, {tap: () => openBill(card, b.key), subWarn: !b.confirmed && b.date >= today})));
+    list.forEach(b => box.appendChild(line(md(b.date), `${b.key.slice(0, 4)}年${Number(b.key.slice(5))}月の引き落とし`, b.confirmed ? "確定" : (b.date < today ? "引き落とし済み（見込み）" : "見込み") + `（利用${fmtYen(sum(b.uses, c => c.amt))}＋固定費${fmtYen(sum(b.fixedItems, f => f.amt))}${b.fixedItems.length ? "：" + b.fixedItems.map(f => f.name).join("・") : ""}）`, b.amt, {tap: () => openBill(card, b.key), subWarn: !b.confirmed && b.date >= today})));
   });
   if (!S().cards.length) box.appendChild(el("span", "empty", "クレジットカードは登録されていません。"));
 }
@@ -1697,7 +1734,7 @@ function csvCatGuess(memo){
 }
 function csvItems(){
   const {rows, cols} = csv, out = [];
-  csv.skippedMinus = 0;
+  csv.skippedMinus = 0; csv.minusRows = [];
   // 登録済みの利用（同じカード・同じ日・同じ金額）。内容も同じなら「登録済み」、内容が違えば「要確認」
   const left = {};
   state.cardUses.forEach(c => { if (c.card === csv.card) { const k = c.date + "|" + c.amt; (left[k] = left[k] || []).push(c.memo || ""); } });
@@ -1706,7 +1743,7 @@ function csvItems(){
   rows.forEach(r => {
     const date = csvDate(r[cols.dateCol] || ""), amt = csvAmt(r[cols.amtCol] || "");
     if (!date || amt === null || amt === 0) return;
-    if (amt < 0) { csv.skippedMinus++; return; }
+    if (amt < 0) { csv.skippedMinus++; csv.minusRows.push({date, memo: cols.memoCol >= 0 ? (r[cols.memoCol] || "") : "", amt}); return; }
     const memo = cols.memoCol >= 0 ? (r[cols.memoCol] || "") : "";
     const k = date + "|" + amt, list = left[k] || [];
     let dup = false, maybe = "";
@@ -1753,6 +1790,13 @@ function renderCsv(keepChecks){
     row.append(cb, el("span", "d num", md(x.date)), t, el("span", "num", fmtYen(x.amt)));
     box.appendChild(row);
   });
+  // 取り込まない行（返品などのマイナス）も、グレーで理由つきで並べる
+  csv.minusRows.forEach(x => {
+    const row = el("div", "line ck off");
+    const t = el("span", "t", x.memo || "（内容なし）"); const c = el("span", "c", " 取り込みません：マイナス（返品・取り消しなど）。必要なら元の利用の金額を直してください"); t.appendChild(c);
+    row.append(el("span", ""), el("span", "d num", md(x.date)), t, el("span", "num", "−" + fmtYen(-x.amt)));
+    box.appendChild(row);
+  });
   const ds = items.map(x => x.date).sort();
   $("csvInfo").textContent = items.length
     ? `${items.length}件を読み取りました（${md(ds[0])}〜${md(ds[ds.length - 1])}、合計 ${fmtYen(sum(items, x => x.amt))}）。` + (csv.skippedMinus ? ` 返品などのマイナス ${csv.skippedMinus}件は取り込みません（必要なら元の利用の金額を直してください）。` : "") + (items.some(x => x.maybe) ? ` 「要確認」が${items.filter(x => x.maybe).length}件あります。` : "")
@@ -1766,6 +1810,13 @@ function csvCount(){
 const closeCsv = sheet($("csvBg"), $("csvClose"), () => { csv = null; });
 $("openCsv").addEventListener("click", () => { if (!S().cards.length) { openSettings(); show($("stMsg"), false, "先にクレジットカードを追加してください。"); return; } csv = null; $("csvDone").hidden = true; $("csvPick").textContent = "CSVファイルを選ぶ"; $("csvBody").hidden = true; $("csvMsg").hidden = true; openSheet($("csvBg")); });
 $("csvPick").addEventListener("click", () => $("csvFile").click());
+// 形式がわかるように、見本のCSV（架空のデータ）を落とせるようにする
+$("csvSample").addEventListener("click", () => {
+  const t = todayIso(), rows = [["利用日", "利用先", "利用金額"], [addDays(t, -6), "コンビニ", "540"], [addDays(t, -4), "ネット通販", "3,280"], [addDays(t, -2), "ネット通販（返品）", "-500"]];
+  const blob = new Blob(["\ufeff" + rows.map(r => r.join(",")).join("\r\n")], {type: "text/csv"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "kakeibo-csv-sample.csv"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
 $("csvFile").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = "";
   if (!file) return;
@@ -2335,9 +2386,13 @@ async function checkUpdate(manual){
 $("updNow").addEventListener("click", () => location.reload());
 $("updLater").addEventListener("click", () => { updLater = true; $("updBar").hidden = true; });
 $("checkUpd").addEventListener("click", () => checkUpdate(true));
-$("verHint").textContent = `アプリの版：${MY_VER ? MY_VER.slice(0, 4) + "/" + Number(MY_VER.slice(4, 6)) + "/" + Number(MY_VER.slice(6, 8)) + " " + MY_VER.slice(8, 10) + ":" + MY_VER.slice(10, 12) : "—"}`;
+$("verHint").textContent = `アプリの版：${MY_VER ? MY_VER.slice(0, 4) + "/" + Number(MY_VER.slice(4, 6)) + "/" + Number(MY_VER.slice(6, 8)) + (MY_VER.length > 8 ? "-" + MY_VER.slice(8) : "") : "—"}`;
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(false); });
 setTimeout(() => checkUpdate(false), 4000);
+
+/* ---------- データを消されにくくする ----------
+   ブラウザに「このサイトのデータは自動で消さないで」とお願いする（対応していない・断られたときは何もしない） */
+if (!SAMPLE_MODE && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => { if (!p) navigator.storage.persist(); }).catch(() => {});
 
 /* ---------- 起動 ---------- */
 function renderAll(){
