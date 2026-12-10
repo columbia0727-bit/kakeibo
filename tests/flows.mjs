@@ -325,6 +325,7 @@ const fileData = {version: 4, settings: {accounts: ["銀行X"], cats: ["食費"]
 const buf = Buffer.from(JSON.stringify(fileData));
 await ev(() => openSettings()); const nBefore = await ev(() => state.tx.length);
 await ev(() => { fileMode = "check"; }); await p.setInputFiles("#stFile", {name: "kakeibo-x.json", mimeType: "application/json", buffer: buf});
+await p.waitForFunction(() => /ファイルの中身/.test($("dataMsg").textContent), null, {timeout: 3000}).catch(() => {});
 ok(/ファイルの中身：記録 1件/.test(await p.textContent("#dataMsg")) && await ev(() => state.tx.length) === nBefore, "書き出したファイルの中身を、読み込まずに確かめられる");
 await ev(() => { fileMode = "import"; }); await p.setInputFiles("#stFile", {name: "kakeibo-x.json", mimeType: "application/json", buffer: buf});
 ok(await p.isVisible("#impAsk") && /今のデータ：記録/.test(await p.textContent("#impText")) && await ev(() => state.tx.length) === nBefore, "読み込む前に、今のデータとファイルの中身を見せて確かめる");
@@ -382,6 +383,24 @@ ok(await ev(() => {
   const b2 = billKeyOfUse("締め30", "2028-02-29") === "2028-03" && billKeyOfUse("締め30", "2027-01-30") === "2027-03";
   return a && b2 && CLOSE_OPTS.some(o => o[0] === 30) && CLOSE_OPTS.some(o => o[0] === 29);
 }), "締め日29日・30日を選べて、短い月は月末で締める");
+
+// 20. どの画面でも、カテゴリの金額と明細の合計が合う（確定した請求が利用の記録より多い分も明細に出す, 12/10）
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
+ok(await ev(() => {
+  const t = state.tx.find(x => x.cat === "カード払い"); t.amt += 5000;
+  state.cardUses.push({id: "zz", date: todayIso(), card: S().cards[0], amt: 1234, cat: "", memo: "", at: Date.now()});
+  return lookMonths().every(k => monthStats(k).cats.every(([name, n]) => sum(lookDetails(name, k), x => x[3]) === n));
+}), "振り返りの各カテゴリの明細の合計がカテゴリの金額と合う");
+// 内訳のあるカードの利用は、探したカテゴリの分だけを合計する
+ok(await ev(() => {
+  const c = state.cardUses.find(x => x.splits && x.splits.length); const k = monthKey(c.date), cat = c.splits[0].cat;
+  showTab("tFixed"); openSub("vTxAll"); $("txMonth").value = ""; $("txQ").value = cat; renderTxAll(); $("txMonth").value = k; renderTxAll();
+  const want = sum(lookDetails(cat, k), x => x[3]) - sum(lookDetails(cat, k).filter(x => !x[0]), x => x[3]);
+  return $("txCount").textContent.includes(fmtYen(want));
+}), "検索の支出の合計は、内訳のうち探したカテゴリの分だけ");
+// 今月の振り返りは、まだ引き落とされていない固定費が入っていることを書く（使えるお金の画面と同じ数え方）
+await ev(() => { showTab("tHome"); showChk("look"); });
+ok(await ev(() => !$("lNote").hidden && $("lNote").textContent.includes(fmtYen(monthStats(monthKey(todayIso())).planned))), "今月の振り返りに、これからの固定費が入っていると書く");
 
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();

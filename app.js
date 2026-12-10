@@ -640,6 +640,8 @@ function lookDetails(name, key){
   state.tx.forEach(t => { if (t.cat === name && monthKey(t.date) === key) items.push([t.date, t.memo || name, t.pay, t.amt]); });
   state.cardUses.forEach(c => { if (monthKey(c.date) === key) cuParts(c).forEach(p => { if (p.cat === name) items.push([c.date, p.memo || "カードの利用", c.card, p.amt]); }); });
   if (key >= startKey() && key <= monthKey(todayIso())) [...activeFixed(key), ...allCards().flatMap(c => cardFixedPending(c, key))].forEach(f => { if (f.cat === name) items.push(["", f.name, "毎月の固定費", f.amt]); });
+  // 確定した請求額が、記録したカードの利用より多い分（monthStats と同じ計算。明細の合計がカテゴリの金額と合うように）
+  if (name === CARD_OTHER) allCards().forEach(card => { const b = cardBill(card, key); const n = b.confirmed ? Math.max(0, b.amt - b.known) : 0; if (n) items.push([b.date, "請求額のうち、利用を記録していない分", card, n]); });
   return items.sort((a, b) => (b[0] || "9").localeCompare(a[0] || "9"));
 }
 function renderLook(){
@@ -652,6 +654,9 @@ function renderLook(){
   const bal = m.inc - m.exp;
   $("lInc").textContent = fmtYen(m.inc); $("lExp").textContent = fmtYen(m.exp); $("lBal").textContent = fmtYen(bal);
   $("lBal").classList.toggle("good", bal >= 0); $("lBal").classList.toggle("bad", bal < 0);
+  // 今月は、まだ引き落とし日が来ていない固定費も支出に入っている（「使えるお金」の画面の今月の支出・収支と同じ数え方）
+  $("lNote").hidden = !m.planned;
+  if (m.planned) $("lNote").textContent = `今月の支出には、まだ引き落とされていない固定費 ${fmtYen(m.planned)} が入っています。今日までの収支は ${fmtYen(m.inc - (m.exp - m.planned))} です。`;
 
   const box = $("lCats"); box.innerHTML = "";
   if (!m.cats.length) box.innerHTML = '<span class="empty">この月の支出はありません。</span>';
@@ -1158,7 +1163,13 @@ function renderTxAll(){
   const box = $("ledgerAll"); box.innerHTML = "";
   if (!hit.length) box.innerHTML = `<span class="empty">${rows.length ? "見つかりませんでした。" : "まだ記録がありません。"}</span>`;
   hit.slice(0, txShow).forEach(x => box.appendChild(recordLine(x)));
-  const out = sum(hit.filter(x => x.r.cat !== INCOME && x.r.cat !== CARD_PAY && x.r.cat !== MOVE), x => x.r.amt);
+  // 内訳のあるカードの利用は、探した言葉がカテゴリに当たった部分だけを数える（振り返りのカテゴリの金額と合うように）
+  const hitAmt = x => {
+    if (x.type !== "cu" || !q) return x.r.amt;
+    const ps = cuParts(x.r), on = ps.filter(p => searchNorm(p.cat).includes(q));
+    return on.length && on.length < ps.length ? sum(on, p => p.amt) : x.r.amt;
+  };
+  const out = sum(hit.filter(x => x.r.cat !== INCOME && x.r.cat !== CARD_PAY && x.r.cat !== MOVE), hitAmt);
   $("txCount").textContent = (q || mk) ? `${hit.length}件・支出の合計 ${fmtYen(out)}` : `${hit.length}件`;
   $("moreTxAll").hidden = hit.length <= txShow;
 }
