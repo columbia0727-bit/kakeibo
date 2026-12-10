@@ -71,6 +71,27 @@ ok(await p.locator("#pCalDay .line.tap").count() > 0, "カレンダーの日付�
 await p.waitForTimeout(6500);
 ok(await ev(() => !document.getElementById("toast") || getComputedStyle($("toast")).visibility === "hidden"), "メッセージが消える");
 
+// 9. 使えるお金の内訳・マイナス入力・選択肢の色・収入の確認通知・CSVの要確認（レビューで見つかった点）
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
+await p.click("#tHome"); ok(await p.isVisible("#freeBd"), "計算の内訳がある");
+ok(await ev(() => /期間/.test($("freeBdBody").textContent) && /＝ 使えるお金/.test($("freeBdBody").textContent)), "内訳に期間と結果");
+ok(await ev(() => /これからの固定費/.test($("expPrev").textContent)), "今月の支出に、これからの固定費を分けて表示");
+await p.click("#tAdd"); await p.fill("#amt", ""); await p.type("#amt", "-500");
+ok(await p.locator(".minusWarn").count() === 1, "マイナスを入れたら知らせる");
+ok(await ev(() => getComputedStyle(document.querySelector("#catChips button[aria-pressed=true]")).backgroundColor) === await ev(() => getComputedStyle($("save")).backgroundColor), "選んでいるカテゴリは緑");
+ok(await ev(() => {
+  const t = todayIso(), key = monthKey(t), d = Number(t.slice(8));
+  state.incomes = [{id: "g", name: "給料", amt: 200000, day: d, rule: "keep", account: "メイン銀行", from: "", to: ""}, {id: "s", name: "副業", amt: 20000, day: d, rule: "keep", account: "メイン銀行", from: "", to: ""}];
+  state.plans = []; state.tx = state.tx.filter(x => x.cat !== "収入");
+  state.tx.push({id: "z", date: t, memo: "副業", cat: "収入", amt: 20000, pay: "メイン銀行", at: Date.now()});
+  const m = missedIncomes(); return m.length === 1 && m[0].name === "給料";
+}), "同じ口座の別の入金では、給料の確認が消えない");
+ok(await ev(() => {
+  csv = {rows: [["2026-12-01", "店B", "500"], ["2026-12-01", "店A", "500"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "クレジットカード"};
+  state.cardUses.push({id: "q", date: "2026-12-01", card: "クレジットカード", amt: 500, cat: "食費", memo: "店A", at: 1});
+  const it = csvItems(); return it[0].maybe && !it[0].dup && it[1].dup;
+}), "CSV：内容が違えば要確認、同じなら登録済み");
+
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);

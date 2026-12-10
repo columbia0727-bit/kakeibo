@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612101700">
+<link rel="stylesheet" href="style.css?v=202612101800">
 </head>
 <body>
 <div class="wrap">
@@ -80,14 +80,15 @@
         <div id="freeMain">
           <div class="big num" id="freeAmt">—</div>
           <div class="perday num" id="freePerDay"></div>
-          <div class="saveNote" id="freeSave" hidden></div>
         </div>
+        <details class="breakdown" id="freeBd" hidden><summary>計算の内訳を見る</summary><div id="freeBdBody"></div></details>
         <div id="noBal" class="heroEmpty" hidden>
           <p>まず今の残高を入れてください。残高がわかると、使えるお金を計算できます。</p>
           <button class="btn primary small" id="goBank" type="button">残高を入れる</button>
         </div>
         <div id="freeWarn" class="note" hidden></div>
-        <div class="after" id="afterBox" hidden><span id="afterH"></span><span>使えるお金 <b class="num" id="afterAmt"></b><span class="muted" id="afterDay"></span></span></div>
+        <div id="fxWarn" class="note" hidden>固定費（家賃・サブスクなど）がまだ登録されていないので、計算に入っていません。<button class="noteLink" id="fxWarnAdd" type="button">固定費を追加する ›</button></div>
+        <div class="after" id="afterBox" hidden><span class="afterK" id="afterK"></span><span id="afterH"></span><span>使えるお金 <b class="num" id="afterAmt"></b><span class="muted" id="afterDay"></span></span></div>
         <button class="heroLink" id="goIncome" type="button">収入の予定・先取り貯金を設定する ›</button>
       </section>
       <div class="tiles">
@@ -102,6 +103,7 @@
       </section>
       <section aria-labelledby="catH">
         <h2 id="catH">今月の使い道</h2>
+        <p class="hint">記録とカードの利用に、今月の固定費（引き落とし日がまだのものも含む）を足した金額です</p>
         <div class="cats" id="cats"></div>
       </section>
     </div>
@@ -578,6 +580,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612101700"></script>
+<script src="app.js?v=202612101800"></script>
 </body>
 </html>

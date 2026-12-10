@@ -125,7 +125,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .sub-box input{background:var(--surface)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 13px;font:inherit;font-size:13.5px;cursor:pointer;transition:background .12s,border-color .12s}
-.chips button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .chips button.card::before{content:"";display:inline-block;width:14px;height:10px;border:1.5px solid currentColor;border-radius:3px;margin-right:6px;vertical-align:-1px;box-shadow:inset 0 3px 0 -1.5px currentColor}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border-radius:var(--radius-s);padding:3px;gap:3px}
 .seg button{border:0;background:none;padding:9px;border-radius:10px;color:var(--muted);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
@@ -344,3 +344,19 @@ ol.steps{margin:0;padding-left:1.4em;font-size:13.5px;display:flex;flex-directio
 h2.navOn,h3.navOn{color:var(--accent)}
 h3.navOn::before,h2.navOn::before{content:"";display:inline-block;width:4px;height:1em;background:var(--accent);border-radius:2px;margin-right:8px;vertical-align:-2px}
 section.navOn{box-shadow:0 0 0 2px var(--accent)}
+
+/* 使えるお金：計算の内訳・以降の見込み */
+.hero details.breakdown{background:rgba(255,255,255,.12);color:#fff;border-radius:12px;padding:8px 12px;margin-top:8px}
+.hero details.breakdown summary{color:#fff;font-size:13px}
+.hero details.breakdown[open] summary{margin-bottom:6px}
+.bdNote{margin:0 0 6px;font-size:12px;color:rgba(255,255,255,.8)}
+.bdRow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.15);font-size:13px}
+.bdRow small{display:block;font-size:11px;color:rgba(255,255,255,.72);margin-top:1px}
+.bdRow .num{white-space:nowrap;font-weight:600}
+.bdRow.muted{color:rgba(255,255,255,.85)}
+.bdRow.total{font-weight:700;font-size:14px}
+.afterK{font-weight:700;font-size:12px;color:rgba(255,255,255,.85)}
+.noteLink{display:block;margin-top:4px;background:none;border:0;padding:0;color:#fff;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+/* サンプルの案内は細い帯 */
+.banner.slim{flex-direction:row;align-items:center;justify-content:space-between;padding:8px 12px;font-size:12.5px}
+.banner.slim .link{color:var(--warn-ink);font-weight:700;text-decoration:underline;background:none;border:0;font:inherit;cursor:pointer;white-space:nowrap;padding:4px 0}
