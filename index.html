@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="次の収入まであといくら使えるかがすぐわかる、スマホ向けの家計簿アプリ。データは自分のブラウザだけに保存されます。">
+<meta name="theme-color" content="#00695F">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%2300695F%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-size=%2218%22 text-anchor=%22middle%22 fill=%22white%22%3E%C2%A5%3C/text%3E%3C/svg%3E">
+<title>家計簿 ― 次の収入まで使えるお金がわかる</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>家計簿</h1>
+      <div class="sub" id="updated">データはこの端末のブラウザに保存されます</div>
+    </div>
+    <button class="ghost" id="openSet" type="button">設定</button>
+  </header>
+
+  <section class="welcome" id="welcome" hidden>
+    <h2>はじめに</h2>
+    <p>まずはサンプルデータで触ってみるか、空の状態から自分の家計簿を始められます。入力した内容はこの端末のブラウザの中だけに保存され、どこにも送られません。</p>
+    <div class="btns">
+      <button class="primary small" id="wSample" type="button">サンプルで試す</button>
+      <button class="ghost" id="wEmpty" type="button">空で始める</button>
+    </div>
+  </section>
+
+  <div class="card" id="sampleBar" hidden><span>いまはサンプルデータを表示しています。自分の家計簿を始めるときは「設定」→「すべてのデータを消す」を押してください。</span></div>
+
+  <div class="tabsWrap">
+    <nav class="tabs" role="tablist" aria-label="画面">
+      <button type="button" role="tab" id="tAdd" aria-controls="vAdd" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>記録する</button>
+      <button type="button" role="tab" id="tFixed" aria-controls="vFixed" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9h16M9 3v4M15 3v4"/></svg>予定・修正</button>
+      <button type="button" role="tab" id="tHome" aria-controls="vHome" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>確認</button>
+    </nav>
+  </div>
+
+  <!-- 確認 -->
+  <div class="view" id="vHome" role="tabpanel" aria-labelledby="tHome" hidden>
+    <div class="seg" role="group" aria-label="確認の表示">
+      <button type="button" id="cNow" aria-pressed="true">使えるお金</button>
+      <button type="button" id="cLook" aria-pressed="false">振り返り</button>
+    </div>
+    <div class="view" id="pNow">
+      <section class="free" aria-labelledby="freeH">
+        <h2 id="freeH">次の収入まで使えるお金</h2>
+        <div class="sub" id="freeDays"></div>
+        <div class="big num" id="freeAmt">—</div>
+        <div class="perday num" id="freePerDay"></div>
+        <div id="freeWarn" class="msg err" hidden></div>
+        <div class="after" id="afterBox" hidden><span id="afterH"></span><span>使えるお金 <b id="afterAmt"></b>　<span id="afterDay"></span></span></div>
+        <details id="setBox">
+          <summary>次の収入・貯金の設定</summary>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="row2">
+              <label for="sDate">次の収入日<input id="sDate" type="date"></label>
+              <label for="sAmt">予定額（円）<input id="sAmt" inputmode="numeric" placeholder="0"></label>
+            </div>
+            <label for="sSave">毎月の先取り貯金（円）<input id="sSave" inputmode="numeric" placeholder="0"></label>
+            <button class="primary small" id="saveSet" type="button">設定を保存する</button>
+            <div id="setMsg" class="msg" hidden></div>
+          </div>
+        </details>
+      </section>
+      <div class="tiles">
+        <div class="tile"><span class="k">今月の収入</span><span class="v num" id="inc">—</span><span class="n" id="incPrev"></span></div>
+        <div class="tile"><span class="k">今月の支出</span><span class="v num" id="exp">—</span><span class="n" id="expPrev"></span></div>
+        <div class="tile"><span class="k">収支</span><span class="v num" id="bal">—</span><span class="n" id="balNote"></span></div>
+        <div class="tile"><span class="k">現在の残高</span><span class="v num" id="bank">—</span><span class="n" id="bankNote"></span></div>
+      </div>
+      <div class="card" id="cardBox"><span id="card1"></span><span id="card2"></span></div>
+      <section aria-labelledby="catH">
+        <h2 id="catH">今月の使い道</h2>
+        <div class="cats" id="cats"></div>
+      </section>
+      <section aria-labelledby="schH">
+        <h2 id="schH">これからの引き落とし予定</h2>
+        <div id="sched"></div>
+      </section>
+    </div>
+    <div class="view" id="pLook" hidden>
+      <div class="mnav">
+        <button class="ghost" id="mPrev" type="button">‹ 前の月</button>
+        <h2 id="mH" class="num">—</h2>
+        <button class="ghost" id="mNext" type="button">次の月 ›</button>
+      </div>
+      <div class="tiles">
+        <div class="tile"><span class="k">収入</span><span class="v num" id="lInc">—</span></div>
+        <div class="tile"><span class="k">支出</span><span class="v num" id="lExp">—</span></div>
+        <div class="tile"><span class="k">収支</span><span class="v num" id="lBal">—</span></div>
+      </div>
+      <section aria-labelledby="lCalH">
+        <h2 id="lCalH">日ごとの支出</h2>
+        <span class="sub" style="margin-top:-6px">記録とカードの利用を日ごとに合計（固定費・カードの請求は入りません）。使った日ほど濃く、収入のあった日は日付が青。タップすると明細が出ます</span>
+        <div class="cal" id="lCal"></div>
+        <div class="ledger det" id="lCalDay" hidden></div>
+      </section>
+      <section aria-labelledby="lCatH">
+        <h2 id="lCatH">何にいくら使ったか</h2>
+        <span class="sub" style="margin-top:-6px">タップすると明細が見られます</span>
+        <div class="donutWrap" id="lDonut"></div>
+        <div class="cats" id="lCats"></div>
+      </section>
+      <section aria-labelledby="lTrendH">
+        <h2 id="lTrendH">月ごとの収入と支出</h2>
+        <span class="sub" style="margin-top:-6px">棒をタップするとその月に切り替わります</span>
+        <div class="legend"><span><i class="dot" style="background:var(--inc)"></i>収入</span><span><i class="dot" style="background:var(--exp)"></i>支出</span></div>
+        <div id="lTrend"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 記録する -->
+  <div class="view" id="vAdd" role="tabpanel" aria-labelledby="tAdd">
+    <section aria-labelledby="addH">
+      <h2 id="addH">記録する</h2>
+      <div id="favWrap" hidden style="display:flex;flex-direction:column;gap:4px">
+        <span class="sub">よく使う記録（タップで入力欄に入ります）</span>
+        <div class="chips" id="favChips"></div>
+      </div>
+      <div class="seg" role="group" aria-label="種類">
+        <button type="button" id="kindOut" aria-pressed="true">支出</button>
+        <button type="button" id="kindIn" aria-pressed="false">収入</button>
+      </div>
+      <label for="amt">金額（円）<input id="amt" class="amount" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+      <div id="catWrap" style="display:flex;flex-direction:column;gap:4px">
+        <span class="sub">カテゴリ</span>
+        <div class="chips" id="catChips"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <span class="sub">支払方法・入金先</span>
+        <div class="chips" id="payChips"></div>
+      </div>
+      <div class="row2">
+        <label for="memo">内容（任意）<input id="memo" placeholder="例：スーパー" autocomplete="off"></label>
+        <label for="date">日付<input id="date" type="date"></label>
+      </div>
+      <div class="nextBox" id="nextWrap" hidden>
+        <span class="sub">給料なら、次の収入予定も入れてください（「使えるお金」の計算に使います）</span>
+        <div class="row2">
+          <label for="nDate">次の収入日<input id="nDate" type="date"></label>
+          <label for="nAmt">次の予定額（円）<input id="nAmt" inputmode="numeric" placeholder="0"></label>
+        </div>
+      </div>
+      <button class="primary" id="save" type="button">記録する</button>
+      <div id="saveMsg" class="msg" hidden></div>
+      <p class="sub" style="margin:0">クレジットカードで払ったものは「予定・修正」の「カードの利用」に入れると、引き落とし日に自動で残高から引かれます。</p>
+    </section>
+    <section aria-labelledby="bankH">
+      <h2 id="bankH">残高を更新する</h2>
+      <div class="row2" id="bankInputs"></div>
+      <p class="sub" style="margin:0" id="bankHint">変わった口座だけ入れれば、空欄は今の残高（推定）のまま記録されます。</p>
+      <button class="primary" id="saveBank" type="button">今日の残高として記録する</button>
+      <div id="bankMsg" class="msg" hidden></div>
+    </section>
+  </div>
+
+  <!-- 予定・修正 -->
+  <div class="view" id="vFixed" role="tabpanel" aria-labelledby="tFixed" hidden>
+    <section aria-labelledby="recH">
+      <h2 id="recH">最近の記録</h2>
+      <span class="sub" style="margin-top:-6px">タップすると修正・削除できます</span>
+      <div class="ledger" id="ledger"></div>
+      <button class="more" id="moreTx" type="button" hidden>もっと見る</button>
+    </section>
+    <section aria-labelledby="cardH">
+      <h2 id="cardH">カードの利用</h2>
+      <span class="sub" style="margin-top:-6px" id="cardHint">利用した月の翌月の引き落とし日に、まとめて残高から引かれます。タップすると修正できます</span>
+      <div class="ledger" id="cardList"></div>
+      <button class="more" id="moreCard" type="button" hidden>もっと見る</button>
+      <button class="primary small" id="addCard" type="button">＋ カードの利用を追加する</button>
+    </section>
+    <section aria-labelledby="fxLinkH">
+      <h2 id="fxLinkH">毎月の固定費</h2>
+      <span class="sub" style="margin-top:-6px">家賃やサブスクなど。引き落とし日が来ると自動で残高から引かれます</span>
+      <button class="primary small" id="openFx" type="button">毎月の固定費を見る</button>
+    </section>
+  </div>
+
+  <div class="view" id="vTxAll" hidden>
+    <div class="mnav"><button class="ghost back" type="button">‹ 戻る</button></div>
+    <section aria-labelledby="recAllH">
+      <h2 id="recAllH">記録の一覧</h2>
+      <div class="ledger" id="ledgerAll"></div>
+      <button class="more" id="moreTxAll" type="button" hidden>もっと見る</button>
+    </section>
+  </div>
+  <div class="view" id="vCuAll" hidden>
+    <div class="mnav"><button class="ghost back" type="button">‹ 戻る</button></div>
+    <section aria-labelledby="cardAllH">
+      <h2 id="cardAllH">カードの利用の一覧</h2>
+      <div class="ledger" id="cardListAll"></div>
+      <button class="more" id="moreCardAll" type="button" hidden>もっと見る</button>
+    </section>
+  </div>
+  <div class="view" id="vFxAll" hidden>
+    <div class="mnav"><button class="ghost back" type="button">‹ 戻る</button></div>
+    <section aria-labelledby="fxH">
+      <h2 id="fxH">毎月の固定費</h2>
+      <span class="sub" style="margin-top:-6px">タップすると修正・削除できます</span>
+      <div id="fixed"></div>
+      <button class="primary small" id="addFx" type="button">＋ 固定費を追加する</button>
+    </section>
+  </div>
+
+  <p class="notice">データはこの端末のブラウザにだけ保存されます。<br><a href="https://github.com/columbia0727-bit/kakeibo" target="_blank" rel="noopener">ソースコード（GitHub）</a></p>
+</div>
+
+<!-- 記録の修正 -->
+<div class="sheetBg" id="editBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="editH">
+    <div class="top"><h2 id="editH">記録を修正する</h2><button class="ghost" id="editClose" type="button">閉じる</button></div>
+    <div class="seg" role="group" aria-label="種類">
+      <button type="button" id="eOut" aria-pressed="true">支出</button>
+      <button type="button" id="eIn" aria-pressed="false">収入</button>
+    </div>
+    <label for="eAmt">金額（円）<input id="eAmt" class="amount" inputmode="numeric" autocomplete="off"></label>
+    <div id="eCatWrap" style="display:flex;flex-direction:column;gap:4px"><span class="sub">カテゴリ</span><div class="chips" id="eCats"></div></div>
+    <div style="display:flex;flex-direction:column;gap:4px"><span class="sub">支払方法・入金先</span><div class="chips" id="ePays"></div></div>
+    <div class="row2">
+      <label for="eMemo">内容<input id="eMemo" autocomplete="off"></label>
+      <label for="eDate">日付<input id="eDate" type="date"></label>
+    </div>
+    <button class="primary" id="eSave" type="button">修正を保存する</button>
+    <button class="danger" id="eDel" type="button">この記録を削除する</button>
+    <div class="btns" id="eDelConfirm" hidden>
+      <button class="ghost" id="eDelNo" type="button" style="border-radius:12px;min-height:46px">やめる</button>
+      <button class="danger solid" id="eDelYes" type="button">本当に削除する</button>
+    </div>
+    <div id="eMsg" class="msg" hidden></div>
+  </div>
+</div>
+
+<!-- 固定費 -->
+<div class="sheetBg" id="fxBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fxEditH">
+    <div class="top"><h2 id="fxEditH">固定費を修正する</h2><button class="ghost" id="fxClose" type="button">閉じる</button></div>
+    <div class="row2">
+      <label for="fName">項目名<input id="fName" placeholder="例：電気代" autocomplete="off"></label>
+      <label for="fAmt">金額（円・毎月）<input id="fAmt" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px"><span class="sub">支払方法</span><div class="chips" id="fMethods"></div></div>
+    <div id="fDayWrap" style="display:flex;flex-direction:column;gap:8px">
+      <label for="fDay">毎月の引き落とし日<input id="fDay" inputmode="numeric" placeholder="例：27" style="max-width:8em"></label>
+      <span class="sub">土日にあたるとき</span>
+      <div class="seg" role="group" aria-label="土日にあたるとき">
+        <button type="button" id="fKeep" aria-pressed="true">その日のまま</button>
+        <button type="button" id="fNext" aria-pressed="false">次の平日にずれる</button>
+      </div>
+    </div>
+    <p class="sub" id="fCardNote" style="margin:0" hidden>カード払いの固定費は、毎月のカード請求に含めて計算します。</p>
+    <div style="display:flex;flex-direction:column;gap:4px"><span class="sub">カテゴリ</span><div class="chips" id="fCats"></div></div>
+    <button class="primary" id="fSave" type="button">修正を保存する</button>
+    <button class="danger" id="fDel" type="button">この固定費を削除する</button>
+    <div class="btns" id="fDelConfirm" hidden>
+      <button class="ghost" id="fDelNo" type="button" style="border-radius:12px;min-height:46px">やめる</button>
+      <button class="danger solid" id="fDelYes" type="button">本当に削除する</button>
+    </div>
+    <div id="fMsg" class="msg" hidden></div>
+  </div>
+</div>
+
+<!-- カードの利用 -->
+<div class="sheetBg" id="cuBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cuH">
+    <div class="top"><h2 id="cuH">カードの利用</h2><button class="ghost" id="cuClose" type="button">閉じる</button></div>
+    <label for="cuAmt">金額（円）<input id="cuAmt" class="amount" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+    <div id="cuCardWrap" style="display:flex;flex-direction:column;gap:4px"><span class="sub">カード</span><div class="chips" id="cuCards"></div></div>
+    <div class="row2">
+      <label for="cuMemo">内容<input id="cuMemo" placeholder="例：ネット通販" autocomplete="off"></label>
+      <label for="cuDate">利用日<input id="cuDate" type="date"></label>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px"><span class="sub">カテゴリ</span><div class="chips" id="cuCats"></div></div>
+    <button class="primary" id="cuSave" type="button">保存する</button>
+    <button class="danger" id="cuDel" type="button">この利用を削除する</button>
+    <div class="btns" id="cuDelConfirm" hidden>
+      <button class="ghost" id="cuDelNo" type="button" style="border-radius:12px;min-height:46px">やめる</button>
+      <button class="danger solid" id="cuDelYes" type="button">本当に削除する</button>
+    </div>
+    <div id="cuMsg" class="msg" hidden></div>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div class="sheetBg" id="setBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setH">
+    <div class="top"><h2 id="setH">設定</h2><button class="ghost" id="setClose" type="button">閉じる</button></div>
+    <label for="stAccounts">口座・お財布（カンマ区切り）<input id="stAccounts" autocomplete="off" placeholder="例：メイン銀行, PayPay, 現金"></label>
+    <label for="stCats">支出のカテゴリ（カンマ区切り）<textarea id="stCats" rows="3"></textarea></label>
+    <label for="stCards">クレジットカード（カンマ区切り）<input id="stCards" autocomplete="off"></label>
+    <div class="row2">
+      <label for="stPayDay">カードの引き落とし日<input id="stPayDay" inputmode="numeric" placeholder="27"></label>
+      <label for="stPayAcct">引き落とし口座<select id="stPayAcct"></select></label>
+    </div>
+    <p class="sub" style="margin:0">カードは「利用した月の翌月」の引き落とし日に請求される前提で計算します（土日は次の平日）。</p>
+    <button class="primary small" id="stSave" type="button">設定を保存する</button>
+    <div id="stMsg" class="msg" hidden></div>
+    <h2 style="margin-top:8px">データ</h2>
+    <p class="sub" style="margin:0">データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。</p>
+    <div class="btns">
+      <button class="ghost" id="stExport" type="button" style="border-radius:12px;min-height:46px">書き出す（JSON）</button>
+      <button class="ghost" id="stImport" type="button" style="border-radius:12px;min-height:46px">読み込む</button>
+    </div>
+    <input type="file" id="stFile" accept="application/json,.json" hidden>
+    <button class="ghost" id="stSample" type="button" style="border-radius:12px;min-height:46px">サンプルデータを入れる</button>
+    <button class="danger" id="stWipe" type="button">すべてのデータを消す</button>
+    <div class="btns" id="stWipeConfirm" hidden>
+      <button class="ghost" id="stWipeNo" type="button" style="border-radius:12px;min-height:46px">やめる</button>
+      <button class="danger solid" id="stWipeYes" type="button">本当に消す</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
