@@ -1132,7 +1132,7 @@ function editChips(){
 function openEdit(t){
   edit = {id: t.id, kind: t.cat === INCOME ? "in" : t.cat === MOVE ? "move" : "out", cat: t.cat === INCOME || t.cat === MOVE ? S().cats[0] : t.cat, pay: t.pay, to: t.to || null};
   $("eAmt").value = yenStr(t.amt); $("eMemo").value = t.memo || ""; $("eDate").value = t.date;
-  $("eMsg").hidden = true; $("eDelConfirm").hidden = true; $("eDel").hidden = false;
+  $("eMsg").hidden = true; $("eDelConfirm").hidden = true; $("eDel").hidden = false; $("eBalAsk").hidden = true;
   editChips(); openSheet($("editBg"));
 }
 const closeEdit = sheet($("editBg"), $("editClose"), () => { edit = null; });
@@ -1140,7 +1140,12 @@ $("eOut").addEventListener("click", () => { edit.kind = "out"; editChips(); });
 $("eIn").addEventListener("click", () => { edit.kind = "in"; editChips(); });
 $("eMove").addEventListener("click", () => { edit.kind = "move"; editChips(); });
 moneyInput($("eAmt"));
-$("eSave").addEventListener("click", () => {
+$("eSave").addEventListener("click", () => saveEdit(null));
+// 日付を直して、残高を記録した日より前になったときも「記録した残高に反映済み？」を聞く（新しく記録するときと同じ）
+$("eBalYes").addEventListener("click", () => { $("eBalAsk").hidden = true; saveEdit(true); });
+$("eBalNo").addEventListener("click", () => { $("eBalAsk").hidden = true; saveEdit(false); });
+$("eDate").addEventListener("input", () => { $("eBalAsk").hidden = true; });
+function saveEdit(inBal){
   const id = edit.id; if (!state.tx.some(x => x.id === id)) return closeEdit();
   const amount = Number(digits($("eAmt").value)), iso = $("eDate").value;
   if (!amount) { show($("eMsg"), false, "金額を入れてください。"); return; }
@@ -1149,9 +1154,22 @@ $("eSave").addEventListener("click", () => {
   const category = edit.kind === "in" ? INCOME : edit.kind === "move" ? MOVE : edit.cat;
   const upd = {amt: amount, date: iso, cat: category, pay: edit.pay, memo: edit.kind === "move" ? `${edit.pay}→${edit.to}` : $("eMemo").value.trim() || category};
   const mv = edit.kind === "move", to = edit.to;
-  change(st => { const t = st.tx.find(x => x.id === id); if (t) { Object.assign(t, upd); if (mv) t.to = to; else delete t.to; } });
+  const orig = state.tx.find(x => x.id === id), rec = lastBalance(Date.now());
+  const needAsk = rec && iso !== orig.date && (iso < rec.date || (iso === rec.date && iso !== todayIso()));
+  if (inBal === null && needAsk) {
+    const what = edit.kind === "in" ? "この収入" : edit.kind === "move" ? "この移動" : "この支出";
+    $("eBalAskText").textContent = `${md(rec.date)}に残高を記録しています。${what}（${md(iso)}・${freeYen(amount)}）は、そのとき入れた残高にもう反映されていますか？`;
+    $("eBalNo").textContent = edit.kind === "in" ? "まだ（残高に足す）" : edit.kind === "move" ? "まだ（残高を動かす）" : "まだ（残高から引く）";
+    $("eBalAsk").hidden = false; $("eBalAsk").scrollIntoView({block: "nearest", behavior: "smooth"});
+    return;
+  }
+  change(st => { const t = st.tx.find(x => x.id === id); if (t) {
+    Object.assign(t, upd); if (mv) t.to = to; else delete t.to;
+    if (inBal === true) t.inBal = true;
+    else if (inBal === false || (rec && iso > rec.date)) delete t.inBal;
+  } });
   renderAll(); closeEdit();
-});
+}
 $("eDel").addEventListener("click", () => { $("eDel").hidden = true; $("eDelConfirm").hidden = false; });
 $("eDelNo").addEventListener("click", () => { $("eDel").hidden = false; $("eDelConfirm").hidden = true; });
 $("eDelYes").addEventListener("click", () => { const id = edit.id; change(st => { st.tx = st.tx.filter(x => x.id !== id); }); renderAll(); closeEdit(); });
@@ -1792,7 +1810,7 @@ function csvColOptions(sel, val, allowNone){
 }
 function renderCsv(keepChecks){
   const items = csvItems();
-  if (!keepChecks) csv.on = items.map(x => !x.dup && !x.maybe);
+  if (!keepChecks) { csv.on = items.map(x => !x.dup && !x.maybe); csv.fxOn = items.map(() => false); }
   csv.items = items;
   chips($("csvCards"), S().cards, () => csv.card, v => { csv.card = v; renderCsv(false); }, () => "card");
   addPayChip($("csvCards"), "only", v => { csv.card = v; renderCsv(false); renderAll(); });
@@ -1803,9 +1821,16 @@ function renderCsv(keepChecks){
     const cb = el("input"); cb.type = "checkbox"; cb.checked = csv.on[i];
     cb.addEventListener("change", () => { csv.on[i] = cb.checked; row.classList.toggle("off", !cb.checked); csvCount(); });
     const t = el("span", "t", x.memo || "（内容なし）");
-    const c = el("span", "c", " " + (x.dup ? "登録済み" : x.maybe ? `要確認：同じ日・同じ金額の「${x.maybe}」が登録済み。別の利用ならチェックを入れてください` : x.fx ? `固定費「${x.fx.name}」の引き落としとして取り込みます（ちがうときは、取り込んだあと利用をタップして外せます）` : (x.cat || "カテゴリ未設定")));
+    const c = el("span", "c", " " + (x.dup ? "登録済み" : x.maybe ? `要確認：同じ日・同じ金額の「${x.maybe}」が登録済み。別の利用ならチェックを入れてください` : (x.cat || "カテゴリ未設定")));
     if (x.maybe) c.classList.add("warn");
     t.appendChild(c);
+    // 金額が同じカード払いの固定費があるときは、その支払いかどうかを自分で選ぶ（自動ではひも付けない）
+    if (x.fx) {
+      const q = el("button", "fxAsk", ""); q.type = "button";
+      const draw = () => { q.setAttribute("aria-pressed", String(!!csv.fxOn[i])); q.textContent = csv.fxOn[i] ? `✓ 固定費「${x.fx.name}」の支払い` : `固定費「${x.fx.name}」の支払いなら押す`; };
+      q.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); csv.fxOn[i] = !csv.fxOn[i]; draw(); });
+      draw(); t.appendChild(q);
+    }
     row.append(cb, el("span", "d num", md(x.date)), t, el("span", "num", fmtYen(x.amt)));
     box.appendChild(row);
   });
@@ -1856,7 +1881,7 @@ $("csvFile").addEventListener("change", async e => {
 [["csvDate", "dateCol"], ["csvMemo", "memoCol"], ["csvAmt", "amtCol"]].forEach(([id, k]) => $(id).addEventListener("change", e => { if (csv) { csv.cols[k] = Number(e.target.value); renderCsv(false); } }));
 $("csvGo").addEventListener("click", () => {
   if (!csv) return;
-  const pick = csv.items.filter((_, i) => csv.on[i]);
+  const pick = csv.items.map((x, i) => Object.assign({}, x, {fx: csv.fxOn[i] ? x.fx : null})).filter((_, i) => csv.on[i]);
   if (!pick.length) return;
   const card = csv.card, now = Date.now(), recs = pick.map((x, n) => Object.assign({id: newId(), date: x.date, card, amt: x.amt, cat: x.cat || (x.fx ? x.fx.cat : ""), memo: x.memo, at: now + n}, x.fx ? {fx: x.fx.id} : {}));
   change(st => { recs.forEach(r => { if (!st.cardUses.some(c => c.id === r.id)) st.cardUses.push(r); }); });
@@ -2408,6 +2433,10 @@ $("checkUpd").addEventListener("click", () => checkUpdate(true));
 $("verHint").textContent = `アプリの版：${MY_VER ? MY_VER.slice(0, 4) + "/" + Number(MY_VER.slice(4, 6)) + "/" + Number(MY_VER.slice(6, 8)) + (MY_VER.length > 8 ? "-" + MY_VER.slice(8) : "") : "—"}`;
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(false); });
 setTimeout(() => checkUpdate(false), 4000);
+
+/* ---------- 使い方と大切な注意のページ（設定から開く） ---------- */
+const closeGuide = sheet($("guideBg"), $("guideClose"), () => { if (!$("setBg").hidden) document.body.classList.add("locked"); });
+$("openGuide").addEventListener("click", () => openSheet($("guideBg")));
 
 /* ---------- データを消されにくくする ----------
    ブラウザに「このサイトのデータは自動で消さないで」とお願いする（対応していない・断られたときは何もしない） */

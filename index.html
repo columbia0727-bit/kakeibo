@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612101920">
+<link rel="stylesheet" href="style.css?v=202612101950">
 </head>
 <body>
 <div class="wrap">
@@ -145,7 +145,6 @@
 
   <!-- 記録する -->
   <div class="view" id="vAdd" role="tabpanel" aria-labelledby="tAdd">
-    <div class="hideRow"><button class="eyeBtn light" id="hideAdd" type="button" aria-pressed="false" aria-label="この画面の金額を隠す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="eyeOpen" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eyeOpen" cx="12" cy="12" r="3"/><path class="eyeShut" d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span id="hideAddText">金額を隠す</span></button></div>
     <section aria-labelledby="addH">
       <div class="seg" role="group" aria-label="種類">
         <button type="button" id="kindOut" aria-pressed="true">支出</button>
@@ -177,7 +176,7 @@
       </div>
     </section>
     <section aria-labelledby="bankH" id="bankSec">
-      <h2 id="bankH">今の残高</h2>
+      <div class="secHead"><h2 id="bankH">今の残高</h2><button class="eyeBtn light" id="hideAdd" type="button" aria-pressed="false" aria-label="この画面の金額を隠す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="eyeOpen" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eyeOpen" cx="12" cy="12" r="3"/><path class="eyeShut" d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span id="hideAddText">金額を隠す</span></button></div>
       <div class="bankSum" id="bankSum"><div><b class="num" id="bankTotal">—</b><small id="bankWhen"></small></div><button class="btn ghost small" id="bankOpen" type="button" aria-expanded="false" aria-controls="bankForm">残高を更新する</button></div>
       <div id="bankForm" hidden>
         <p class="hint" id="bankHint"></p>
@@ -344,6 +343,7 @@
       <label for="eMemo" id="eMemoWrap">内容<input id="eMemo" autocomplete="off"></label>
       <label for="eDate">日付<input id="eDate" type="date"></label>
     </div>
+    <div id="eBalAsk" class="delAsk soft" hidden><p id="eBalAskText"></p><div class="btns"><button class="btn ghost small" id="eBalNo" type="button">まだ（残高から引く）</button><button class="btn primary small" id="eBalYes" type="button">反映済み（残高は変えない）</button></div></div>
     <button class="btn primary" id="eSave" type="button">保存する</button>
     <button class="btn danger" id="eDel" type="button">この記録を削除する</button>
     <div class="btns" id="eDelConfirm" hidden>
@@ -525,6 +525,39 @@
 </div>
 
 <!-- 設定 -->
+<div class="sheetBg fullPage" id="guideBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="guideH">
+    <div class="setTop"><div class="top"><button class="btn ghost small" id="guideClose" type="button">‹ 戻る</button><h2 id="guideH" class="sheetTitle">使い方と大切な注意</h2></div></div>
+    <div class="guide">
+      <h3>データはどこに保存される？</h3>
+      <p>記録したデータは、<b>このスマホ（またはPC）のブラウザの中だけ</b>に保存されます。インターネット上のどこにも送られません。そのぶん、ほかの人に見られる心配はありませんが、<b>この端末の中のデータが消えると、元に戻せません</b>。</p>
+      <h3>データが消えてしまうのはどんなとき？</h3>
+      <ul>
+        <li><b>iPhone の Safari で使っていて、しばらく開かなかったとき</b>：iPhone は、しばらく使っていないサイトのデータを自動で消すことがあります。→ <b>ホーム画面に追加して使う</b>と、自動では消えにくくなります。</li>
+        <li><b>ホーム画面のアイコンを消したとき</b></li>
+        <li><b>機種変更したとき</b>：新しいスマホには自動では移りません。</li>
+        <li><b>ブラウザの「履歴とWebサイトデータを消去」などをしたとき</b></li>
+      </ul>
+      <h3>いちばん大事なこと：ときどき「書き出す」</h3>
+      <p>「設定」→「データ・引っ越し」→「書き出す」で、データを1つのファイルにして保存できます。万一データが消えても、このファイルを「読み込む」と元に戻せます。<b>月に1回くらい</b>書き出して、メールや Googleドライブなど端末の外に置いておくと安心です。しばらく書き出していないと、画面の上でお知らせします。</p>
+      <h3>ホーム画面に追加するには</h3>
+      <ul>
+        <li><b>iPhone</b>：Safari でこのページを開き、下の共有ボタン（□に↑）→「ホーム画面に追加」</li>
+        <li><b>Android</b>：Chrome でこのページを開き、右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</li>
+      </ul>
+      <p class="note">注意：iPhone では、<b>Safari で使っていたデータと、ホーム画面のアイコンから開いたデータは別々</b>です。Safari で使い始めてからホーム画面に追加したときは、Safari で「書き出す」→ アイコンから開いて「読み込む」で移してください。</p>
+      <h3>別のスマホやPCへ移すには（機種変更など）</h3>
+      <ol>
+        <li>今の端末で「設定」→「書き出す」を押します。</li>
+        <li>出てきた共有の画面で、新しい端末へ送ります（iPhone 同士なら AirDrop、ほかは自分あてのメール・LINE・Googleドライブなど）。</li>
+        <li>新しい端末でこのアプリを開き、「設定」→「読み込む」で受け取ったファイルを選びます。</li>
+      </ol>
+      <p>読み込むと、新しい端末のデータはファイルの内容に置き換わります。2つの端末で別々に記録すると合わせられないので、使う端末は1つに決めてください。</p>
+      <h3>サンプルについて</h3>
+      <p>「サンプル」は架空のデータで試せる別のページです。サンプルで何をしても、あなたのデータは変わりません。</p>
+    </div>
+  </div>
+</div>
 <div class="sheetBg" id="setBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setH">
     <div class="setTop">
@@ -533,6 +566,7 @@
         <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secView">表示</button><button type="button" data-go="secInc">収入</button><button type="button" data-go="secFx">固定費</button><button type="button" data-go="secApp">ホーム画面</button><button type="button" data-go="secData">データ・引っ越し</button>
       </nav>
     </div>
+    <button class="guideLink" id="openGuide" type="button"><b>使い方と大切な注意</b><span>データはどこに保存される？消えるのはどんなとき？別のスマホへの移し方など</span></button>
     <h3 id="secAcc">口座・お財布</h3>
     <p class="hint">名前を変えると、これまでの記録や残高もその名前に変わります。「貯金用」にした口座は、残高には入りますが「使えるお金」には含めません。</p>
     <div class="listEd" id="stAcc"></div>
@@ -580,11 +614,12 @@
     <details class="fold">
       <summary>別の端末（スマホ⇔PC、機種変更）にデータを移すには</summary>
       <ol class="steps">
-        <li>今の端末で「書き出す」を押します。スマホなら共有の画面が出るので、Googleドライブ・LINE（自分あて）・メールなどに送ります。PCならファイルがダウンロードされます。</li>
-        <li>新しい端末でそのファイルを受け取り、このアプリを開いて「読み込む」を押してファイルを選びます。</li>
+        <li>今の端末で「書き出す」を押します。スマホなら共有の画面が出るので、iPhone同士なら AirDrop、ほかは自分あてのメールや LINE、Googleドライブなどで新しい端末へ送ります。PCならファイルがダウンロードされます。</li>
+        <li>新しい端末でファイルを受け取ります（iPhone は「ファイル」アプリに保存されます）。</li>
+        <li>新しい端末でこのアプリを開き、「設定」→「読み込む」を押して、受け取ったファイルを選びます。</li>
         <li>新しい端末のデータは、読み込んだファイルの内容に置き換わります。両方で記録を続けると別々になるので、使う端末は1つに決めてください。</li>
       </ol>
-      <p class="hint">同じGoogleアカウントでも、ブラウザの同期ではこのアプリのデータは移りません。</p>
+      <p class="hint">同じGoogleアカウントでも、ブラウザの同期ではこのアプリのデータは移りません。くわしくは上の「使い方と大切な注意」をご覧ください。</p>
     </details>
     <button class="btn ghost" id="stRestore" type="button" hidden>更新前のデータに戻す</button>
     <button class="btn ghost" id="stSetup" type="button">はじめの設定をやり直す</button>
@@ -594,6 +629,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612101920"></script>
+<script src="app.js?v=202612101950"></script>
 </body>
 </html>

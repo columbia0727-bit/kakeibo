@@ -426,3 +426,25 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 .eyeBtn.light{background:var(--surface);color:var(--muted);border:1px solid var(--line);margin-top:0}
 .eyeBtn.light.shut{color:var(--accent);border-color:var(--accent)}
 @media (min-width:900px){ #vAdd>.hideRow{column-span:all;margin-bottom:10px} }
+/* 使い方と大切な注意（全画面のページ） */
+.fullPage{z-index:16;background:var(--bg);align-items:stretch;justify-content:stretch}
+.fullPage .sheet{--px:max(18px,calc((100% - 600px) / 2));width:100%;max-width:none;height:100%;max-height:none;border-radius:0;background:var(--bg);padding:10px var(--px) calc(32px + env(safe-area-inset-bottom,0px));animation:fade .15s ease-out}
+.fullPage .sheet::before{display:none}
+.fullPage .setTop{background:var(--bg);padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.fullPage .top{justify-content:flex-start;gap:10px}
+.guide{font-size:14.5px;line-height:1.75}
+.guide h3{font-size:16px;margin:22px 0 6px}
+.guide p,.guide ul,.guide ol{margin:0 0 8px}
+.guide ul,.guide ol{padding-left:1.3em}
+.guide li{margin-bottom:6px}
+.guide .note{background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--radius-s);padding:10px 12px;font-size:13.5px}
+.guideLink{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;margin-top:14px;padding:12px 14px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--ink);border-radius:var(--radius-s);font:inherit;cursor:pointer}
+.guideLink b{color:var(--accent);font-size:15px}
+.guideLink b::after{content:" ›"}
+.guideLink span{font-size:12.5px;color:var(--muted)}
+/* CSV：固定費の支払いかを選ぶ */
+.fxAsk{align-self:flex-start;margin-top:4px;border:1px dashed var(--accent);background:var(--surface);color:var(--accent);border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.fxAsk[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-style:solid}
+#bankSec .secHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#bankSec .secHead .eyeBtn{margin:0}
+.bankSum .btn{white-space:nowrap;flex:none}

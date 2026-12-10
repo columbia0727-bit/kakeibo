@@ -250,6 +250,29 @@ ok(await ev(() => {
   return a && b2 ? true : JSON.stringify([a, freeMoney().shorts.map(i => i.date + i.name + i.short), estimate(t, Date.now()).vals, state.tx.filter(x => x.date > t).map(x => x.date + x.cat + x.amt + x.pay)]);
 }) === true, "未来の日付で不足の口座へ移す予定を入れると、不足の表示が消える");
 
+// 16. 実機テスト2回目：隠すボタンは今の残高の枠の中・使い方のページ・日付を直したときも聞く・CSVの固定費は選んだときだけ
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300); await p.click("#tAdd");
+ok(await ev(() => !!$("hideAdd").closest("#bankSec")), "記録する画面の「金額を隠す」は今の残高の枠の中");
+await ev(() => openSettings()); await p.click("#openGuide"); await p.waitForTimeout(200);
+ok(await p.isVisible("#guideBg") && /ホーム画面に追加/.test(await p.textContent("#guideBg")) && /書き出す/.test(await p.textContent("#guideBg")), "設定から使い方と注意のページを開ける");
+await p.click("#guideClose"); ok(await p.isHidden("#guideBg") && await p.isVisible("#setBg"), "戻ると設定に戻る");
+await ev(() => closeSettings());
+ok(await ev(() => {
+  state.balances.push({id: "eb", date: todayIso(), at: Date.now() - 1000, vals: {"メイン銀行": 100000, "貯金口座": 0, "PayPay": 0, "交通系IC": 0, "現金": 0}});
+  state.tx.push({id: "et", date: todayIso(), memo: "あと", cat: "食費", amt: 1000, pay: "メイン銀行", at: Date.now()});
+  openEdit(state.tx.find(x => x.id === "et")); return true;
+}), "");
+const e0 = await ev(() => estimate(todayIso(), Date.now()).total);
+await p.fill("#eDate", await ev(() => addDays(todayIso(), -2))); await p.click("#eSave");
+ok(await p.isVisible("#eBalAsk"), "記録の日付を残高の記録より前に直したら、反映済みかを聞く");
+await p.click("#eBalYes");
+ok(await ev(() => state.tx.find(x => x.id === "et").inBal === true) && (await ev(() => estimate(todayIso(), Date.now()).total)) === e0 + 1000, "反映済みなら残高から引かない");
+ok(await ev(() => {
+  const c = "クレジットカード", f = state.fixed.find(x => x.name === "スマホ");
+  csv = {rows: [[todayIso(), "どこかの店", String(f.amt)]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: c, on: []};
+  renderCsv(false); return !!document.querySelector("#csvPreview .fxAsk") && csv.fxOn[0] === false;
+}), "CSV：固定費と同じ金額の行は、自動ではひも付けずに選ばせる");
+
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);
