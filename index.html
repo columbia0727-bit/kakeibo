@@ -15,6 +15,8 @@
 <meta name="apple-mobile-web-app-title" content="家計簿">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
+<link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -121,7 +123,9 @@
         <div class="cats" id="lCats"></div>
       </section>
       <section aria-labelledby="lCalH">
-        <h2 id="lCalH">日ごとの支出</h2>
+        <div class="secHead"><h2 id="lCalH">日ごとの支出</h2>
+          <div class="miniNav"><button class="iconbtn" id="calPrev" type="button" aria-label="前の月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><span class="num" id="calM"></span><button class="iconbtn" id="calNext" type="button" aria-label="次の月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div>
+        </div>
         <p class="hint">記録とカードの利用の合計（固定費・カードの請求は入りません）。濃いほど使った日。収入の日は青、日曜・祝日は赤</p>
         <div class="cal" id="lCal"></div>
         <div class="ledger det" id="lCalDay" hidden></div>
@@ -144,8 +148,9 @@
       <h2 id="addH" class="sr">記録する</h2>
       <div class="amountBox"><span class="yen">¥</span><input id="amt" class="amount num" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="金額（円）"></div>
       <div id="favWrap" class="field" hidden>
-        <span class="label">よく使う記録</span>
-        <div class="chips" id="favChips"></div>
+        <span class="label">よく使う記録（タップで入力欄に入ります）</span>
+        <div class="favs" id="favChips"></div>
+        <button class="link left" id="favMore" type="button" hidden></button>
       </div>
       <div id="catWrap" class="field">
         <span class="label">カテゴリ</span>
@@ -167,7 +172,10 @@
           <label for="nAmt">次の予定額（円）<input id="nAmt" inputmode="numeric" placeholder="0"></label>
         </div>
       </div>
-      <button class="btn primary" id="save" type="button">記録する</button>
+      <div class="saveRow">
+        <button class="btn ghost" id="clearAdd" type="button">クリア</button>
+        <button class="btn primary" id="save" type="button">記録する</button>
+      </div>
       <div id="saveMsg" class="msg" hidden></div>
     </section>
     <section aria-labelledby="bankH" id="bankSec">
@@ -187,7 +195,7 @@
       <div class="ledger" id="ledger"></div>
     </section>
     <section aria-labelledby="billH">
-      <h2 id="billH">カードの請求</h2>
+      <div class="secHead"><h2 id="billH">カードの請求</h2><button class="link" id="moreBill" type="button">すべて見る</button></div>
       <p class="hint" id="billHint">請求額が確定したら、タップして金額を入れてください。見込みが確定額に置き換わります</p>
       <div class="ledger" id="bills"></div>
       <div class="btns">
@@ -214,6 +222,14 @@
       <div class="hint" id="txCount"></div>
       <div class="ledger" id="ledgerAll"></div>
       <button class="link" id="moreTxAll" type="button" hidden>もっと見る</button>
+    </section>
+  </div>
+  <div class="view" id="vBillAll" hidden>
+    <div class="mnav"><button class="btn ghost small back" type="button">‹ 戻る</button></div>
+    <section aria-labelledby="billAllH">
+      <h2 id="billAllH">カードの請求の一覧</h2>
+      <p class="hint">タップすると確定額を入れたり直したりできます</p>
+      <div class="ledger" id="billsAll"></div>
     </section>
   </div>
   <div class="view" id="vFxAll" hidden>

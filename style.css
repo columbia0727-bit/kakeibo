@@ -1,9 +1,12 @@
-/* シンプルな1列のスマホ向けレイアウト。フォントは端末に入っているものだけを使う（外から読み込まない） */
+/* フォント：Zen Kaku Gothic New（SIL Open Font License、fonts/OFL.txt）。よく使う文字だけに絞ってこのリポジトリに置き、外からは読み込まない */
+@font-face{font-family:"Zen Kaku Gothic New";font-weight:500;font-style:normal;font-display:swap;src:url("fonts/zen-kaku-gothic-new-500.woff2") format("woff2")}
+@font-face{font-family:"Zen Kaku Gothic New";font-weight:700;font-style:normal;font-display:swap;src:url("fonts/zen-kaku-gothic-new-700.woff2") format("woff2")}
+/* シンプルな1列のスマホ向けレイアウト */
 :root{
   --bg:#F6F7F8; --surface:#FFFFFF; --surface2:#F1F3F4; --ink:#14181B; --muted:#6B7378; --line:#E4E7E9;
   --accent:#0B7A6E; --accent-ink:#FFFFFF; --accent-soft:#E6F3F1; --good:#1F8A4C; --bad:#C9372C; --warn-bg:#FFF5E0; --warn-ink:#7A4E00;
   --hero:#0B7A6E; --hero2:#075A51; --radius:16px; --radius-s:12px;
-  --font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  --font:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;
   --s0:#A0A7AB;--s1:#3B82F6;--s2:#F97316;--s3:#10B981;--s4:#EAB308;--s5:#EC4899;--s6:#16A34A;--s7:#8B5CF6;--s8:#EF4444;--inc:#3B82F6;--exp:#F97316;
   color-scheme:light;
 }
@@ -14,7 +17,7 @@
   color-scheme:dark}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(76px + env(safe-area-inset-top,0px))}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;padding-top:env(safe-area-inset-top,0px);-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;font-weight:500;padding-top:env(safe-area-inset-top,0px);-webkit-tap-highlight-color:transparent}
 body.locked{overflow:hidden}
 .wrap{max-width:480px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(40px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -94,8 +97,9 @@ h3{font-size:14px;margin:10px 0 0;font-weight:700}
 .divider::after{content:"";flex:1;height:1px;background:var(--line)}
 .total{display:flex;justify-content:space-between;font-weight:700;font-size:14px;padding-top:10px;border-top:1px solid var(--line)}
 .cats{display:flex;flex-direction:column;gap:10px}
-.cat{display:grid;grid-template-columns:7.2em minmax(0,1fr) 6.6em;align-items:center;gap:10px;font-size:13px}
+.cat{display:grid;grid-template-columns:8.4em minmax(0,1fr) 6.6em;align-items:center;gap:10px;font-size:13px}
 .cat .num{text-align:right;font-weight:600}
+.cat > span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cat.tap{cursor:pointer;border-radius:8px}
 .bar{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
@@ -104,13 +108,13 @@ h3{font-size:14px;margin:10px 0 0;font-weight:700}
 
 /* 入力 */
 label{font-size:12.5px;color:var(--muted);font-weight:600;display:flex;flex-direction:column;gap:6px}
-input,select,textarea{font:inherit;font-size:16px;font-weight:400;color:var(--ink);background:var(--surface2);border:1px solid transparent;border-radius:var(--radius-s);padding:11px 12px;width:100%;min-width:0;outline:none;transition:border-color .15s,background .15s}
+input,select,textarea{font:inherit;font-size:16px;font-weight:500;color:var(--ink);background:var(--surface2);border:1px solid transparent;border-radius:var(--radius-s);padding:11px 12px;width:100%;min-width:0;outline:none;transition:border-color .15s,background .15s}
 input:focus,select:focus,textarea:focus{border-color:var(--accent);background:var(--surface)}
 input::placeholder{color:color-mix(in srgb,var(--muted) 70%,transparent)}
 select{-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;min-height:46px;text-align:left}
 input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
-.amountBox{display:flex;align-items:baseline;gap:4px;background:var(--surface2);border-radius:var(--radius);padding:8px 16px;border:1px solid transparent}
+.amountBox{display:flex;align-items:center;gap:4px;background:var(--surface2);border-radius:var(--radius);padding:8px 16px;border:1px solid transparent}
 .amountBox:focus-within{border-color:var(--accent);background:var(--surface)}
 .amountBox .yen{font-size:22px;color:var(--muted);font-weight:600}
 .amount{background:transparent!important;border:0!important;padding:4px 0;font-size:34px;font-weight:700;text-align:right}
@@ -123,7 +127,6 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .chips button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 13px;font:inherit;font-size:13.5px;cursor:pointer;transition:background .12s,border-color .12s}
 .chips button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .chips button.card::before{content:"";display:inline-block;width:14px;height:10px;border:1.5px solid currentColor;border-radius:3px;margin-right:6px;vertical-align:-1px;box-shadow:inset 0 3px 0 -1.5px currentColor}
-.chips button.fav{background:var(--accent-soft);border-color:transparent;color:var(--accent);font-weight:600}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border-radius:var(--radius-s);padding:3px;gap:3px}
 .seg button{border:0;background:none;padding:9px;border-radius:10px;color:var(--muted);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -211,6 +214,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .line.ck{grid-template-columns:1.4em 3.2em minmax(0,1fr) auto;cursor:pointer}
 .line.ck input{width:18px;height:18px;margin:0;padding:0;accent-color:var(--accent)}
 .line.ck.off{opacity:.4}
+.saveRow{display:grid;grid-template-columns:1fr 2.2fr;gap:8px}
+.favs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fav{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;border:0;background:var(--accent-soft);color:var(--ink);border-radius:12px;padding:8px 10px;font:inherit;cursor:pointer;min-width:0}
+.fav .fTop{display:flex;justify-content:space-between;gap:6px;width:100%;font-size:14px}
+.fav .fTop b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fav .fTop .num{color:var(--accent);font-weight:700;white-space:nowrap}
+.fav .fSub{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.fav:active{transform:scale(.98)}
+.miniNav{display:flex;align-items:center;gap:2px;font-weight:700;font-size:14px}
+.miniNav .iconbtn{width:34px;height:34px}
+.edRow.sortable{grid-template-columns:minmax(0,1fr) 34px 34px 36px;gap:4px}
+.edRow.sortable .iconbtn{width:34px;font-size:16px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .amount:focus-visible{outline:none}
