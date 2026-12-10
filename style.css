@@ -421,3 +421,8 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 @media (max-width:600px){ .subNav button{flex:1 1 auto;padding:7px 8px;font-size:12.5px} }
 /* 上に貼りつくタブ・項目ボタンは、左右の端まで背景で覆う（PCで横から本文が透けて見えないように） */
 .tabs,.subNav{box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(-12px -100vmax 0 -100vmax)}
+/* 「記録する」の画面の金額を隠すボタン（明るい背景用） */
+.hideRow{display:flex;justify-content:flex-end;margin-bottom:-6px}
+.eyeBtn.light{background:var(--surface);color:var(--muted);border:1px solid var(--line);margin-top:0}
+.eyeBtn.light.shut{color:var(--accent);border-color:var(--accent)}
+@media (min-width:900px){ #vAdd>.hideRow{column-span:all;margin-bottom:10px} }

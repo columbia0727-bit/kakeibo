@@ -333,7 +333,12 @@ function freeMoney(){
   // （合計では足りていても、引き落とし口座にお金がないと落ちない）
   const bal = Object.assign({}, est.vals), shorts = [];
   const evs = [...incomeEvents(addDays(today, 1), addDays(afterEnd, -1)).map(e => ({date: e.date, acct: e.acct, n: e.amt, inc: 1})),
-    ...all.map(i => ({date: i.date, acct: i.acct, n: -i.amt, item: i}))]
+    ...all.map(i => ({date: i.date, acct: i.acct, n: -i.amt, item: i})),
+    // 未来の日付で記録した口座の間の移動も、その日に動かす（貯金用への移動の「出る側」は上の予定に入っている）
+    ...state.tx.filter(t => t.cat === MOVE && t.date > today && t.date < afterEnd).flatMap(t => {
+      const inSched = !isSaving(t.pay) && isSaving(t.to);
+      return [...(inSched ? [] : [{date: t.date, acct: t.pay, n: -t.amt, mv: 1}]), {date: t.date, acct: t.to, n: t.amt, inc: 1}];
+    })]
     .sort((a, b) => a.date.localeCompare(b.date) || (b.inc || 0) - (a.inc || 0));
   evs.forEach(e => {
     if (!e.acct || isCard(e.acct) || !(e.acct in bal)) return;
@@ -344,7 +349,8 @@ function freeMoney(){
   // 先取り貯金：この収入から次の収入までの間に、もう貯金用の口座へ移した分は引かない
   const lastInc = incomeEvents(addDays(today, -45), today).pop();
   const since = lastInc ? lastInc.date : addDays(today, -30);
-  const moved = sum(state.tx.filter(t => t.cat === MOVE && t.date >= since && t.date <= today && !isSaving(t.pay) && isSaving(t.to)), t => t.amt);
+  // 次の収入日の前日までの日付で記録した貯金用への移動（未来の日付も）は「移す予定」として数え、二重に引かない
+  const moved = sum(state.tx.filter(t => t.cat === MOVE && t.date >= since && t.date < next && !isSaving(t.pay) && isSaving(t.to)), t => t.amt);
   const saveLeft = Math.max(0, save - moved);
   const free = est.usable - sum(before, i => i.amt) - saveLeft;
   const days = Math.max(1, daysBetween(today, next));
@@ -469,7 +475,7 @@ function showChk(which){
 }
 $("cNow").addEventListener("click", () => showChk("now"));
 $("cLook").addEventListener("click", () => showChk("look"));
-function goBank(){ showTab("tAdd"); bankForm(true); setTimeout(() => { $("bankSec").scrollIntoView({behavior: "smooth", block: "start"}); const i = $("bankInputs").querySelector("input"); if (i) i.focus({preventScroll: true}); }, 50); }
+function goBank(){ showTab("tAdd"); bankForm(true); setTimeout(() => $("bankSec").scrollIntoView({behavior: "smooth", block: "start"}), 50); }
 $("goBank").addEventListener("click", goBank);
 
 /* ---------- 確認：使えるお金 ---------- */
@@ -478,12 +484,22 @@ const freeHidden = () => !!S().hideFree;
 const freeYen = n => freeHidden() ? "¥ ••••••" : fmtYen(n);
 function renderHide(){
   const h = freeHidden();
+  $("hideAdd").setAttribute("aria-pressed", String(h)); $("hideAdd").classList.toggle("shut", h);
+  $("hideAddText").textContent = h ? "金額を表示する" : "金額を隠す";
   $("hideFree").setAttribute("aria-pressed", String(h));
   $("hideFree").setAttribute("aria-label", h ? "この画面の金額を表示する" : "この画面の金額を隠す");
   $("hideFreeText").textContent = h ? "金額を表示する" : "金額を隠す";
   $("hideFree").classList.toggle("shut", h);
 }
 $("hideFree").addEventListener("click", () => { change(st => st.settings.hideFree = !freeHidden()); renderAll(); });
+$("hideAdd").addEventListener("click", () => { change(st => st.settings.hideFree = !freeHidden()); renderAll(); });
+// 「記録する」の画面の金額（今の残高・残高の入力欄の薄い数字・よく使う記録・前回の金額）も隠す。入力中の金額は隠さない
+function maskAdd(){
+  renderHide();
+  if (!freeHidden()) return;
+  maskAmounts($("vAdd"));
+  $("bankInputs").querySelectorAll("input").forEach(i => { if (/[0-9]/.test(i.placeholder) && i.placeholder.startsWith("いま")) i.placeholder = "いま ••••••"; });
+}
 // 隠しているときは「使えるお金」の画面にある金額（残高・収入・支出・引き落とし・使い道・内訳）をすべて伏せる
 const MASK = "¥\u00A0••••••";
 function maskAmounts(root){
@@ -850,7 +866,7 @@ function setKind(k){
   kind = k;
   [["kindOut","out"],["kindIn","in"],["kindMove","move"]].forEach(([id, v]) => $(id).setAttribute("aria-pressed", String(k === v)));
   $("pcCat").hidden = k !== "out"; $("pcTo").hidden = k !== "move"; $("memoWrap").hidden = k === "move";
-  favAll = false; renderFav();
+  favAll = false; renderFav(); maskAdd();
   $("lastAmt").hidden = true; $("balAsk").hidden = true;
   $("payLabel").textContent = k === "in" ? "入金先" : k === "move" ? "どこから" : "支払方法";
   if (k === "move") pay = S().accounts[0];
@@ -933,6 +949,7 @@ $("date").addEventListener("input", () => { $("balAsk").hidden = true; payHint()
 // 記録した直後の数秒だけ「取り消す」を出す
 let toastTimer = 0;
 function toast(text, undo, extra){
+  if (typeof freeHidden === "function" && state && freeHidden()) text = text.replace(/[-−+＋]?\s?¥\s?[0-9][0-9,]*/g, "¥\u00A0••••••");
   let t = $("toast");
   if (!t) { t = el("div", "toast"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
   t.innerHTML = ""; t.append(el("span", "", text));
@@ -958,6 +975,7 @@ function saveAdd(inBal){
   if (inBal === null && lastRec && (iso < lastRec.date || (iso === lastRec.date && iso !== todayIso())) && !(kind === "out" && isCard(pay))) {
     const what = kind === "in" ? "この収入" : kind === "move" ? "この移動" : "この支出";
     $("balAskText").textContent = `${md(lastRec.date)}に残高を記録しています。${what}（${md(iso)}・${fmtYen(amount)}）は、そのとき入れた残高にもう反映されていますか？`;
+    if (freeHidden()) $("balAskText").textContent = $("balAskText").textContent.replace(/¥[0-9,]+/g, "¥\u00A0••••••");
     $("balAskNo").textContent = kind === "in" ? "まだ（残高に足す）" : kind === "move" ? "まだ（残高を動かす）" : "まだ（残高から引く）";
     $("balAsk").hidden = false; $("saveMsg").hidden = true;
     $("balAsk").scrollIntoView({block: "nearest", behavior: "smooth"});
@@ -1023,7 +1041,8 @@ function renderBankInputs(){
 }
 // 残高の入力欄は、ふだんは閉じておき「残高を更新する」で開く（まだ残高がないときは開いておく）
 function bankForm(open){ $("bankForm").hidden = !open; $("bankOpen").setAttribute("aria-expanded", String(open)); $("bankOpen").textContent = open ? "閉じる" : "残高を更新する"; }
-$("bankOpen").addEventListener("click", () => { const open = $("bankForm").hidden; bankForm(open); if (open) { const i = $("bankInputs").querySelector("input"); if (i) i.focus({preventScroll: true}); } });
+// 開いたら入力欄が見える所まで動かす。キーボードで隠れないよう、自動では入力欄に入らない（入れたい口座をタップしてもらう）
+$("bankOpen").addEventListener("click", () => { const open = $("bankForm").hidden; bankForm(open); if (open) setTimeout(() => $("bankSec").scrollIntoView({behavior: "smooth", block: "start"}), 50); });
 $("saveBank").addEventListener("click", () => {
   const inputs = [...$("bankInputs").querySelectorAll("input")];
   const est = estimate(todayIso(), Date.now());
@@ -2260,14 +2279,14 @@ function renderFav(){
       $("amt").value = same ? g.amts[0].toLocaleString("ja-JP") : "";
       $("amt").placeholder = "0";
       const la = $("lastAmt"); la.hidden = same;
-      if (!same) { la.dataset.v = g.lastAmt.toLocaleString("ja-JP"); la.textContent = `前回の ${fmtYen(g.lastAmt)} を使う`; }
+      if (!same) { la.dataset.v = g.lastAmt.toLocaleString("ja-JP"); la.textContent = `前回の ${freeYen(g.lastAmt)} を使う`; }
       renderAddChips(); $("amt").focus();
       show($("saveMsg"), true, same ? "入力欄に入れました。金額を確かめて「記録する」を押してください。" : "入力欄に入れました。金額を入れて「記録する」を押してください。");
     });
     box.appendChild(b);
   });
 }
-$("favMore").addEventListener("click", () => { favAll = !favAll; renderFav(); });
+$("favMore").addEventListener("click", () => { favAll = !favAll; renderFav(); maskAdd(); });
 
 /* ---------- サンプルデータ（すべて架空の金額） ---------- */
 function sampleState(){
@@ -2397,7 +2416,7 @@ if (!SAMPLE_MODE && navigator.storage && navigator.storage.persist) navigator.st
 /* ---------- 起動 ---------- */
 function renderAll(){
   $("sampleBar").hidden = !state.sample;
-  renderFav(); renderAddChips(); renderBankInputs(); renderTx(); renderPlanCal(); renderBills(); renderFixed(); renderIncomes(); renderHome(); renderLook(); renderBackup(); renderMiss();
+  renderFav(); renderAddChips(); renderBankInputs(); maskAdd(); renderTx(); renderPlanCal(); renderBills(); renderFixed(); renderIncomes(); renderHome(); renderLook(); renderBackup(); renderMiss();
   if (!$("setBg").hidden) renderSetLists();
 }
 state = SAMPLE_MODE ? null : load();

@@ -215,6 +215,41 @@ await ev(() => { csv = null; openSettings(); }); await p.waitForTimeout(200);
 ok(await ev(() => [...document.querySelectorAll(".setNav button")].every(b => b.getBoundingClientRect().right <= innerWidth)), "設定の項目ボタンが全部画面に入る");
 ok(await ev(() => /Android：Chrome/.test($("installHint").textContent) && /消えにくく/.test($("installHint").textContent)), "ホーム画面の案内は最後まで・理由つき");
 
+// 15. iPhone実機テストの指摘：残高の欄・記録する画面の金額を隠す・未来の日付の移動
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
+await p.click("#tAdd"); await p.click("#bankOpen"); await p.waitForTimeout(400);
+ok(await ev(() => !document.activeElement || !document.activeElement.closest("#bankInputs")), "「残高を更新する」で入力欄に勝手に入らない（キーボードで隠れない）");
+ok(await ev(() => Math.abs($("bankSec").getBoundingClientRect().top) < 150 || Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2), "「残高を更新する」で残高の欄まで動く");
+await p.click("#hideAdd");
+ok(await ev(() => !/¥\s?[0-9]/.test($("vAdd").innerText) && ![...document.querySelectorAll("#bankInputs input")].some(i => /[0-9]/.test(i.placeholder))), "記録する画面の金額を隠す（残高・薄い数字・よく使う記録）");
+ok(await ev(() => !/¥\s?[0-9]/.test($("pNow").innerText)), "記録する画面で隠すと、使えるお金の画面も隠れる（同じ設定）");
+for (const k of ["kindIn", "kindMove", "kindOut"]) { await p.click("#" + k); ok(await ev(() => !/¥\s?[0-9]/.test($("vAdd").innerText)), "支出・収入・移動のどれでも隠れたまま：" + k); }
+await p.fill("#amt", "700"); await p.click("#save"); if (await p.isVisible("#balAsk")) await p.click("#balAskNo");
+ok(await ev(() => !/¥\s?[0-9]/.test($("toast").textContent)), "隠しているときは記録後のメッセージの金額も隠す");
+await p.click("#hideAdd");
+// 未来の日付の移動：今の残高は変えず、その日に動かす。貯金用への移動は先取り貯金と二重に引かない。不足の口座へ移す予定は不足の計算に入る
+ok(await ev(() => {
+  const f0 = freeMoney(), d = addDays(todayIso(), 2), e0 = estimate(todayIso(), Date.now()).total;
+  if (d >= f0.next) return true;
+  state.tx.push({id: "fm1", date: d, memo: "x", cat: "移動", amt: 40000, pay: "メイン銀行", to: "貯金口座", at: Date.now()});
+  const f1 = freeMoney();
+  const ok1 = estimate(todayIso(), Date.now()).total === e0 && f1.free === f0.free - Math.max(0, 40000 - f0.saveLeft);
+  state.tx = state.tx.filter(t => t.id !== "fm1");
+  state.tx.push({id: "fm2", date: d, memo: "x", cat: "移動", amt: 10000, pay: "メイン銀行", to: "PayPay", at: Date.now()});
+  const ok2 = freeMoney().free === f0.free;
+  state.tx = state.tx.filter(t => t.id !== "fm2");
+  return ok1 && ok2;
+}), "未来の日付の移動：残高はその日まで変えず、貯金への移動を二重に引かない");
+ok(await ev(() => {
+  const t = todayIso(), tm = addDays(t, 3);
+  state.fixed.push({id: "fmx", cat: "その他", name: "不足テスト", amt: 5000, method: "メイン銀行", day: Number(tm.slice(8)), rule: "keep", from: "", to: ""});
+  state.balances.push({id: "fmb", date: t, at: Date.now() - 1000, vals: {"メイン銀行": 0, "貯金口座": 0, "PayPay": 0, "交通系IC": 0, "現金": 200000}});
+  const a = freeMoney().shorts.some(i => i.name === "不足テスト");
+  state.tx.push({id: "fm3", date: addDays(t, 1), memo: "x", cat: "移動", amt: 20000, pay: "現金", to: "メイン銀行", at: Date.now()});
+  const b2 = !freeMoney().shorts.some(i => i.name === "不足テスト");
+  return a && b2 ? true : JSON.stringify([a, freeMoney().shorts.map(i => i.date + i.name + i.short), estimate(t, Date.now()).vals, state.tx.filter(x => x.date > t).map(x => x.date + x.cat + x.amt + x.pay)]);
+}) === true, "未来の日付で不足の口座へ移す予定を入れると、不足の表示が消える");
+
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);
