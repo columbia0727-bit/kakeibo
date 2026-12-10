@@ -339,3 +339,8 @@ ol.steps{margin:0;padding-left:1.4em;font-size:13.5px;display:flex;flex-directio
 .pickPanel button:disabled{opacity:.3;cursor:default}
 .btns:has(> button[hidden]){grid-template-columns:1fr}
 @media (min-width:900px){ #vFixed>.subNav{column-span:all;margin-bottom:12px} }
+/* 選んでいる画面・項目に色を付ける */
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+h2.navOn,h3.navOn{color:var(--accent)}
+h3.navOn::before,h2.navOn::before{content:"";display:inline-block;width:4px;height:1em;background:var(--accent);border-radius:2px;margin-right:8px;vertical-align:-2px}
+section.navOn{box-shadow:0 0 0 2px var(--accent)}

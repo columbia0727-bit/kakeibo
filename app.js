@@ -687,19 +687,39 @@ $("pcalNext").addEventListener("click", () => { planMonth = addMonthKey(planMont
 // 上の項目ボタン：押すとその項目まで動き、いま見ている項目に色が付く
 function navSpy(nav, scroller, offset){
   const btns = [...nav.querySelectorAll("button[data-go]")];
-  const top = t => scroller === window ? t.getBoundingClientRect().top : t.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  const win = scroller === window;
+  const top = t => win ? t.getBoundingClientRect().top : t.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  const viewH = () => win ? window.innerHeight : scroller.clientHeight;
+  const atBottom = () => win ? window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4 : scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+  // 色を付ける：押したボタンと、その項目の見出し（項目名）
+  const paint = cur => {
+    btns.forEach(b => {
+      const on = b === cur, t = $(b.dataset.go);
+      b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "true" : "false");
+      if (!t) return;
+      const h = t.matches("h2,h3") ? t : t.querySelector("h2,h3");
+      t.classList.toggle("navOn", on); if (h) h.classList.toggle("navOn", on);
+    });
+    if (cur) nav.scrollTo({left: cur.offsetLeft - nav.clientWidth / 2 + cur.offsetWidth / 2, behavior: "smooth"});
+  };
+  let pinned = null, pinTimer = 0;
   btns.forEach(b => b.addEventListener("click", () => {
     const t = $(b.dataset.go), y = top(t) - offset() - 8;
-    if (scroller === window) window.scrollTo({top: window.scrollY + y, behavior: "smooth"}); else scroller.scrollTo({top: scroller.scrollTop + y, behavior: "smooth"});
+    pinned = b; paint(b);
+    clearTimeout(pinTimer); pinTimer = setTimeout(() => { pinned = null; }, 1200);
+    if (win) window.scrollTo({top: window.scrollY + y, behavior: "smooth"}); else scroller.scrollTo({top: scroller.scrollTop + y, behavior: "smooth"});
   }));
   const mark = () => {
-    if (nav.offsetParent === null) return;
-    let cur = btns[0];
-    btns.forEach(b => { const t = $(b.dataset.go); if (t && t.offsetParent !== null && top(t) - offset() - 24 <= 0) cur = b; });
-    btns.forEach(b => b.classList.toggle("on", b === cur));
-    if (cur) { const l = cur.offsetLeft - nav.clientWidth / 2 + cur.offsetWidth / 2; nav.scrollTo({left: l}); }
+    if (nav.offsetParent === null && getComputedStyle(nav).position !== "sticky") return;
+    if (pinned) { clearTimeout(pinTimer); pinTimer = setTimeout(() => { pinned = null; }, 250); return; }   // 押して動いている間は、押した項目のまま
+    const vis = btns.filter(b => { const t = $(b.dataset.go); return t && t.getClientRects().length; });
+    let cur = vis[0];
+    vis.forEach(b => { if (top($(b.dataset.go)) - offset() - 24 <= 0) cur = b; });
+    // いちばん下まで来たら、画面に見えている最後の項目
+    if (atBottom()) vis.forEach(b => { if (top($(b.dataset.go)) < viewH() - 80) cur = b; });
+    paint(cur);
   };
-  (scroller === window ? window : scroller).addEventListener("scroll", mark, {passive: true});
+  (win ? window : scroller).addEventListener("scroll", mark, {passive: true});
   return mark;
 }
 const fxNavMark = navSpy($("fxNav"), window, () => document.querySelector(".tabs").offsetHeight + $("fxNav").offsetHeight + 4);
