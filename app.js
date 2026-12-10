@@ -2315,7 +2315,7 @@ async function checkUpdate(manual){
   if (!/^https?:$/.test(location.protocol)) return;
   try {
     const t = await (await fetch("index.html", {cache: "no-store"})).text();
-    const m = t.match(/app\.js\?v=([0-9]+)/), fresh = m && m[1] !== MY_VER;
+    const m = t.match(/app\.js\?v=([^"'&]+)/), fresh = m && m[1] !== MY_VER;
     if (fresh && (manual || !updLater)) $("updBar").hidden = false;
     if (manual) toast(fresh ? "新しい版があります。上の「更新する」を押してください。" : "いまの版が最新です。");
   } catch (_) { if (manual) toast("確かめられませんでした。電波のよいところでもう一度試してください。"); }

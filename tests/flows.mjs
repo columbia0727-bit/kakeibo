@@ -161,6 +161,14 @@ await p.evaluate(d => { localStorage.clear(); localStorage.setItem("kakeibo-v1",
 await p.reload(); await p.waitForTimeout(300);
 ok(await ev(() => state.cardUses[0].fx === "f1" && state.tx[0].billKey === "2026-11" && state.version === 4), "version 3 からの引き継ぎ");
 
+// 12. 新しい版のお知らせ：同じ版なら出ない（版の文字を読み違えて、更新しても出続けたことがある）
+await p.goto(BASE); await p.waitForTimeout(300);
+await ev(() => checkUpdate(false)); await p.waitForTimeout(500);
+ok(await p.isHidden("#updBar"), "同じ版なら「新しい版があります」を出さない");
+ok(await ev(async () => { const t = await (await fetch("index.html", {cache: "no-store"})).text(); const vs = [...t.matchAll(/\?v=([^"'&]+)/g)].map(x => x[1]); return vs.length === 2 && vs[0] === vs[1] && /^[0-9]{12}$/.test(vs[0]) && vs[0] === MY_VER; }), "index.html の版は style/app で同じ12桁の数字");
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300); await ev(() => checkUpdate(false)); await p.waitForTimeout(500);
+ok(await p.isHidden("#updBar"), "サンプルでも出さない");
+
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);
