@@ -3,8 +3,8 @@
  * - アプリのファイルは「まずネットから取り、つながらなければ保存しておいた分」を使う（更新はすぐ反映される）
  * 家計簿のデータ（localStorage）はここでは扱わない。
  */
-const CACHE = "kakeibo-app-v19";
-const APP = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "fonts/zen-kaku-gothic-new-500.woff2", "fonts/zen-kaku-gothic-new-700.woff2"];
+const CACHE = "kakeibo-app-v20";
+const APP = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icons/icon.svg", "icons/share.png", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "fonts/zen-kaku-gothic-new-500.woff2", "fonts/zen-kaku-gothic-new-700.woff2"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(APP)).then(() => self.skipWaiting()));
