@@ -448,3 +448,25 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 #bankSec .secHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #bankSec .secHead .eyeBtn{margin:0}
 .bankSum .btn{white-space:nowrap;flex:none}
+/* 使い方のページ：項目ごとのカードと色で読みやすく */
+.guide{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.gCard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;border-top:4px solid var(--accent)}
+.gCard.key{background:var(--accent-soft);border-color:var(--accent)}
+.guide .gCard h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px;color:var(--accent)}
+.gIco{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);font-size:16px;flex:none}
+.gCard.key .gIco{background:var(--surface)}
+.guide b{color:var(--ink)}
+.gWarn{background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--radius-s);padding:10px 12px;font-size:13.5px;margin-top:8px!important}
+.gWarn b{color:inherit}
+.gTip{background:var(--surface);border-left:4px solid var(--accent);border-radius:6px;padding:8px 12px;font-size:13.5px}
+.gCard:not(.key) .gTip{background:var(--accent-soft)}
+.gRow{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:var(--radius-s);background:var(--surface2);margin-bottom:8px;font-size:13.5px}
+.gRow b{font-size:14px}
+.gRow.bad{background:color-mix(in srgb,var(--bad) 10%,var(--surface));border-left:4px solid var(--bad)}
+.gRow.good{background:color-mix(in srgb,var(--good) 10%,var(--surface));border-left:4px solid var(--good)}
+.gList{list-style:none;padding:0!important;margin:0}
+.gList li{position:relative;padding:8px 10px 8px 30px;background:color-mix(in srgb,var(--bad) 7%,var(--surface));border-radius:8px;margin-bottom:6px;font-size:13.5px}
+.gList li::before{content:"!";position:absolute;left:9px;top:8px;width:15px;height:15px;border-radius:50%;background:var(--bad);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.gSteps{list-style:none;counter-reset:st;padding:0!important}
+.gSteps li{counter-increment:st;position:relative;padding:4px 0 4px 36px;margin-bottom:8px}
+.gSteps li::before{content:counter(st);position:absolute;left:0;top:2px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;display:grid;place-items:center;font-size:13px}

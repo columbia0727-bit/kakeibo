@@ -255,6 +255,7 @@ await p.goto(BASE + "?sample"); await p.waitForTimeout(300); await p.click("#tAd
 ok(await ev(() => !!$("hideAdd").closest("#bankSec")), "記録する画面の「金額を隠す」は今の残高の枠の中");
 await ev(() => openSettings()); await p.click("#openGuide"); await p.waitForTimeout(200);
 ok(await p.isVisible("#guideBg") && /ホーム画面に追加/.test(await p.textContent("#guideBg")) && /書き出す/.test(await p.textContent("#guideBg")), "設定から使い方と注意のページを開ける");
+ok(/Android の Chrome/.test(await p.textContent("#guideBg")) && /iPhone・iPad/.test(await p.textContent("#guideBg")), "使い方のページにブラウザごとの違い");
 await p.click("#guideClose"); ok(await p.isHidden("#guideBg") && await p.isVisible("#setBg"), "戻ると設定に戻る");
 await ev(() => closeSettings());
 ok(await ev(() => {

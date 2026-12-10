@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612101950">
+<link rel="stylesheet" href="style.css?v=202612102010">
 </head>
 <body>
 <div class="wrap">
@@ -529,32 +529,49 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="guideH">
     <div class="setTop"><div class="top"><button class="btn ghost small" id="guideClose" type="button">‹ 戻る</button><h2 id="guideH" class="sheetTitle">使い方と大切な注意</h2></div></div>
     <div class="guide">
-      <h3>データはどこに保存される？</h3>
-      <p>記録したデータは、<b>このスマホ（またはPC）のブラウザの中だけ</b>に保存されます。インターネット上のどこにも送られません。そのぶん、ほかの人に見られる心配はありませんが、<b>この端末の中のデータが消えると、元に戻せません</b>。</p>
-      <h3>データが消えてしまうのはどんなとき？</h3>
-      <ul>
-        <li><b>iPhone の Safari で使っていて、しばらく開かなかったとき</b>：iPhone は、しばらく使っていないサイトのデータを自動で消すことがあります。→ <b>ホーム画面に追加して使う</b>と、自動では消えにくくなります。</li>
-        <li><b>ホーム画面のアイコンを消したとき</b></li>
-        <li><b>機種変更したとき</b>：新しいスマホには自動では移りません。</li>
-        <li><b>ブラウザの「履歴とWebサイトデータを消去」などをしたとき</b></li>
-      </ul>
-      <h3>いちばん大事なこと：ときどき「書き出す」</h3>
-      <p>「設定」→「データ・引っ越し」→「書き出す」で、データを1つのファイルにして保存できます。万一データが消えても、このファイルを「読み込む」と元に戻せます。<b>月に1回くらい</b>書き出して、メールや Googleドライブなど端末の外に置いておくと安心です。しばらく書き出していないと、画面の上でお知らせします。</p>
-      <h3>ホーム画面に追加するには</h3>
-      <ul>
-        <li><b>iPhone</b>：Safari でこのページを開き、下の共有ボタン（□に↑）→「ホーム画面に追加」</li>
-        <li><b>Android</b>：Chrome でこのページを開き、右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</li>
-      </ul>
-      <p class="note">注意：iPhone では、<b>Safari で使っていたデータと、ホーム画面のアイコンから開いたデータは別々</b>です。Safari で使い始めてからホーム画面に追加したときは、Safari で「書き出す」→ アイコンから開いて「読み込む」で移してください。</p>
-      <h3>別のスマホやPCへ移すには（機種変更など）</h3>
-      <ol>
-        <li>今の端末で「設定」→「書き出す」を押します。</li>
-        <li>出てきた共有の画面で、新しい端末へ送ります（iPhone 同士なら AirDrop、ほかは自分あてのメール・LINE・Googleドライブなど）。</li>
-        <li>新しい端末でこのアプリを開き、「設定」→「読み込む」で受け取ったファイルを選びます。</li>
-      </ol>
-      <p>読み込むと、新しい端末のデータはファイルの内容に置き換わります。2つの端末で別々に記録すると合わせられないので、使う端末は1つに決めてください。</p>
-      <h3>サンプルについて</h3>
-      <p>「サンプル」は架空のデータで試せる別のページです。サンプルで何をしても、あなたのデータは変わりません。</p>
+      <section class="gCard">
+        <h3><span class="gIco">📱</span>データはどこに保存される？</h3>
+        <p>記録したデータは、<b>このスマホ（またはPC）のブラウザの中だけ</b>に保存されます。インターネット上のどこにも送られないので、ほかの人に見られる心配はありません。</p>
+        <p class="gWarn">そのかわり、<b>この端末の中のデータが消えると、元に戻せません。</b>下の「書き出す」で備えておきましょう。</p>
+      </section>
+      <section class="gCard">
+        <h3><span class="gIco">🌐</span>使っているブラウザで違う？</h3>
+        <div class="gRow bad"><b>iPhone・iPad（Safari・Chrome などすべて）／Mac の Safari</b><span>しばらく（7日ほど）開かないと、データが自動で消されることがあります。→ <b>ホーム画面に追加して使えば、自動では消えません。</b></span></div>
+        <div class="gRow good"><b>Android の Chrome／PC の Chrome・Edge・Firefox</b><span>開かない日が続いても、自動では消えません。ただし、ブラウザのデータを消したときや、端末の空き容量がとても少ないときは消えることがあります。</span></div>
+      </section>
+      <section class="gCard">
+        <h3><span class="gIco">⚠️</span>データが消えてしまうのはどんなとき？</h3>
+        <ul class="gList">
+          <li>iPhone などで、ホーム画面に追加せずに使っていて、しばらく開かなかったとき</li>
+          <li>ホーム画面のアイコンを消したとき</li>
+          <li>機種変更したとき（新しいスマホには自動では移りません）</li>
+          <li>ブラウザの「履歴とWebサイトデータを消去」などをしたとき</li>
+        </ul>
+      </section>
+      <section class="gCard key">
+        <h3><span class="gIco">💾</span>いちばん大事：ときどき「書き出す」</h3>
+        <p>「設定」→「データ・引っ越し」→「<b>書き出す</b>」で、データを1つのファイルにして保存できます。万一消えても、このファイルを「読み込む」と元に戻せます。</p>
+        <p class="gTip"><b>月に1回くらい</b>書き出して、メールや Googleドライブなど端末の外に置いておくと安心です。しばらく書き出していないと、画面の上でお知らせします。</p>
+      </section>
+      <section class="gCard">
+        <h3><span class="gIco">🏠</span>ホーム画面に追加するには</h3>
+        <div class="gRow"><b>iPhone</b><span>Safari でこのページを開き、下の共有ボタン（□に↑）→「ホーム画面に追加」</span></div>
+        <div class="gRow"><b>Android</b><span>Chrome でこのページを開き、右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</span></div>
+        <p class="gWarn">iPhone では、<b>Safari で使っていたデータと、ホーム画面のアイコンから開いたデータは別々</b>です。Safari で使い始めてからホーム画面に追加したときは、Safari で「書き出す」→ アイコンから開いて「読み込む」で移してください。</p>
+      </section>
+      <section class="gCard">
+        <h3><span class="gIco">🔁</span>別のスマホやPCへ移すには（機種変更など）</h3>
+        <ol class="gSteps">
+          <li>今の端末で「設定」→「<b>書き出す</b>」を押します。</li>
+          <li>出てきた共有の画面で、新しい端末へ送ります（iPhone 同士なら AirDrop、ほかは自分あてのメール・LINE・Googleドライブなど）。</li>
+          <li>新しい端末でこのアプリを開き、「設定」→「<b>読み込む</b>」で受け取ったファイルを選びます。</li>
+        </ol>
+        <p class="gTip">読み込むと、新しい端末のデータはファイルの内容に置き換わります。2つの端末で別々に記録すると合わせられないので、使う端末は1つに決めてください。</p>
+      </section>
+      <section class="gCard">
+        <h3><span class="gIco">🧪</span>サンプルについて</h3>
+        <p>「サンプル」は架空のデータで試せる別のページです。サンプルで何をしても、あなたのデータは変わりません。</p>
+      </section>
     </div>
   </div>
 </div>
@@ -629,6 +646,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612101950"></script>
+<script src="app.js?v=202612102010"></script>
 </body>
 </html>
