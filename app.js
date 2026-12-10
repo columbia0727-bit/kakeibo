@@ -211,6 +211,8 @@ function cardPayDate(card, billKey){
   const i = cardInfo(card);
   return adjustWeekday(isoOf(y, m, Math.min(i.pay, daysIn(y, m))), i.rule);
 }
+// 締め日の選択肢：1〜30日と月末。29日・30日締めは、その日がない月（2月など）は月末に締める
+const CLOSE_OPTS = [[0, "月末"], ...[...Array(30)].map((_, d) => [d + 1, d >= 28 ? `${d + 1}日（ない月は月末）` : `${d + 1}日`])];
 function closeLabel(card){ const i = cardInfo(card); return `${i.close ? i.close + "日" : "月末"}締め・${i.lag === 2 ? "翌々月" : "翌月"}${dayText(i.pay)}払い（休日は${i.rule === "prev" ? "前" : "次"}の平日）`; }
 const cardFixed = card => state.fixed.filter(f => f.method === CARD_METHOD && (card == null || f.card === card));
 // カード払いの固定費のうち、その月の利用にまだ記録されていないもの。
@@ -1509,7 +1511,7 @@ function addPayChip(box, allowCard, onDone){
     const inp = el("input"); inp.autocomplete = "off";
     const grid = el("div", "row2");
     const mk = (label, opts, val) => { const l = el("label", "", label), sel = el("select"); opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; sel.appendChild(o); }); sel.value = val; l.appendChild(sel); grid.appendChild(l); return sel; };
-    const close = mk("締め日", [[0, "月末"], ...[...Array(28)].map((_, d) => [d + 1, `${d + 1}日`])], 0);
+    const close = mk("締め日", CLOSE_OPTS, 0);
     const payD = mk("引き落とし日（翌月）", [...Array(31)].map((_, d) => [d + 1, `${d + 1}日`]), 27);
     const ruleS = mk("引き落とし日が休日のとき", [["next", "次の平日"], ["prev", "前の平日"]], "next");
     const note = el("span", "hint", "引き落とし口座や「翌々月払い」は、あとで設定で変えられます。");
@@ -2033,7 +2035,7 @@ function cardEditor(box, rows, accounts){
       s.addEventListener("change", () => set(s.value)); lab.appendChild(s); return lab;
     };
     grid.append(
-      mkSel("締め日", [[0, "月末"], ...[...Array(28)].map((_, d) => [d + 1, `${d + 1}日`])], r.close, v => r.close = Number(v)),
+      mkSel("締め日", CLOSE_OPTS, r.close, v => r.close = Number(v)),
       mkSel("引き落とし", [[1, "翌月"], [2, "翌々月"]], r.lag, v => r.lag = Number(v)),
       mkSel("引き落とし日", [...Array(31)].map((_, d) => [d + 1, `${d + 1}日`]), r.pay, v => r.pay = Number(v)),
       mkSel("引き落とし口座", accounts().map(a => [a, a]), (accounts().includes(r.account) ? r.account : (r.account = payFallback(accounts()))), v => r.account = v),

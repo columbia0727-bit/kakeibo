@@ -66,6 +66,15 @@ await p.evaluate(() => { if (!$("setBg").hidden) closeSettings(); }); await p.cl
 if (await p.evaluate(() => [...document.querySelectorAll("#fxNav button")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("履歴・予定の項目ボタンが画面からはみ出す");
 await p.evaluate(() => openSettings()); await p.waitForTimeout(150);
 if (await p.evaluate(() => [...document.querySelectorAll(".setNav button")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("設定の項目ボタンが画面からはみ出す");
+// 押す所は小さすぎない（高さ40px以上）。文字は12px以上（文字・ボタンを大きくした, 12/10）
+await p.evaluate(() => closeSettings(true));
+for (const tab of ["#tAdd", "#tFixed", "#tHome"]) {
+  await p.click(tab); await p.waitForTimeout(150);
+  const small = await p.evaluate(() => [...document.querySelectorAll("button, select, input:not([type=checkbox]):not([type=date])")].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.height < 40 && !e.closest(".cal, p, .hint"); }).map(e => e.id || e.className || e.tagName));
+  if (small.length) bad.push(`${tab} の押す所が小さい：${small.slice(0, 5).join(", ")}`);
+  const tiny = await p.evaluate(() => [...document.querySelectorAll("body *")].filter(e => e.offsetParent && e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest(".cal, svg") && parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.className || e.tagName));
+  if (tiny.length) bad.push(`${tab} に12px未満の文字：${tiny.slice(0, 5).join(", ")}`);
+}
 console.log("tabs " + W + "px:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);

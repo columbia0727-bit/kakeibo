@@ -374,6 +374,15 @@ ok(await ev(() => [...document.querySelectorAll(".gList li, .gSteps li")].every(
 ok(await ev(() => !document.querySelector(".wipeIcon").textContent.trim() && !!document.querySelector(".wipeIcon svg")), "全部消す画面の「!」も図形");
 await ev(() => { $("guideBg").hidden = true; closeSettings(true); });
 
+// 19. 締め日が29日・30日のカード（その日がない月は月末で締める）
+ok(await ev(() => {
+  state.settings.cards.push("締め30"); state.settings.cardInfo["締め30"] = {close: 30, lag: 1, pay: 27, account: state.settings.accounts[0]};
+  const a = billKeyOfUse("締め30", "2027-02-28") === "2027-03" && billKeyOfUse("締め30", "2027-03-30") === "2027-04" && billKeyOfUse("締め30", "2027-03-31") === "2027-05" && billKeyOfUse("締め30", "2027-04-30") === "2027-05";
+  state.settings.cardInfo["締め30"].close = 29;
+  const b2 = billKeyOfUse("締め30", "2028-02-29") === "2028-03" && billKeyOfUse("締め30", "2027-01-30") === "2027-03";
+  return a && b2 && CLOSE_OPTS.some(o => o[0] === 30) && CLOSE_OPTS.some(o => o[0] === 29);
+}), "締め日29日・30日を選べて、短い月は月末で締める");
+
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);
