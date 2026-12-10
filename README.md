@@ -5,7 +5,7 @@
 
 **▶ アプリを開く：https://columbia0727-bit.github.io/kakeibo/**
 
-登録・ログインは不要です。開いて「サンプルで試す」を押すと、架空のデータで全部の機能を試せます。
+登録・ログインは不要です。開いて「サンプルで試す」を押すと、架空のデータで全部の機能を試せます（サンプルは別のページ https://columbia0727-bit.github.io/kakeibo/?sample で開くので、自分のデータには影響しません）。
 
 <p>
 <img src="docs/home.png" width="260" alt="使えるお金の画面">

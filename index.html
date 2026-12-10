@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612100500">
+<link rel="stylesheet" href="style.css?v=202612101500">
 </head>
 <body>
 <div class="wrap">
@@ -50,6 +50,11 @@
   <div class="banner" id="backupBar" hidden>
     <span id="backupText"></span>
     <div class="btns"><button class="btn small ghost" id="backupLater" type="button">あとで</button><button class="btn small primary" id="backupNow" type="button">書き出す</button></div>
+  </div>
+
+  <div class="banner info" id="updBar" hidden>
+    <span>新しい版のアプリがあります。更新すると新しい機能が使えます（データはそのまま残ります）。</span>
+    <div class="btns"><button class="btn small ghost" id="updLater" type="button">あとで</button><button class="btn small primary" id="updNow" type="button">更新する</button></div>
   </div>
 
   <div class="banner info" id="missBar" hidden>
@@ -163,7 +168,7 @@
         <span class="hint">PayPayへのチャージ、ATMでの引き出し、貯金口座への移動など。合計の残高は変わりません。</span>
       </div>
       <div class="row2">
-        <label for="memo">内容（任意）<input id="memo" placeholder="例：スーパー" autocomplete="off"></label>
+        <label for="memo" id="memoWrap">内容（任意）<input id="memo" placeholder="例：スーパー" autocomplete="off"></label>
         <label for="date">日付<input id="date" type="date"></label>
       </div>
       <div class="saveRow">
@@ -271,7 +276,7 @@
         <label for="suIncAmt">毎月の金額（円）<input id="suIncAmt" inputmode="numeric" placeholder="例：270,000"></label>
       </div>
       <div class="row2">
-        <label for="suIncDay">毎月の入金日<select id="suIncDay"></select></label>
+        <div class="lab"><span class="label">毎月の入金日</span><div class="pick" id="suIncDay"></div></div>
         <label for="suIncRule">休日のとき<select id="suIncRule"><option value="prev">前の平日</option><option value="next">次の平日</option><option value="keep">その日のまま</option></select></label>
       </div>
       <label for="suIncAcct">入金される口座<select id="suIncAcct"></select></label>
@@ -313,7 +318,7 @@
     <div class="field"><span class="label" id="ePayLabel">支払方法・入金先</span><div class="chips" id="ePays"></div></div>
     <div class="field" id="eToWrap" hidden><span class="label">どこへ</span><div class="chips" id="eTos"></div></div>
     <div class="row2">
-      <label for="eMemo">内容<input id="eMemo" autocomplete="off"></label>
+      <label for="eMemo" id="eMemoWrap">内容<input id="eMemo" autocomplete="off"></label>
       <label for="eDate">日付<input id="eDate" type="date"></label>
     </div>
     <button class="btn primary" id="eSave" type="button">保存する</button>
@@ -336,7 +341,7 @@
     </div>
     <div class="field"><span class="label">支払方法</span><div class="chips" id="fMethods"></div></div>
     <div id="fDayWrap" class="stack">
-      <label for="fDay">毎月の引き落とし日<input id="fDay" inputmode="numeric" placeholder="例：27" style="max-width:8em"></label>
+      <div class="lab"><span class="label">毎月の引き落とし日</span><div class="pick" id="fDay"></div></div>
       <span class="label">土日・祝日にあたるとき</span>
       <div class="seg" role="group" aria-label="土日・祝日にあたるとき">
         <button type="button" id="fKeep" aria-pressed="true">その日のまま</button>
@@ -347,15 +352,15 @@
     <p class="hint" id="fCardNote" hidden>カード払いの固定費は、そのカードの毎月の請求に含めて計算します。</p>
     <div class="field"><span class="label">カテゴリ</span><div class="chips" id="fCats"></div></div>
     <div class="row2">
-      <label for="fFrom">いつから<select id="fFrom"></select></label>
-      <label for="fTo">いつまで<select id="fTo"></select></label>
+      <div class="lab"><span class="label">いつから</span><div class="pick" id="fFrom"></div></div>
+      <div class="lab"><span class="label">いつまで</span><div class="pick" id="fTo"></div></div>
     </div>
     <details class="fold" id="fOverBox">
       <summary>月によって金額が違うとき（電気代など）</summary>
       <div class="stack">
         <p class="hint">その月だけの金額を入れると、その月はこの金額で計算します。</p>
         <div class="row2">
-          <label for="fOverMonth">月<select id="fOverMonth"></select></label>
+          <div class="lab"><span class="label">月</span><div class="pick" id="fOverMonth"></div></div>
           <label for="fOverAmt">その月の金額（円）<input id="fOverAmt" inputmode="numeric" placeholder="0"></label>
         </div>
         <button class="btn ghost small" id="fOverAdd" type="button">この月の金額にする</button>
@@ -386,12 +391,12 @@
     </div>
     <div id="iMonthlyWrap" class="stack">
       <div class="row2">
-        <label for="iDay">毎月の入金日<select id="iDay"></select></label>
+        <div class="lab"><span class="label">毎月の入金日</span><div class="pick" id="iDay"></div></div>
         <label for="iRule">休日のとき<select id="iRule"><option value="prev">前の平日</option><option value="next">次の平日</option><option value="keep">その日のまま</option></select></label>
       </div>
       <div class="row2">
-        <label for="iFrom">いつから<select id="iFrom"></select></label>
-        <label for="iTo">いつまで<select id="iTo"></select></label>
+        <div class="lab"><span class="label">いつから</span><div class="pick" id="iFrom"></div></div>
+        <div class="lab"><span class="label">いつまで</span><div class="pick" id="iTo"></div></div>
       </div>
     </div>
     <label for="iDate" id="iDateWrap" hidden>入金日<input id="iDate" type="date"></label>
@@ -498,7 +503,7 @@
     <div class="setTop">
       <div class="top"><h2 id="setH" class="sheetTitle">設定</h2><button class="btn ghost small" id="setClose" type="button">閉じる</button></div>
       <nav class="setNav" aria-label="設定の項目">
-        <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secApp">ホーム画面</button><button type="button" data-go="secData">データ・引っ越し</button>
+        <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secInc">収入</button><button type="button" data-go="secFx">固定費</button><button type="button" data-go="secApp">ホーム画面</button><button type="button" data-go="secData">データ・引っ越し</button>
       </nav>
     </div>
     <h3 id="secAcc">口座・お財布</h3>
@@ -514,9 +519,22 @@
     <button class="link left" id="stCatAdd" type="button">＋ 追加する</button>
     <div class="stickySave"><button class="btn primary" id="stSave" type="button">設定を保存する</button><div id="stMsg" class="msg" hidden></div></div>
 
+    <h3 id="secInc">収入の予定</h3>
+    <p class="hint">タップすると直せます。ここでの変更はすぐに保存されます。</p>
+    <div class="ledger" id="stIncomes"></div>
+    <div class="btns">
+      <button class="btn ghost small" id="stAddInc" type="button">＋ 毎月の収入</button>
+      <button class="btn ghost small" id="stAddPlan" type="button">＋ 1回だけの収入</button>
+    </div>
+    <h3 id="secFx">毎月の固定費</h3>
+    <p class="hint">タップすると直せます。ここでの変更はすぐに保存されます。</p>
+    <div id="stFixed"></div>
+    <button class="btn ghost small" id="stAddFx" type="button">＋ 固定費を追加する</button>
+
     <h3 id="secApp">ホーム画面に追加</h3>
     <p class="hint" id="installHint">ホーム画面に追加すると、アプリのようにアイコンから開けて、電波がないところでも使えます。iPhone は Safari の共有ボタン（□に↑）→「ホーム画面に追加」、Android は Chrome のメニュー（︙）→「ホーム画面に追加」から追加できます。</p>
     <button class="btn ghost" id="installBtn" type="button" hidden>ホーム画面に追加する</button>
+    <div class="saveLine"><p class="hint" id="verHint" style="margin:0"></p><button class="btn ghost small" id="checkUpd" type="button">新しい版を確かめる</button></div>
 
     <h3 id="secData">データ・引っ越し</h3>
     <p class="hint" id="exportHint">データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。</p>
@@ -536,11 +554,12 @@
     </details>
     <button class="btn ghost" id="stRestore" type="button" hidden>更新前のデータに戻す</button>
     <button class="btn ghost" id="stSetup" type="button">はじめの設定をやり直す</button>
-    <button class="btn ghost" id="stSample" type="button">サンプルデータを入れる</button>
+    <button class="btn ghost" id="stSample" type="button">サンプルを見る（別のページ）</button>
+    <p class="hint" id="stSampleHint">サンプルは別のページで開くので、あなたのデータはそのまま残ります。</p>
     <button class="btn danger" id="stWipe" type="button">すべてのデータを消す</button>
   </div>
 </div>
 
-<script src="app.js?v=202612100500"></script>
+<script src="app.js?v=202612101500"></script>
 </body>
 </html>
