@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="次の収入まであといくら使えるかがすぐわかる、スマホ向けの家計簿アプリ。データは自分のブラウザだけに保存されます。">
 <meta name="theme-color" content="#00695F">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%2300695F%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-size=%2218%22 text-anchor=%22middle%22 fill=%22white%22%3E%C2%A5%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="家計簿">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
@@ -96,7 +103,7 @@
       </div>
       <section aria-labelledby="lCalH">
         <h2 id="lCalH">日ごとの支出</h2>
-        <span class="sub" style="margin-top:-6px">記録とカードの利用を日ごとに合計（固定費・カードの請求は入りません）。使った日ほど濃く、収入のあった日は日付が青。タップすると明細が出ます</span>
+        <span class="sub" style="margin-top:-6px">記録とカードの利用を日ごとに合計（固定費・カードの請求は入りません）。使った日ほど濃く、収入のあった日は日付が青、日曜・祝日は赤。タップすると明細が出ます</span>
         <div class="cal" id="lCal"></div>
         <div class="ledger det" id="lCalDay" hidden></div>
       </section>
@@ -174,6 +181,8 @@
       <div class="ledger" id="cardList"></div>
       <button class="more" id="moreCard" type="button" hidden>もっと見る</button>
       <button class="primary small" id="addCard" type="button">＋ カードの利用を追加する</button>
+      <button class="ghost wide" id="openCsv" type="button">カード明細（CSV）をまとめて取り込む</button>
+      <div id="csvDone" class="msg" hidden></div>
     </section>
     <section aria-labelledby="fxLinkH">
       <h2 id="fxLinkH">毎月の固定費</h2>
@@ -247,8 +256,8 @@
     <div style="display:flex;flex-direction:column;gap:4px"><span class="sub">支払方法</span><div class="chips" id="fMethods"></div></div>
     <div id="fDayWrap" style="display:flex;flex-direction:column;gap:8px">
       <label for="fDay">毎月の引き落とし日<input id="fDay" inputmode="numeric" placeholder="例：27" style="max-width:8em"></label>
-      <span class="sub">土日にあたるとき</span>
-      <div class="seg" role="group" aria-label="土日にあたるとき">
+      <span class="sub">土日・祝日にあたるとき</span>
+      <div class="seg" role="group" aria-label="土日・祝日にあたるとき">
         <button type="button" id="fKeep" aria-pressed="true">その日のまま</button>
         <button type="button" id="fNext" aria-pressed="false">次の平日にずれる</button>
       </div>
@@ -275,7 +284,12 @@
       <label for="cuMemo">内容<input id="cuMemo" placeholder="例：ネット通販" autocomplete="off"></label>
       <label for="cuDate">利用日<input id="cuDate" type="date"></label>
     </div>
-    <div style="display:flex;flex-direction:column;gap:4px"><span class="sub">カテゴリ</span><div class="chips" id="cuCats"></div></div>
+    <div style="display:flex;flex-direction:column;gap:4px"><span class="sub" id="cuCatLabel">カテゴリ</span><div class="chips" id="cuCats"></div></div>
+    <div class="splitBox">
+      <div id="cuSplits"></div>
+      <div id="cuRest" class="sub" hidden></div>
+      <button class="ghost" id="cuSplitAdd" type="button">＋ 内訳に分ける</button>
+    </div>
     <button class="primary" id="cuSave" type="button">保存する</button>
     <button class="danger" id="cuDel" type="button">この利用を削除する</button>
     <div class="btns" id="cuDelConfirm" hidden>
@@ -283,6 +297,32 @@
       <button class="danger solid" id="cuDelYes" type="button">本当に削除する</button>
     </div>
     <div id="cuMsg" class="msg" hidden></div>
+  </div>
+</div>
+
+<!-- カード明細CSVの取り込み -->
+<div class="sheetBg" id="csvBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="csvH">
+    <div class="top"><h2 id="csvH">カード明細を取り込む</h2><button class="ghost" id="csvClose" type="button">閉じる</button></div>
+    <p class="sub" style="margin:0">カード会社のサイトやアプリからダウンロードした利用明細のCSVファイルを選ぶと、カードの利用としてまとめて登録します。ファイルはこの端末の中で読むだけで、どこにも送りません。</p>
+    <button class="primary small" id="csvPick" type="button">CSVファイルを選ぶ</button>
+    <input type="file" id="csvFile" accept=".csv,text/csv,text/plain" hidden>
+    <div id="csvBody" class="csvBody" hidden>
+      <div class="sub" id="csvInfo"></div>
+      <div style="display:flex;flex-direction:column;gap:4px"><span class="sub">どのカードの明細ですか</span><div class="chips" id="csvCards"></div></div>
+      <details class="csvCols">
+        <summary>読み取る列を変える（うまく読めていないとき）</summary>
+        <div class="row3">
+          <label for="csvDate">利用日<select id="csvDate"></select></label>
+          <label for="csvMemo">内容<select id="csvMemo"></select></label>
+          <label for="csvAmt">金額<select id="csvAmt"></select></label>
+        </div>
+      </details>
+      <span class="sub">取り込まない行はタップしてチェックを外してください。登録済みと同じ日・同じ金額の利用は、はじめから外してあります。</span>
+      <div class="ledger" id="csvPreview"></div>
+      <button class="primary" id="csvGo" type="button">取り込む</button>
+    </div>
+    <div id="csvMsg" class="msg" hidden></div>
   </div>
 </div>
 
@@ -297,9 +337,12 @@
       <label for="stPayDay">カードの引き落とし日<input id="stPayDay" inputmode="numeric" placeholder="27"></label>
       <label for="stPayAcct">引き落とし口座<select id="stPayAcct"></select></label>
     </div>
-    <p class="sub" style="margin:0">カードは「利用した月の翌月」の引き落とし日に請求される前提で計算します（土日は次の平日）。</p>
+    <p class="sub" style="margin:0">カードは「利用した月の翌月」の引き落とし日に請求される前提で計算します（土日・祝日・年末年始〔12/31〜1/3〕は次の平日）。</p>
     <button class="primary small" id="stSave" type="button">設定を保存する</button>
     <div id="stMsg" class="msg" hidden></div>
+    <h2 style="margin-top:8px">ホーム画面に追加</h2>
+    <p class="sub" style="margin:0" id="installHint">ホーム画面に追加すると、アプリのようにアイコンから開けて、電波がないところでも使えます。iPhone は Safari の共有ボタン（□に↑）→「ホーム画面に追加」、Android は Chrome のメニュー（︙）→「ホーム画面に追加」から追加できます。</p>
+    <button class="ghost" id="installBtn" type="button" style="border-radius:12px;min-height:46px" hidden>ホーム画面に追加する</button>
     <h2 style="margin-top:8px">データ</h2>
     <p class="sub" style="margin:0">データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。</p>
     <div class="btns">
