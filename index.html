@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612101800">
+<link rel="stylesheet" href="style.css?v=202612101900">
 </head>
 <body>
 <div class="wrap">
@@ -64,7 +64,7 @@
 
   <nav class="tabs" role="tablist" aria-label="画面">
     <button type="button" role="tab" id="tAdd" aria-controls="vAdd" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>記録する</button>
-    <button type="button" role="tab" id="tFixed" aria-controls="vFixed" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>予定・修正</button>
+    <button type="button" role="tab" id="tFixed" aria-controls="vFixed" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>履歴・予定</button>
     <button type="button" role="tab" id="tHome" aria-controls="vHome" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>確認</button>
   </nav>
 
@@ -150,34 +150,24 @@
       </div>
       <h2 id="addH" class="sr">記録する</h2>
       <div class="amountBox"><span class="yen">¥</span><input id="amt" class="amount num" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="金額（円）"></div>
-      <div id="favWrap" class="field" hidden>
-        <span class="label">よく使う記録（タップで入力欄に入ります）</span>
-        <div class="favs" id="favChips"></div>
-        <button class="link left" id="favMore" type="button" hidden></button>
+      <div class="pickRow" id="pickRow">
+        <button type="button" class="pickChip" id="pcCat"><small>カテゴリ</small><b id="pcCatText">—</b></button>
+        <button type="button" class="pickChip" id="pcPay"><small id="payLabel">支払方法</small><b id="pcPayText">—</b></button>
+        <button type="button" class="pickChip" id="pcTo" hidden><small>どこへ</small><b id="pcToText">—</b></button>
+        <label class="pickChip" id="pcDate" for="date"><small>日付</small><b id="pcDateText">今日</b><input id="date" type="date" aria-label="日付"></label>
       </div>
-      <div id="catWrap" class="field">
-        <span class="label">カテゴリ</span>
-        <div class="chips" id="catChips"></div>
-      </div>
-      <div class="field">
-        <span class="label" id="payLabel">支払方法</span>
-        <div class="chips" id="payChips"></div>
-        <span class="hint" id="payHint" hidden></span>
-      </div>
-      <div class="field" id="toWrap" hidden>
-        <span class="label">どこへ</span>
-        <div class="chips" id="toChips"></div>
-        <span class="hint">PayPayへのチャージ、ATMでの引き出し、貯金口座への移動など。合計の残高は変わりません。</span>
-      </div>
-      <div class="row2">
-        <label for="memo" id="memoWrap">内容（任意）<input id="memo" placeholder="例：スーパー" autocomplete="off"></label>
-        <label for="date">日付<input id="date" type="date"></label>
-      </div>
+      <span class="hint" id="payHint" hidden></span>
+      <label for="memo" id="memoWrap" class="memoLine"><span class="sr">内容（任意）</span><input id="memo" placeholder="内容（任意）例：スーパー" autocomplete="off"></label>
       <div class="saveRow">
         <button class="btn ghost" id="clearAdd" type="button">クリア</button>
         <button class="btn primary" id="save" type="button">記録する</button>
       </div>
       <div id="saveMsg" class="msg" hidden></div>
+      <div id="favWrap" class="field favArea" hidden>
+        <span class="label">よく使う記録（タップで入力欄に入ります）</span>
+        <div class="favs" id="favChips"></div>
+        <button class="link left" id="favMore" type="button" hidden></button>
+      </div>
     </section>
     <section aria-labelledby="bankH" id="bankSec">
       <h2 id="bankH">残高を更新する</h2>
@@ -188,9 +178,9 @@
     </section>
   </div>
 
-  <!-- 予定・修正 -->
+  <!-- 履歴・予定 -->
   <div class="view" id="vFixed" role="tabpanel" aria-labelledby="tFixed" hidden>
-    <nav class="subNav" id="fxNav" aria-label="予定・修正の項目">
+    <nav class="subNav" id="fxNav" aria-label="履歴・予定の項目">
       <button type="button" data-go="calSec">カレンダー</button><button type="button" data-go="recSec">記録</button><button type="button" data-go="incSec">収入</button><button type="button" data-go="billSec">カード</button><button type="button" data-go="fxSec">固定費</button>
     </nav>
     <section aria-labelledby="pcalH" id="calSec">
@@ -294,7 +284,7 @@
       </div>
       <label for="suIncAcct">入金される口座<select id="suIncAcct"></select></label>
       <label for="suSave">毎月の先取り貯金（円・任意）<input id="suSave" inputmode="numeric" placeholder="なし"></label>
-      <p class="hint" style="margin:0">副業など収入がほかにもあれば、あとで「予定・修正」の「収入の予定」から追加できます。</p>
+      <p class="hint" style="margin:0">副業など収入がほかにもあれば、あとで「履歴・予定」の「収入の予定」から追加できます。</p>
     </div>
     <div class="step" id="su4" hidden>
       <div class="seg" role="group" aria-label="クレジットカード">
@@ -314,6 +304,16 @@
       <button class="btn ghost" id="suBack" type="button">戻る</button>
       <button class="btn primary" id="suNext" type="button">次へ</button>
     </div>
+  </div>
+</div>
+
+<!-- 記録する：カテゴリ・支払方法・移動先を選ぶ -->
+<div class="sheetBg" id="choiceBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="choiceH">
+    <div class="top"><h2 id="choiceH" class="sheetTitle">選ぶ</h2><button class="btn ghost small" id="choiceClose" type="button">閉じる</button></div>
+    <div id="catWrap" class="field"><div class="chips big" id="catChips"></div></div>
+    <div id="payField" class="field"><div class="chips big" id="payChips"></div></div>
+    <div id="toWrap" class="field"><div class="chips big" id="toChips"></div><span class="hint">PayPayへのチャージ、ATMでの引き出し、貯金口座への移動など。合計の残高は変わりません。</span></div>
   </div>
 </div>
 
@@ -533,7 +533,7 @@
     <div class="stickySave"><button class="btn primary" id="stSave" type="button">設定を保存する</button><div id="stMsg" class="msg" hidden></div></div>
 
     <h3 id="secView">カレンダーの表示</h3>
-    <p class="hint">「予定・修正」と「振り返り」のカレンダーの、週のはじまりです。すぐに保存されます。</p>
+    <p class="hint">「履歴・予定」と「振り返り」のカレンダーの、週のはじまりです。すぐに保存されます。</p>
     <div class="seg" role="group" aria-label="週のはじまり">
       <button type="button" id="wsSun" aria-pressed="true">日曜はじまり</button>
       <button type="button" id="wsMon" aria-pressed="false">月曜はじまり</button>
@@ -580,6 +580,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612101800"></script>
+<script src="app.js?v=202612101900"></script>
 </body>
 </html>

@@ -629,7 +629,7 @@ function dayItems(iso){
   state.cardUses.forEach(c => { if (c.date === iso) cuParts(c).forEach(p => items.push([p.cat, p.memo || "カードの利用", c.card, p.amt, false])); });
   return items;
 }
-// カレンダーの表（振り返り・予定・修正で共通）。info(iso) → {amt 使った金額, inc 収入あり, out 引き落としあり}
+// カレンダーの表（振り返り・履歴・予定で共通）。info(iso) → {amt 使った金額, inc 収入あり, out 引き落としあり}
 const weekStart = () => Number(S().weekStart) === 1 ? 1 : 0;
 function calGrid(box, key, sel, info, onPick){
   box.innerHTML = "";
@@ -673,7 +673,7 @@ function renderCal(){
   });
 }
 
-/* ---------- 予定・修正：カレンダー（その日の記録と予定をタップして直す） ---------- */
+/* ---------- 履歴・予定：カレンダー（その日の記録と予定をタップして直す） ---------- */
 let planMonth = "", planDay = "";
 const WD = "日月火水木金土";
 // その日の予定：固定費（口座から）・収入の予定・カードの請求
@@ -766,12 +766,12 @@ let kind = "out", cat = null, pay = null, toAcct = null;
 function setKind(k){
   kind = k;
   [["kindOut","out"],["kindIn","in"],["kindMove","move"]].forEach(([id, v]) => $(id).setAttribute("aria-pressed", String(k === v)));
-  $("catWrap").hidden = k !== "out"; $("toWrap").hidden = k !== "move"; $("memoWrap").hidden = k === "move";
+  $("pcCat").hidden = k !== "out"; $("pcTo").hidden = k !== "move"; $("memoWrap").hidden = k === "move";
   favAll = false; renderFav();
   $("payLabel").textContent = k === "in" ? "入金先" : k === "move" ? "どこから" : "支払方法";
   if (k === "move") pay = S().accounts[0];
   renderAddChips();
-  $("memo").placeholder = k === "in" ? "例：給料" : k === "move" ? "例：PayPayにチャージ" : "例：スーパー";
+  $("memo").placeholder = k === "in" ? "内容（任意）例：給料" : "内容（任意）例：スーパー";
 }
 // 支払方法：口座・お財布のあとにカードを並べる。カードを選ぶと「カードの利用」として記録する
 function payList(){ return kind === "out" ? [...S().accounts, ...S().cards] : S().accounts; }
@@ -779,19 +779,41 @@ function renderAddChips(){
   if (!S().cats.includes(cat)) cat = S().cats[0];
   const list = payList();
   if (!list.includes(pay)) pay = list.includes(S().lastPay) ? S().lastPay : S().accounts[S().accounts.length - 1];
-  chips($("catChips"), S().cats, () => cat, v => cat = v);
-  addNewChip($("catChips"), "カテゴリ名", v => { const e = createCat(v); if (e) return e; cat = v; renderAll(); });
-  chips($("payChips"), list, () => pay, v => { pay = v; if (kind === "move") renderAddChips(); payHint(); }, n => isCard(n) ? "card" : isSaving(n) ? "saving" : "");
-  addPayChip($("payChips"), kind === "out", v => { pay = v; renderAll(); });
+  // 候補は「選ぶ」シートの中。選んだらシートを閉じて、金額の下の表示を変える
+  chips($("catChips"), S().cats, () => cat, v => { cat = v; picked(); });
+  addNewChip($("catChips"), "カテゴリ名", v => { const e = createCat(v); if (e) return e; cat = v; renderAll(); closeChoice(); });
+  chips($("payChips"), list, () => pay, v => { pay = v; if (kind === "move") renderAddChips(); picked(); }, n => isCard(n) ? "card" : isSaving(n) ? "saving" : "");
+  addPayChip($("payChips"), kind === "out", v => { pay = v; renderAll(); closeChoice(); });
   if (kind === "move") {
     const tos = S().accounts.filter(a => a !== pay);
     if (!tos.includes(toAcct)) toAcct = tos[0] || null;
-    chips($("toChips"), tos, () => toAcct, v => toAcct = v, n => isSaving(n) ? "saving" : "");
-    addPayChip($("toChips"), false, v => { toAcct = v; renderAll(); });
+    chips($("toChips"), tos, () => toAcct, v => { toAcct = v; picked(); }, n => isSaving(n) ? "saving" : "");
+    addPayChip($("toChips"), false, v => { toAcct = v; renderAll(); closeChoice(); });
   }
   payHint();
 }
+function picked(){ payHint(); if (!$("choiceBg").hidden) closeChoice(); }
+function dateText(iso){ const t = todayIso(); return iso === t ? "今日" : iso === addDays(t, -1) ? "昨日" : iso === addDays(t, 1) ? "明日" : `${md(iso)}（${"日月火水木金土"[dow(iso)]}）`; }
+// 金額の下の［カテゴリ］［支払方法］［日付］の表示
+function renderPicks(){
+  $("pcCatText").textContent = cat || "—";
+  $("pcPayText").textContent = pay || "—";
+  $("pcToText").textContent = toAcct || "—";
+  $("pcDateText").textContent = dateText($("date").value || todayIso());
+  $("pcPay").classList.toggle("isCard", isCard(pay));
+}
+const CHOICE = {cat: ["カテゴリを選ぶ", "catWrap"], pay: ["", "payField"], to: ["どこへ移しますか", "toWrap"]};
+function openChoice(which){
+  $("choiceH").textContent = which === "pay" ? (kind === "in" ? "入金先を選ぶ" : kind === "move" ? "どこから移しますか" : "支払方法を選ぶ") : CHOICE[which][0];
+  Object.entries(CHOICE).forEach(([k, [, id]]) => $(id).hidden = k !== which);
+  openSheet($("choiceBg"));
+}
+const closeChoice = sheet($("choiceBg"), $("choiceClose"));
+$("pcCat").addEventListener("click", () => openChoice("cat"));
+$("pcPay").addEventListener("click", () => openChoice("pay"));
+$("pcTo").addEventListener("click", () => openChoice("to"));
 function payHint(){
+  renderPicks();
   const h = $("payHint");
   if (kind === "out" && isCard(pay)) {
     const iso = $("date").value || todayIso(), b = billKeyOfUse(pay, iso);
@@ -1461,7 +1483,7 @@ function renderMiss(){
   $("missText").textContent = `${md(e.date)}の「${e.name}」（予定 ${fmtYen(e.amt)}）はもう入りましたか？ 入ったら記録しておくと、残高と使えるお金が正しくなります。`;
   $("missRec").onclick = () => {
     showTab("tAdd"); setKind("in"); pay = e.acct; renderAddChips();
-    $("amt").value = yenStr(e.amt); $("memo").value = e.name; $("date").value = e.date; $("amt").focus();
+    $("amt").value = yenStr(e.amt); $("memo").value = e.name; $("date").value = e.date; payHint(); $("amt").focus();
   };
 }
 $("missLater").addEventListener("click", () => { const k = $("missBar").dataset.k; change(st => st.settings.missSnooze = [...(st.settings.missSnooze || []).slice(-20), k]); renderMiss(); });
@@ -1934,7 +1956,7 @@ function renderSetup(){
   }
   if (i === 4) {
     const ul = $("suDone"); ul.innerHTML = "";
-    [["毎月の固定費（家賃・サブスクなど）", "「予定・修正」から追加すると、引き落とし日に自動で残高から引かれます。", () => { closeSetup(); showTab("tFixed"); openFx(null); }],
+    [["毎月の固定費（家賃・サブスクなど）", "「履歴・予定」から追加すると、引き落とし日に自動で残高から引かれます。", () => { closeSetup(); showTab("tFixed"); openFx(null); }],
      ["ホーム画面に追加", "アイコンから開けて、電波がなくても使えます。追加のしかたは「設定」にあります。", null],
      ["ときどき書き出す", "データはこの端末の中だけにあります。「設定」→「書き出す」で保存できます。", null]]
       .forEach(([t, d, fn]) => {

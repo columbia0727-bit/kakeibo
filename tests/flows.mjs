@@ -32,10 +32,11 @@ await p.click("#kindMove"); ok(await p.isHidden("#memoWrap"), "移動では内�
 await p.fill("#amt", "3000"); await p.click("#save");
 ok(await ev(() => state.tx[0].cat === "移動" && state.tx[0].to), "移動の記録");
 await p.click("#kindOut");
-await p.locator("#payChips .addNew").click(); await p.locator("#payChips .newPay .seg button").nth(1).click();
+await p.click("#pcPay"); await p.locator("#payChips .addNew").click(); await p.locator("#payChips .newPay .seg button").nth(1).click();
 await p.locator("#payChips .newPay input").fill("テストカード"); await p.locator("#payChips .newPay .btn.primary").click();
 ok(await ev(() => state.settings.cards.includes("テストカード") && pay === "テストカード"), "その場でカードを作る");
-await p.locator("#catChips .addNew").click(); await p.locator("#catChips .newPay input").fill("ペット"); await p.locator("#catChips .newPay .btn.primary").click();
+ok(await p.isHidden("#choiceBg") && (await p.textContent("#pcPayText")) === "テストカード", "作ったら閉じて表示が変わる");
+await p.click("#pcCat"); await p.locator("#catChips .addNew").click(); await p.locator("#catChips .newPay input").fill("ペット"); await p.locator("#catChips .newPay .btn.primary").click();
 ok(await ev(() => state.settings.cats.includes("ペット") && cat === "ペット"), "その場でカテゴリを作る");
 
 // 4. 固定費：日付・期間の選択、月ごとの金額
@@ -67,6 +68,7 @@ ok(await ev(() => state.sample) && (await ev(() => localStorage.getItem("kakeibo
 await p.click("#tFixed"); await p.locator("#pCal button").nth(0).click();
 ok(await p.locator("#pCalDay .line.tap").count() > 0, "カレンダーの日付から記録を開ける");
 
+ok((await p.textContent("#tFixed")).includes("履歴・予定"), "タブ名は「履歴・予定」");
 // 8. 消えたはずのメッセージが残らない
 await p.waitForTimeout(6500);
 ok(await ev(() => !document.getElementById("toast") || getComputedStyle($("toast")).visibility === "hidden"), "メッセージが消える");

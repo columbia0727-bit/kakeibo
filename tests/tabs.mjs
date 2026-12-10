@@ -44,8 +44,23 @@ const chipOn = async (box, v) => { await p.locator(`${box} button[data-v="${v}"]
 await chipOn("#fMethods", "PayPay"); await chipOn("#fMethods", "クレジットカード"); await chipOn("#fMethods", "現金"); await chipOn("#fCats", "趣味");
 await p.click("#fxClose");
 await p.click("#addInc"); for (const id of ["iOnce", "iMonthly"]) { await p.click("#" + id); await check("seg " + id, "#" + id); } await chipOn("#iAccts", "PayPay"); await p.click("#incClose");
-await p.click("#tAdd"); await chipOn("#catChips", "日用品"); await chipOn("#payChips", "クレジットカード"); await chipOn("#payChips", "現金");
-await p.click("#kindMove"); await chipOn("#payChips", "PayPay"); await chipOn("#toChips", "現金");
+// 記録する：［カテゴリ］などを押すと候補が下から出て、選ぶと閉じて表示が変わる
+const pick = async (btn, box, v, textId) => {
+  await p.click(btn); await p.waitForTimeout(100);
+  if (!(await p.isVisible("#choiceBg"))) bad.push(`${btn}: 候補が出ない`);
+  await chipOn(box, v);
+  await check(`chip ${box} ${v}`, `${box} button[data-v="${v}"]`);
+  if (await p.isVisible("#choiceBg")) bad.push(`${btn}: 選んでも閉じない`);
+  if ((await p.textContent(textId)) !== v) bad.push(`${btn}: 表示が「${v}」にならない`);
+};
+await p.click("#tAdd");
+await pick("#pcCat", "#catChips", "日用品", "#pcCatText"); await pick("#pcPay", "#payChips", "クレジットカード", "#pcPayText"); await pick("#pcPay", "#payChips", "現金", "#pcPayText");
+await p.click("#kindMove"); await pick("#pcPay", "#payChips", "PayPay", "#pcPayText"); await pick("#pcTo", "#toChips", "現金", "#pcToText");
+await p.click("#kindOut");
+// 記録ボタンが最初の画面に入っている（スマホ幅）
+await p.evaluate(() => window.scrollTo(0, 0));
+const sb = await p.evaluate(() => $("save").getBoundingClientRect().bottom);
+if (W < 600 && sb > 844) bad.push(`記録ボタンが最初の画面に入らない（${Math.round(sb)}px）`);
 console.log("tabs " + W + "px:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);
