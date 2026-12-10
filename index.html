@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612100325">
+<link rel="stylesheet" href="style.css?v=202612100400">
 </head>
 <body>
 <div class="wrap">
@@ -374,8 +374,12 @@
     <div class="amountBox"><span class="yen">¥</span><input id="bAmt" class="amount num" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="確定した請求額（円）"></div>
     <p class="hint" id="bHint"></p>
     <button class="btn primary" id="bSave" type="button">確定額として保存する</button>
-    <button class="btn danger" id="bDel" type="button" hidden>確定額を消して見込みに戻す</button>
     <div id="bMsg" class="msg" hidden></div>
+    <h3 id="bUsesH">この請求の内訳</h3>
+    <p class="hint">タップすると、カテゴリや内訳（食費と日用品に分けるなど）を直せます</p>
+    <div class="ledger" id="bUses"></div>
+    <button class="btn ghost small" id="bAddUse" type="button">＋ このカードの利用を追加</button>
+    <button class="btn danger" id="bDel" type="button" hidden>確定額を消して見込みに戻す</button>
   </div>
 </div>
 
@@ -434,6 +438,7 @@
       <button class="btn ghost" id="stImport" type="button">読み込む</button>
     </div>
     <input type="file" id="stFile" accept="application/json,.json" hidden>
+    <button class="btn ghost" id="stRestore" type="button" hidden>更新前のデータに戻す</button>
     <button class="btn ghost" id="stSetup" type="button">はじめの設定をやり直す</button>
     <button class="btn ghost" id="stSample" type="button">サンプルデータを入れる</button>
     <button class="btn danger" id="stWipe" type="button">すべてのデータを消す</button>
@@ -444,6 +449,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612100325"></script>
+<script src="app.js?v=202612100400"></script>
 </body>
 </html>

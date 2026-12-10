@@ -93,9 +93,24 @@ function emptyState(){
     tx: [], cardUses: [], fixed: [], balances: []};
 }
 let state = null;
+/* データを守るしくみ：アプリを更新してデータの形が変わるとき・読めなかったときは、
+   元のデータをそのまま別の場所（BACKUP_KEY）に残してから進める。設定の「更新前のデータに戻す」で戻せる */
+const BACKUP_KEY = "kakeibo-backup";
+function keepBackup(raw, why){
+  try { if (!localStorage.getItem(BACKUP_KEY)) localStorage.setItem(BACKUP_KEY, JSON.stringify({at: Date.now(), why, raw})); } catch (_) {}
+}
 function load(){
-  try { const raw = localStorage.getItem(KEY); if (raw) return normalize(JSON.parse(raw)); } catch (_) {}
-  return null;
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (_) { return null; }
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw);
+    if (data && data.version !== 2) keepBackup(raw, "update");
+    return normalize(data);
+  } catch (_) {
+    keepBackup(raw, "broken");
+    return emptyState();
+  }
 }
 // 古い形のデータ（version 1）も読めるように直す
 function normalize(s){
@@ -182,7 +197,7 @@ function cardBill(card, billKey){
   const fx = usage >= startKey() ? sum(cardFixedPending(card, usage), f => f.amt) : 0;
   const est = sum(uses, c => c.amt) + fx;
   const conf = state.tx.filter(t => t.cat === CARD_PAY && t.card === card && monthKey(t.date) === billKey);
-  const base = {card, key: billKey, date: cardPayDate(card, billKey), account: i.account, estimate: est, known: est};
+  const base = {card, key: billKey, date: cardPayDate(card, billKey), account: i.account, estimate: est, known: est, uses, fixedItems: usage >= startKey() ? cardFixedPending(card, usage) : []};
   return conf.length ? Object.assign(base, {amt: sum(conf, t => t.amt), confirmed: true, conf}) : Object.assign(base, {amt: est, confirmed: false, conf: []});
 }
 function lastBalance(asOfMs){
@@ -885,7 +900,19 @@ function renderBillSheet(keepAmt){
   $("bHint").textContent = `見込みは ${fmtYen(b.estimate)}（記録した利用とカード払いの固定費の合計）です。カード会社のアプリや明細で確定した請求額を入れてください。${b.account}から引き落とされます。`;
   $("bDel").hidden = !b.confirmed;
   $("bMsg").hidden = true;
+  // この請求に入っている利用（タップで修正・内訳の入力）
+  const box = $("bUses"); box.innerHTML = "";
+  b.uses.slice().sort((x, y) => y.date.localeCompare(x.date)).forEach(c => {
+    const ps = cuParts(c), split = ps.length > 1;
+    const label = split ? `内訳${ps.length}件（${[...new Set(ps.map(p => p.cat))].join("・")}）` : (c.cat || "カテゴリ未設定");
+    box.appendChild(line(md(c.date), c.memo || "（内容なし）", label, c.amt, {tap: () => { closeBill(); openCu(c); }, subWarn: !c.cat && !split}));
+  });
+  b.fixedItems.forEach(f => box.appendChild(line("毎月", f.name, `固定費・${f.cat}`, f.amt)));
+  if (b.confirmed && b.amt > b.known) box.appendChild(line("", "記録していない利用", CARD_OTHER, b.amt - b.known));
+  if (!box.children.length) box.appendChild(el("span", "empty", "この請求に入る利用はまだ記録されていません。"));
+  $("bUsesH").textContent = `この請求の内訳（${b.uses.length}件）`;
 }
+$("bAddUse").addEventListener("click", () => { const card = bill.card; closeBill(); openCu(null); cu.card = card; cuChips(); });
 function openBill(card, key){
   bill = {card: card || S().cards[0], key: key || monthKey(todayIso())};
   if (!bill.card) return;
@@ -1209,6 +1236,9 @@ function openSettings(){
   cardEditor($("stCards"), stCards, accts);
   listEditor($("stCats"), stCats, "カテゴリ");
   $("stMsg").hidden = true; $("stWipe").hidden = false; $("stWipeConfirm").hidden = true;
+  let bk = null; try { bk = JSON.parse(localStorage.getItem(BACKUP_KEY) || "null"); } catch (_) {}
+  $("stRestore").hidden = !bk;
+  if (bk) $("stRestore").textContent = `${bk.why === "broken" ? "読めなかった" : "アプリ更新前の"}データに戻す（${md(new Date(bk.at).toISOString().slice(0, 10))}に保管）`;
   $("exportHint").textContent = "データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。" +
     (S().lastExport ? `（最後に書き出した日：${md(new Date(S().lastExport).toISOString().slice(0, 10))}）` : "（まだ書き出していません）");
   openSheet($("setBg"));
@@ -1254,6 +1284,13 @@ $("stFile").addEventListener("change", async e => {
     change(st => replaceState(st, data)); $("welcome").hidden = true; renderAll(); openSettings();
     show($("stMsg"), true, "データを読み込みました。");
   } catch (_) { show($("stMsg"), false, "読み込めませんでした。このアプリで書き出したJSONファイルを選んでください。"); }
+});
+$("stRestore").addEventListener("click", () => {
+  try {
+    const b = JSON.parse(localStorage.getItem(BACKUP_KEY)), data = JSON.parse(b.raw);
+    change(st => replaceState(st, data)); localStorage.removeItem(BACKUP_KEY);
+    renderAll(); openSettings(); show($("stMsg"), true, "更新前のデータに戻しました。");
+  } catch (_) { show($("stMsg"), false, "戻せませんでした。"); }
 });
 $("stSample").addEventListener("click", () => { loadSample(); closeSettings(); });
 $("stSetup").addEventListener("click", () => { closeSettings(); openSetup(); });
