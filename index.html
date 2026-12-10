@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612100400">
+<link rel="stylesheet" href="style.css?v=202612100500">
 </head>
 <body>
 <div class="wrap">
@@ -52,6 +52,11 @@
     <div class="btns"><button class="btn small ghost" id="backupLater" type="button">あとで</button><button class="btn small primary" id="backupNow" type="button">書き出す</button></div>
   </div>
 
+  <div class="banner info" id="missBar" hidden>
+    <span id="missText"></span>
+    <div class="btns"><button class="btn small ghost" id="missLater" type="button">あとで</button><button class="btn small primary" id="missRec" type="button">記録する</button></div>
+  </div>
+
   <nav class="tabs" role="tablist" aria-label="画面">
     <button type="button" role="tab" id="tAdd" aria-controls="vAdd" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>記録する</button>
     <button type="button" role="tab" id="tFixed" aria-controls="vFixed" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>予定・修正</button>
@@ -70,6 +75,7 @@
         <div id="freeMain">
           <div class="big num" id="freeAmt">—</div>
           <div class="perday num" id="freePerDay"></div>
+          <div class="saveNote" id="freeSave" hidden></div>
         </div>
         <div id="noBal" class="heroEmpty" hidden>
           <p>まず今の残高を入れてください。残高がわかると、使えるお金を計算できます。</p>
@@ -77,18 +83,7 @@
         </div>
         <div id="freeWarn" class="note" hidden></div>
         <div class="after" id="afterBox" hidden><span id="afterH"></span><span>使えるお金 <b class="num" id="afterAmt"></b><span class="muted" id="afterDay"></span></span></div>
-        <details id="setBox">
-          <summary>次の収入・貯金の設定</summary>
-          <div class="stack">
-            <div class="row2">
-              <label for="sDate">次の収入日<input id="sDate" type="date"></label>
-              <label for="sAmt">予定額（円）<input id="sAmt" inputmode="numeric" placeholder="例：180,000"></label>
-            </div>
-            <label for="sSave">毎月の先取り貯金（円）<input id="sSave" inputmode="numeric" placeholder="なし"></label>
-            <button class="btn primary small" id="saveSet" type="button">保存する</button>
-            <div id="setMsg" class="msg" hidden></div>
-          </div>
-        </details>
+        <button class="heroLink" id="goIncome" type="button">収入の予定・先取り貯金を設定する ›</button>
       </section>
       <div class="tiles">
         <div class="tile"><span class="k">今月の収入</span><span class="v num" id="inc">—</span><span class="n" id="incPrev"></span></div>
@@ -144,6 +139,7 @@
       <div class="seg" role="group" aria-label="種類">
         <button type="button" id="kindOut" aria-pressed="true">支出</button>
         <button type="button" id="kindIn" aria-pressed="false">収入</button>
+        <button type="button" id="kindMove" aria-pressed="false">移動</button>
       </div>
       <h2 id="addH" class="sr">記録する</h2>
       <div class="amountBox"><span class="yen">¥</span><input id="amt" class="amount num" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="金額（円）"></div>
@@ -161,16 +157,14 @@
         <div class="chips" id="payChips"></div>
         <span class="hint" id="payHint" hidden></span>
       </div>
+      <div class="field" id="toWrap" hidden>
+        <span class="label">どこへ</span>
+        <div class="chips" id="toChips"></div>
+        <span class="hint">PayPayへのチャージ、ATMでの引き出し、貯金口座への移動など。合計の残高は変わりません。</span>
+      </div>
       <div class="row2">
         <label for="memo">内容（任意）<input id="memo" placeholder="例：スーパー" autocomplete="off"></label>
         <label for="date">日付<input id="date" type="date"></label>
-      </div>
-      <div class="sub-box" id="nextWrap" hidden>
-        <span class="hint">給料なら、次の収入予定も入れてください（使えるお金の計算に使います）</span>
-        <div class="row2">
-          <label for="nDate">次の収入日<input id="nDate" type="date"></label>
-          <label for="nAmt">次の予定額（円）<input id="nAmt" inputmode="numeric" placeholder="0"></label>
-        </div>
       </div>
       <div class="saveRow">
         <button class="btn ghost" id="clearAdd" type="button">クリア</button>
@@ -193,6 +187,21 @@
       <div class="secHead"><h2 id="recH">最近の記録</h2><button class="link" id="moreTx" type="button">すべて見る・探す</button></div>
       <p class="hint">タップすると修正・削除できます</p>
       <div class="ledger" id="ledger"></div>
+    </section>
+    <section aria-labelledby="incH">
+      <h2 id="incH">収入の予定</h2>
+      <p class="hint">登録しておくと、次の収入日と金額が自動で決まり、「使えるお金」の計算に使います</p>
+      <div class="ledger" id="incomes"></div>
+      <div class="btns">
+        <button class="btn ghost small" id="addInc" type="button">＋ 毎月の収入</button>
+        <button class="btn ghost small" id="addPlan" type="button">＋ 1回だけの収入</button>
+      </div>
+      <div class="saveLine">
+        <label for="sSave">毎月の先取り貯金（円）<input id="sSave" inputmode="numeric" placeholder="なし"></label>
+        <button class="btn secondary small" id="saveSet" type="button">保存</button>
+      </div>
+      <p class="hint" style="margin:0">先取り貯金は、使えるお金からあらかじめ引いておく金額です。給料が入ったあと貯金用の口座へ「移動」で移したら、その分はもう引きません。</p>
+      <div id="setMsg" class="msg" hidden></div>
     </section>
     <section aria-labelledby="billH">
       <div class="secHead"><h2 id="billH">カードの請求</h2><button class="link" id="moreBill" type="button">すべて見る</button></div>
@@ -258,10 +267,16 @@
     <div class="step" id="su2" hidden><div class="row2" id="suBank"></div></div>
     <div class="step" id="su3" hidden>
       <div class="row2">
-        <label for="suNextDate">次の収入日<input id="suNextDate" type="date"></label>
-        <label for="suNextAmt">予定額（円）<input id="suNextAmt" inputmode="numeric" placeholder="例：180,000"></label>
+        <label for="suIncName">名前<input id="suIncName" value="給料" autocomplete="off"></label>
+        <label for="suIncAmt">毎月の金額（円）<input id="suIncAmt" inputmode="numeric" placeholder="例：270,000"></label>
       </div>
+      <div class="row2">
+        <label for="suIncDay">毎月の入金日<select id="suIncDay"></select></label>
+        <label for="suIncRule">休日のとき<select id="suIncRule"><option value="prev">前の平日</option><option value="next">次の平日</option><option value="keep">その日のまま</option></select></label>
+      </div>
+      <label for="suIncAcct">入金される口座<select id="suIncAcct"></select></label>
       <label for="suSave">毎月の先取り貯金（円・任意）<input id="suSave" inputmode="numeric" placeholder="なし"></label>
+      <p class="hint" style="margin:0">副業など収入がほかにもあれば、あとで「予定・修正」の「収入の予定」から追加できます。</p>
     </div>
     <div class="step" id="su4" hidden>
       <div class="seg" role="group" aria-label="クレジットカード">
@@ -291,10 +306,12 @@
     <div class="seg" role="group" aria-label="種類">
       <button type="button" id="eOut" aria-pressed="true">支出</button>
       <button type="button" id="eIn" aria-pressed="false">収入</button>
+      <button type="button" id="eMove" aria-pressed="false">移動</button>
     </div>
     <div class="amountBox"><span class="yen">¥</span><input id="eAmt" class="amount num" inputmode="numeric" autocomplete="off" aria-label="金額（円）"></div>
     <div id="eCatWrap" class="field"><span class="label">カテゴリ</span><div class="chips" id="eCats"></div></div>
-    <div class="field"><span class="label">支払方法・入金先</span><div class="chips" id="ePays"></div></div>
+    <div class="field"><span class="label" id="ePayLabel">支払方法・入金先</span><div class="chips" id="ePays"></div></div>
+    <div class="field" id="eToWrap" hidden><span class="label">どこへ</span><div class="chips" id="eTos"></div></div>
     <div class="row2">
       <label for="eMemo">内容<input id="eMemo" autocomplete="off"></label>
       <label for="eDate">日付<input id="eDate" type="date"></label>
@@ -323,11 +340,28 @@
       <span class="label">土日・祝日にあたるとき</span>
       <div class="seg" role="group" aria-label="土日・祝日にあたるとき">
         <button type="button" id="fKeep" aria-pressed="true">その日のまま</button>
-        <button type="button" id="fNext" aria-pressed="false">次の平日にずれる</button>
+        <button type="button" id="fPrev" aria-pressed="false">前の平日</button>
+        <button type="button" id="fNext" aria-pressed="false">次の平日</button>
       </div>
     </div>
     <p class="hint" id="fCardNote" hidden>カード払いの固定費は、そのカードの毎月の請求に含めて計算します。</p>
     <div class="field"><span class="label">カテゴリ</span><div class="chips" id="fCats"></div></div>
+    <div class="row2">
+      <label for="fFrom">いつから<select id="fFrom"></select></label>
+      <label for="fTo">いつまで<select id="fTo"></select></label>
+    </div>
+    <details class="fold" id="fOverBox">
+      <summary>月によって金額が違うとき（電気代など）</summary>
+      <div class="stack">
+        <p class="hint">その月だけの金額を入れると、その月はこの金額で計算します。</p>
+        <div class="row2">
+          <label for="fOverMonth">月<select id="fOverMonth"></select></label>
+          <label for="fOverAmt">その月の金額（円）<input id="fOverAmt" inputmode="numeric" placeholder="0"></label>
+        </div>
+        <button class="btn ghost small" id="fOverAdd" type="button">この月の金額にする</button>
+        <div class="ledger" id="fOvers"></div>
+      </div>
+    </details>
     <button class="btn primary" id="fSave" type="button">保存する</button>
     <button class="btn danger" id="fDel" type="button">この固定費を削除する</button>
     <div class="btns" id="fDelConfirm" hidden>
@@ -335,6 +369,55 @@
       <button class="btn danger solid" id="fDelYes" type="button">本当に削除する</button>
     </div>
     <div id="fMsg" class="msg" hidden></div>
+  </div>
+</div>
+
+<!-- 収入の予定 -->
+<div class="sheetBg" id="incBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="incEditH">
+    <div class="top"><h2 id="incEditH" class="sheetTitle">収入の予定</h2><button class="btn ghost small" id="incClose" type="button">閉じる</button></div>
+    <div class="seg" role="group" aria-label="収入の種類">
+      <button type="button" id="iMonthly" aria-pressed="true">毎月</button>
+      <button type="button" id="iOnce" aria-pressed="false">1回だけ</button>
+    </div>
+    <div class="row2">
+      <label for="iName">名前<input id="iName" placeholder="例：給料" autocomplete="off"></label>
+      <label for="iAmt">金額（円）<input id="iAmt" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+    </div>
+    <div id="iMonthlyWrap" class="stack">
+      <div class="row2">
+        <label for="iDay">毎月の入金日<select id="iDay"></select></label>
+        <label for="iRule">休日のとき<select id="iRule"><option value="prev">前の平日</option><option value="next">次の平日</option><option value="keep">その日のまま</option></select></label>
+      </div>
+      <div class="row2">
+        <label for="iFrom">いつから<select id="iFrom"></select></label>
+        <label for="iTo">いつまで<select id="iTo"></select></label>
+      </div>
+    </div>
+    <label for="iDate" id="iDateWrap" hidden>入金日<input id="iDate" type="date"></label>
+    <div class="field"><span class="label">入金される口座</span><div class="chips" id="iAccts"></div></div>
+    <p class="hint">予定は「使えるお金」の見込みに使います。実際に入ったら「記録する」の「収入」で記録してください（予定日を過ぎると、記録するよう知らせます）。</p>
+    <button class="btn primary" id="iSave" type="button">保存する</button>
+    <button class="btn danger" id="iDel" type="button">この予定を削除する</button>
+    <div class="btns" id="iDelConfirm" hidden>
+      <button class="btn ghost" id="iDelNo" type="button">やめる</button>
+      <button class="btn danger solid" id="iDelYes" type="button">本当に削除する</button>
+    </div>
+    <div id="iMsg" class="msg" hidden></div>
+  </div>
+</div>
+
+<!-- すべてのデータを消す（全画面の確認） -->
+<div class="wipeBg" id="wipeBg" hidden role="alertdialog" aria-modal="true" aria-labelledby="wipeH">
+  <div class="wipeBox">
+    <div class="wipeIcon" aria-hidden="true">!</div>
+    <h2 id="wipeH">すべてのデータを消します</h2>
+    <p>記録・残高・固定費・カード・設定がすべて消え、<b>元に戻せません</b>。データはこの端末の中にしかないため、こちらでも復元できません。</p>
+    <p>残しておきたい場合は、先に書き出して保存してください。</p>
+    <button class="btn ghost" id="wipeExport" type="button">先に書き出す</button>
+    <label for="wipeInput">消してよければ「消す」と入力してください<input id="wipeInput" autocomplete="off" placeholder="消す"></label>
+    <button class="btn danger solid" id="wipeYes" type="button" disabled>すべてのデータを消す</button>
+    <button class="btn ghost" id="wipeNo" type="button">やめる</button>
   </div>
 </div>
 
@@ -412,43 +495,52 @@
 <!-- 設定 -->
 <div class="sheetBg" id="setBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setH">
-    <div class="top"><h2 id="setH" class="sheetTitle">設定</h2><button class="btn ghost small" id="setClose" type="button">閉じる</button></div>
-    <h3>口座・お財布</h3>
-    <p class="hint">名前を変えると、これまでの記録や残高もその名前に変わります。</p>
+    <div class="setTop">
+      <div class="top"><h2 id="setH" class="sheetTitle">設定</h2><button class="btn ghost small" id="setClose" type="button">閉じる</button></div>
+      <nav class="setNav" aria-label="設定の項目">
+        <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secApp">ホーム画面</button><button type="button" data-go="secData">データ・引っ越し</button>
+      </nav>
+    </div>
+    <h3 id="secAcc">口座・お財布</h3>
+    <p class="hint">名前を変えると、これまでの記録や残高もその名前に変わります。「貯金用」にした口座は、残高には入りますが「使えるお金」には含めません。</p>
     <div class="listEd" id="stAcc"></div>
     <button class="link left" id="stAccAdd" type="button">＋ 追加する</button>
-    <h3>クレジットカード</h3>
+    <h3 id="secCard">クレジットカード</h3>
     <p class="hint">締め日までの利用が、その翌月（または翌々月）の引き落とし日に請求されます。引き落とし日が土日・祝日・年末年始なら次の平日で計算します。</p>
     <div class="cardEd" id="stCards"></div>
     <button class="link left" id="stCardAdd" type="button">＋ カードを追加する</button>
-    <h3>支出のカテゴリ</h3>
+    <h3 id="secCat">支出のカテゴリ</h3>
     <div class="listEd" id="stCats"></div>
     <button class="link left" id="stCatAdd" type="button">＋ 追加する</button>
-    <button class="btn primary" id="stSave" type="button">設定を保存する</button>
-    <div id="stMsg" class="msg" hidden></div>
+    <div class="stickySave"><button class="btn primary" id="stSave" type="button">設定を保存する</button><div id="stMsg" class="msg" hidden></div></div>
 
-    <h3>ホーム画面に追加</h3>
+    <h3 id="secApp">ホーム画面に追加</h3>
     <p class="hint" id="installHint">ホーム画面に追加すると、アプリのようにアイコンから開けて、電波がないところでも使えます。iPhone は Safari の共有ボタン（□に↑）→「ホーム画面に追加」、Android は Chrome のメニュー（︙）→「ホーム画面に追加」から追加できます。</p>
     <button class="btn ghost" id="installBtn" type="button" hidden>ホーム画面に追加する</button>
 
-    <h3>データ</h3>
+    <h3 id="secData">データ・引っ越し</h3>
     <p class="hint" id="exportHint">データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。</p>
     <div class="btns">
       <button class="btn ghost" id="stExport" type="button">書き出す</button>
       <button class="btn ghost" id="stImport" type="button">読み込む</button>
     </div>
     <input type="file" id="stFile" accept="application/json,.json" hidden>
+    <details class="fold">
+      <summary>別の端末（スマホ⇔PC、機種変更）にデータを移すには</summary>
+      <ol class="steps">
+        <li>今の端末で「書き出す」を押します。スマホなら共有の画面が出るので、Googleドライブ・LINE（自分あて）・メールなどに送ります。PCならファイルがダウンロードされます。</li>
+        <li>新しい端末でそのファイルを受け取り、このアプリを開いて「読み込む」を押してファイルを選びます。</li>
+        <li>新しい端末のデータは、読み込んだファイルの内容に置き換わります。両方で記録を続けると別々になるので、使う端末は1つに決めてください。</li>
+      </ol>
+      <p class="hint">同じGoogleアカウントでも、ブラウザの同期ではこのアプリのデータは移りません。</p>
+    </details>
     <button class="btn ghost" id="stRestore" type="button" hidden>更新前のデータに戻す</button>
     <button class="btn ghost" id="stSetup" type="button">はじめの設定をやり直す</button>
     <button class="btn ghost" id="stSample" type="button">サンプルデータを入れる</button>
     <button class="btn danger" id="stWipe" type="button">すべてのデータを消す</button>
-    <div class="btns" id="stWipeConfirm" hidden>
-      <button class="btn ghost" id="stWipeNo" type="button">やめる</button>
-      <button class="btn danger solid" id="stWipeYes" type="button">本当に消す</button>
-    </div>
   </div>
 </div>
 
-<script src="app.js?v=202612100400"></script>
+<script src="app.js?v=202612100500"></script>
 </body>
 </html>

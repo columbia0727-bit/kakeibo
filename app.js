@@ -5,17 +5,20 @@
  *
  * データの形（state, version 2）
  *   settings : accounts 口座・お財布 / cats カテゴリ / cards カード名 / cardInfo {カード名: {close 締め日(0=月末), lag 1=翌月 2=翌々月, pay 引き落とし日, account 引き落とし口座}}
- *              nextDate・nextAmt 次の収入 / save 先取り貯金 / lastPay 最後に使った支払方法 / lastExport 最後に書き出した時刻
+ *              savings 貯金用の口座（使えるお金に含めない）/ save 先取り貯金 / lastPay 最後に使った支払方法 / lastExport 最後に書き出した時刻
+ *   incomes  : 毎月の収入 {id, name, amt, day, rule:"keep"|"next"|"prev", account, from:"YYYY-MM", to}
+ *   plans    : 1回だけの収入の予定 {id, name, date, amt, account}
  *   tx       : 記録 {id, date:"YYYY-MM-DD", memo, cat, amt, pay, at:記録した時刻(ms)}
- *              cat が「収入」なら入金、「カード払い」ならカードの請求額（確定。card にカード名）、それ以外は支出
+ *              cat が「収入」なら入金、「カード払い」ならカードの請求額（確定。card にカード名）、「移動」なら pay→to の口座間の移動、それ以外は支出
  *   cardUses : カードの利用 {id, date, card, amt, cat, memo, at, splits?}  → 締め日で区切って引き落とし日に請求
  *              splits：内訳 [{cat, amt, memo}]。内訳の合計より amt が大きければ、残りは cat のカテゴリに入る
- *   fixed    : 毎月の固定費 {id, cat, name, amt, method:口座名 or "カード", card:カード名, day, rule:"keep"|"next"}
+ *   fixed    : 毎月の固定費 {id, cat, name, amt, method:口座名 or "カード", card:カード名, day, rule:"keep"|"next"|"prev", from:"YYYY-MM", to, over:{"YYYY-MM": その月だけの金額}}
  *   balances : 残高の記録 {id, date, at, vals:{口座名: 金額}}
  */
 
 const KEY = "kakeibo-v1";
-const INCOME = "収入", CARD_PAY = "カード払い", CARD_METHOD = "カード", CARD_OTHER = "カード（未分類）";
+const VERSION = 3;
+const INCOME = "収入", MOVE = "移動", CARD_PAY = "カード払い", CARD_METHOD = "カード", CARD_OTHER = "カード（未分類）";
 const DEFAULT_CATS = ["食費","日用品","交通費","趣味","衣服","交際費","住居","光熱費","通信費","保険","医療費","美容","税金","その他"];
 const $ = id => document.getElementById(id);
 
@@ -74,23 +77,25 @@ function isBankHoliday(iso){
   return w === 0 || w === 6 || !!holidayName(iso) || (m === 12 && d === 31) || (m === 1 && d <= 3);
 }
 // 銀行の休みなら次の営業日へ。月をまたぐときは前の営業日にする（「次の平日（月内）」）
+// rule "next"：休みなら次の営業日（月をまたぐときは前の営業日）／"prev"：前の営業日（月をまたぐときは次の営業日）
 function adjustWeekday(iso, rule){
-  if (rule !== "next") return iso;
+  if (rule !== "next" && rule !== "prev") return iso;
+  const step = rule === "next" ? 1 : -1;
   let d = iso;
-  while (isBankHoliday(d)) d = addDays(d, 1);
+  while (isBankHoliday(d)) d = addDays(d, step);
   if (monthKey(d) === monthKey(iso)) return d;
   d = iso;
-  while (isBankHoliday(d)) d = addDays(d, -1);
+  while (isBankHoliday(d)) d = addDays(d, -step);
   return d;
 }
 
 
 /* ---------- 保存 ---------- */
 function emptyState(){
-  return {version: 2, sample: false,
-    settings: {accounts: ["メイン銀行", "PayPay", "現金"], cats: DEFAULT_CATS.slice(), cards: [], cardInfo: {},
-      nextDate: "", nextAmt: 0, save: 0, lastPay: "", lastExport: 0, backupSnooze: 0, createdAt: Date.now()},
-    tx: [], cardUses: [], fixed: [], balances: []};
+  return {version: VERSION, sample: false,
+    settings: {accounts: ["メイン銀行", "PayPay", "現金"], savings: [], cats: DEFAULT_CATS.slice(), cards: [], cardInfo: {},
+      save: 0, lastPay: "", lastExport: 0, backupSnooze: 0, createdAt: Date.now()},
+    tx: [], cardUses: [], fixed: [], balances: [], incomes: [], plans: []};
 }
 let state = null;
 /* データを守るしくみ：アプリを更新してデータの形が変わるとき・読めなかったときは、
@@ -105,7 +110,7 @@ function load(){
   if (!raw) return null;
   try {
     const data = JSON.parse(raw);
-    if (data && data.version !== 2) keepBackup(raw, "update");
+    if (data && data.version !== VERSION) keepBackup(raw, "update");
     return normalize(data);
   } catch (_) {
     keepBackup(raw, "broken");
@@ -117,9 +122,10 @@ function normalize(s){
   const e = emptyState();
   s = s && typeof s === "object" ? s : {};
   const st = Object.assign(e.settings, s.settings || {});
-  const out = {version: 2, sample: !!s.sample, settings: st,
-    tx: Array.isArray(s.tx) ? s.tx : [], cardUses: Array.isArray(s.cardUses) ? s.cardUses : [],
-    fixed: Array.isArray(s.fixed) ? s.fixed : [], balances: Array.isArray(s.balances) ? s.balances : []};
+  const arr = v => Array.isArray(v) ? v : [];
+  const out = {version: VERSION, sample: !!s.sample, settings: st,
+    tx: arr(s.tx), cardUses: arr(s.cardUses), fixed: arr(s.fixed), balances: arr(s.balances), incomes: arr(s.incomes), plans: arr(s.plans)};
+  if (!Array.isArray(st.savings)) st.savings = [];
   if (!Array.isArray(st.accounts) || !st.accounts.length) st.accounts = e.settings.accounts.slice();
   if (!Array.isArray(st.cats) || !st.cats.length) st.cats = DEFAULT_CATS.slice();
   if (!Array.isArray(st.cards)) st.cards = [];
@@ -134,6 +140,14 @@ function normalize(s){
   if (s.version !== 2 && st.cards.length === 1 && st.cards[0] === "クレジットカード" && !out.cardUses.length && !out.fixed.some(f => f.method === CARD_METHOD) && !out.tx.some(t => t.cat === CARD_PAY)) {
     st.cards = []; st.cardInfo = {};
   }
+  // version 2 まで：「次の収入日・予定額」を1つだけ持っていた → 毎月の収入（その日・その金額）に読み替える
+  if (st.nextDate && Number(st.nextAmt) && !out.incomes.length) {
+    out.incomes.push({id: newId(), name: "給料", amt: Number(st.nextAmt), day: parts(st.nextDate)[2], rule: "keep", account: st.accounts[0], from: monthKey(st.nextDate), to: ""});
+  } else if (st.nextDate && !out.incomes.length && st.nextDate > todayIso()) {
+    out.plans.push({id: newId(), name: "収入", date: st.nextDate, amt: 0, account: st.accounts[0]});
+  }
+  delete st.nextDate; delete st.nextAmt;
+  st.savings = st.savings.filter(a => st.accounts.includes(a));
   return out;
 }
 function replaceState(target, src){ Object.keys(target).forEach(k => delete target[k]); Object.assign(target, normalize(src)); }
@@ -152,8 +166,11 @@ function startKey(){
   const ds = [...state.tx.map(t => t.date), ...state.cardUses.map(c => c.date), ...state.balances.map(b => b.date)].filter(Boolean).sort();
   return ds.length ? monthKey(ds[0]) : monthKey(todayIso());
 }
+const fixedActive = (f, key) => (!f.from || key >= f.from) && (!f.to || key <= f.to);
+const fixedAmt = (f, key) => f.over && f.over[key] != null ? Number(f.over[key]) : Number(f.amt);
+const activeFixed = key => state.fixed.filter(f => f.method !== CARD_METHOD && fixedActive(f, key)).map(f => Object.assign({}, f, {amt: fixedAmt(f, key)}));
 function fixedDate(f, key){
-  if (f.method === CARD_METHOD || !f.day) return null;
+  if (f.method === CARD_METHOD || !f.day || !fixedActive(f, key)) return null;
   const [y, m] = key.split("-").map(Number);
   return adjustWeekday(isoOf(y, m, Math.min(Number(f.day), daysIn(y, m))), f.rule);
 }
@@ -178,7 +195,7 @@ const cardFixed = card => state.fixed.filter(f => f.method === CARD_METHOD && (c
 // カード払いの固定費のうち、その月のカードの利用に同じ金額がまだ出ていないもの（利用として記録したら二重に数えない）
 function cardFixedPending(card, key){
   const used = state.cardUses.filter(c => c.card === card && monthKey(c.date) === key).map(c => Number(c.amt));
-  return cardFixed(card).filter(f => { const i = used.indexOf(Number(f.amt)); if (i < 0) return true; used.splice(i, 1); return false; });
+  return cardFixed(card).filter(f => fixedActive(f, key)).map(f => Object.assign({}, f, {amt: fixedAmt(f, key)})).filter(f => { const i = used.indexOf(Number(f.amt)); if (i < 0) return true; used.splice(i, 1); return false; });
 }
 // カードの利用1件を、カテゴリごとの部分に分ける（内訳がなければ1件のまま）
 function cuParts(c){
@@ -200,6 +217,7 @@ function cardBill(card, billKey){
   const base = {card, key: billKey, date: cardPayDate(card, billKey), account: i.account, estimate: est, known: est, uses, fixedItems: usage >= startKey() ? cardFixedPending(card, usage) : []};
   return conf.length ? Object.assign(base, {amt: sum(conf, t => t.amt), confirmed: true, conf}) : Object.assign(base, {amt: est, confirmed: false, conf: []});
 }
+const isSaving = a => S().savings.includes(a);
 function lastBalance(asOfMs){
   const list = state.balances.filter(b => b.at <= asOfMs).sort((a, b) => a.at - b.at);
   return list[list.length - 1] || null;
@@ -216,47 +234,80 @@ function estimate(asOf, asOfMs){
     if (t.date > asOf) return;                        // 未来の日付は、その日が来るまで引かない
     const eff = Math.max(isoMs(t.date), t.at || 0);   // 過去の日付で後から入れた分も、残高記録より後に入れていれば反映
     if (eff <= recAt || eff > asOfMs) return;
-    move(t.pay, t.cat === INCOME ? t.amt : -t.amt); since++;
+    if (t.cat === MOVE) { move(t.pay, -t.amt); move(t.to, t.amt); }
+    else move(t.pay, t.cat === INCOME ? t.amt : -t.amt);
+    since++;
   });
   if (recDate) {
     monthsFrom(monthKey(recDate), monthKey(asOf)).forEach(k => {
-      state.fixed.forEach(f => { const d = fixedDate(f, k); if (d && d > recDate && d <= asOf) { move(f.method, -f.amt); since++; } });
+      state.fixed.forEach(f => { const d = fixedDate(f, k); if (d && d > recDate && d <= asOf) { move(f.method, -fixedAmt(f, k)); since++; } });
       allCards().forEach(card => {
         const b = cardBill(card, k);
         if (b.date > recDate && b.date <= asOf && !b.confirmed && b.amt) { move(b.account, -b.amt); since++; }
       });
     });
   }
-  return {vals, total: sum(accts, a => vals[a] || 0), rec, since};
+  const usable = accts.filter(a => !isSaving(a));
+  return {vals, total: sum(accts, a => vals[a] || 0), usable: sum(usable, a => vals[a] || 0), saving: sum(accts.filter(isSaving), a => vals[a] || 0), rec, since};
 }
 // 明日〜end までの引き落とし予定
 function schedule(today, end){
   const items = [];
   monthsFrom(monthKey(today), monthKey(end)).forEach(k => {
-    state.fixed.forEach(f => { const d = fixedDate(f, k); if (d && d > today && d <= end) items.push({date: d, name: f.name, amt: f.amt}); });
+    state.fixed.forEach(f => { const d = fixedDate(f, k); if (d && d > today && d <= end) items.push({date: d, name: f.name, amt: fixedAmt(f, k), acct: f.method, fixed: f, key: k}); });
     allCards().forEach(card => {
       const b = cardBill(card, k);
       if (b.date <= today || b.date > end) return;
       // 確定額のうち今日までの日付で記録した分は、もう残高から引いてある
       const amt = b.confirmed ? sum(b.conf.filter(t => t.date > today), t => t.amt) : b.amt;
-      if (amt) items.push({date: b.date, name: `${card}（${b.confirmed ? "確定" : "見込み"}）`, amt});
+      if (amt) items.push({date: b.date, name: `${card}（${b.confirmed ? "確定" : "見込み"}）`, amt, acct: b.account, card, key: k});
     });
   });
-  state.tx.forEach(t => { if (t.date > today && t.date <= end && t.cat !== INCOME && t.cat !== CARD_PAY) items.push({date: t.date, name: t.memo || t.cat, amt: t.amt}); });
+  state.tx.forEach(t => {
+    if (t.date <= today || t.date > end || t.cat === INCOME || t.cat === CARD_PAY) return;
+    if (t.cat === MOVE) { if (!isSaving(t.pay) && isSaving(t.to)) items.push({date: t.date, name: t.memo || `${t.to}へ移動`, amt: t.amt, acct: t.pay}); return; }
+    items.push({date: t.date, name: t.memo || t.cat, amt: t.amt, acct: t.pay});
+  });
   return items.sort((a, b) => a.date.localeCompare(b.date));
+}
+// 収入の予定：毎月の収入（その月の日付。休日なら前後にずらす）と、1回だけの予定
+function incomeDate(inc, key){
+  if (!fixedActive(inc, key) || !inc.day) return null;
+  const [y, m] = key.split("-").map(Number);
+  return adjustWeekday(isoOf(y, m, Math.min(Number(inc.day), daysIn(y, m))), inc.rule);
+}
+function incomeEvents(from, to){
+  const out = [];
+  monthsFrom(monthKey(from), monthKey(to)).forEach(k => state.incomes.forEach(inc => { const d = incomeDate(inc, k); if (d && d >= from && d <= to) out.push({date: d, name: inc.name, amt: Number(inc.amt) || 0, acct: inc.account, inc}); }));
+  state.plans.forEach(p => { if (p.date >= from && p.date <= to) out.push({date: p.date, name: p.name, amt: Number(p.amt) || 0, acct: p.account, plan: p}); });
+  return out.filter(e => !isSaving(e.acct)).sort((a, b) => a.date.localeCompare(b.date));
+}
+// 予定日を過ぎたのに、まだ記録されていない収入（7日前まで）
+function missedIncomes(){
+  const today = todayIso();
+  return incomeEvents(addDays(today, -7), today).filter(e => !state.tx.some(t => t.cat === INCOME && t.date >= addDays(e.date, -5) && t.date <= today && (t.memo === e.name || t.pay === e.acct)));
 }
 function freeMoney(){
   const today = todayIso(), est = estimate(today, Date.now());
   const st = S(), save = Number(st.save) || 0;
-  const valid = st.nextDate && st.nextDate > today;
-  const next = valid ? st.nextDate : addDays(today, 30);
+  const coming = incomeEvents(addDays(today, 1), addDays(today, 400));
+  const valid = coming.length > 0;
+  const nextEv = coming[0] || null;
+  const next = valid ? nextEv.date : addDays(today, 30);
   const afterEnd = addMonth(next);
-  const items = schedule(today, addDays(afterEnd, -1));
+  // 貯金用の口座から払うものは、使えるお金から引かない
+  const items = schedule(today, addDays(afterEnd, -1)).filter(i => !i.acct || !isSaving(i.acct));
   const before = items.filter(i => i.date < next), after = items.filter(i => i.date >= next);
-  const free = est.total - sum(before, i => i.amt) - save;
+  // 先取り貯金：この収入から次の収入までの間に、もう貯金用の口座へ移した分は引かない
+  const lastInc = incomeEvents(addDays(today, -45), today).pop();
+  const since = lastInc ? lastInc.date : addDays(today, -30);
+  const moved = sum(state.tx.filter(t => t.cat === MOVE && t.date >= since && t.date <= today && !isSaving(t.pay) && isSaving(t.to)), t => t.amt);
+  const saveLeft = Math.max(0, save - moved);
+  const free = est.usable - sum(before, i => i.amt) - saveLeft;
   const days = Math.max(1, daysBetween(today, next));
-  const afterFree = free + (Number(st.nextAmt) || 0) - sum(after, i => i.amt) - save;
-  return {valid, today, next, days, free, perDay: Math.floor(free / days), before, after, afterFree,
+  const afterInc = coming.filter(e => e.date >= next && e.date < afterEnd);
+  const afterFree = free + sum(afterInc, e => e.amt) - sum(after, i => i.amt) - save;
+  return {valid, today, next, nextEv, days, free, saveLeft, moved, perDay: Math.floor(free / days), before, after, afterInc, afterFree,
     afterPerDay: Math.floor(afterFree / Math.max(1, daysBetween(next, afterEnd))), est};
 }
 // 月の集計：記録（収入・カード払い以外）＋カードの利用（利用した月）＋固定費＋カード請求のうち利用を記録していない分
@@ -264,11 +315,11 @@ function monthStats(key){
   const inc = sum(state.tx.filter(t => t.cat === INCOME && monthKey(t.date) === key), t => t.amt);
   const cats = {};
   const add = (c, n) => { if (n) cats[c] = (cats[c] || 0) + n; };
-  state.tx.forEach(t => { if (monthKey(t.date) === key && t.cat !== INCOME && t.cat !== CARD_PAY) add(t.cat, t.amt); });
+  state.tx.forEach(t => { if (monthKey(t.date) === key && t.cat !== INCOME && t.cat !== CARD_PAY && t.cat !== MOVE) add(t.cat, t.amt); });
   state.cardUses.forEach(c => { if (monthKey(c.date) === key) cuParts(c).forEach(p => add(p.cat, p.amt)); });
   const counted = k => k >= startKey() && k <= monthKey(todayIso());
   if (counted(key)) {
-    state.fixed.filter(f => f.method !== CARD_METHOD).forEach(f => add(f.cat, f.amt));
+    activeFixed(key).forEach(f => add(f.cat, f.amt));
     allCards().forEach(card => cardFixedPending(card, key).forEach(f => add(f.cat, f.amt)));
   }
   allCards().forEach(card => {
@@ -321,7 +372,7 @@ function line(dateText, title, sub, amt, opts = {}){
   const row = el("div", "line" + (opts.tap ? " tap" : ""));
   const t = el("span", "t", title);
   if (sub) { const c = el("span", "c", sub); if (opts.subWarn) c.classList.add("warn"); t.appendChild(c); }
-  const v = el("span", "num amt", opts.plus ? "+" + fmtYen(amt) : fmtYen(amt)); if (opts.plus) v.classList.add("plus");
+  const v = el("span", "num amt", opts.plus ? "+" + fmtYen(amt) : fmtYen(amt)); if (opts.plus) v.classList.add("plus"); if (opts.move) v.classList.add("move");
   row.append(el("span", "d num", dateText), t, v);
   if (opts.tap) tappable(row, opts.tap);
   return row;
@@ -359,22 +410,24 @@ $("goBank").addEventListener("click", goBank);
 /* ---------- 確認：使えるお金 ---------- */
 function renderHome(){
   const f = freeMoney(), today = f.today, st = S(), noBal = !f.est.rec;
-  $("freeDays").textContent = f.valid ? `${md(f.next)}まで あと${f.days}日` : "次の収入日が未設定";
+  $("freeDays").textContent = f.valid ? `${md(f.next)}まで あと${f.days}日` : "収入の予定が未設定";
   $("freeMain").hidden = noBal; $("noBal").hidden = !noBal;
   $("freeWarn").hidden = noBal || f.valid;
-  $("freeWarn").textContent = "次の収入日を入れると、その日まで使えるお金を計算します（いまは30日分で計算しています）。";
+  $("freeWarn").textContent = "収入の予定を入れると、次の収入日まで使えるお金を計算します（いまは30日分で計算しています）。";
   $("freeAmt").textContent = fmtYen(f.free); $("freeAmt").classList.toggle("bad", f.free < 0);
   $("freePerDay").textContent = `1日あたり ${fmtYen(f.perDay)}`;
-  if (!noBal && f.valid && st.nextAmt) {
+  $("freeSave").hidden = noBal || !st.save;
+  $("freeSave").textContent = f.saveLeft ? `先取り貯金 ${fmtYen(f.saveLeft)} を引いてあります` + (f.moved ? `（${fmtYen(f.moved)}は貯金用の口座へ移動済み）` : "")
+    : `今回の先取り貯金 ${fmtYen(st.save)} は貯金用の口座へ移動済みです`;
+  const incSum = sum(f.afterInc, e => e.amt);
+  if (!noBal && f.valid && incSum) {
     $("afterBox").hidden = false;
-    $("afterH").textContent = `${md(f.next)}に${fmtYen(st.nextAmt)}が入ったあとの1か月`;
+    const names = [...new Set(f.afterInc.map(e => e.name))].join("・");
+    $("afterH").textContent = `${md(f.next)}から1か月の収入（${names} ${fmtYen(incSum)}）が入ったあと`;
     $("afterAmt").textContent = fmtYen(f.afterFree);
     $("afterDay").textContent = `（1日 ${fmtYen(f.afterPerDay)}）`;
   } else $("afterBox").hidden = true;
-  $("setBox").open = !noBal && !f.valid ? true : $("setBox").open;
-  if (!$("sDate").dataset.touched) $("sDate").value = st.nextDate || "";
-  if (!$("sAmt").dataset.touched) $("sAmt").value = yenStr(st.nextAmt);
-  if (!$("sSave").dataset.touched) $("sSave").value = yenStr(st.save);
+  $("goIncome").textContent = f.valid ? "収入の予定・先取り貯金を見る ›" : "収入の予定を入れる ›";
 
   const key = monthKey(today), cur = monthStats(key), prev = monthStats(addMonthKey(key, -1));
   $("inc").textContent = fmtYen(cur.inc); $("exp").textContent = fmtYen(cur.exp);
@@ -383,7 +436,7 @@ function renderHome(){
   $("bal").textContent = fmtYen(bal); $("bal").classList.toggle("good", bal > 0); $("bal").classList.toggle("bad", bal < 0);
   $("balNote").textContent = "固定費を含む";
   $("bank").textContent = noBal ? "未入力" : fmtYen(f.est.total);
-  $("bankNote").textContent = f.est.rec ? `${md(f.est.rec.date)}の記録${f.est.since ? "＋その後の入出金" : ""}` : "「記録する」の下で入力";
+  $("bankNote").textContent = f.est.rec ? (S().savings.length ? `うち貯金用 ${fmtYen(f.est.saving)}` : `${md(f.est.rec.date)}の記録${f.est.since ? "＋その後の入出金" : ""}`) : "「記録する」の下で入力";
 
   const box = $("cats"); box.innerHTML = "";
   if (!cur.cats.length) box.innerHTML = '<span class="empty">今月の支出はまだありません。</span>';
@@ -404,17 +457,15 @@ function renderHome(){
     f.after.forEach(i => { const r = line(md(i.date), i.name, "", i.amt); r.classList.add("later"); sb.appendChild(r); });
   }
 }
-["sAmt","sSave","nAmt"].forEach(id => { moneyInput($(id)); $(id).addEventListener("input", e => e.target.dataset.touched = "1"); });
-["sDate","nDate"].forEach(id => $(id).addEventListener("input", e => e.target.dataset.touched = "1"));
+moneyInput($("sSave")); $("sSave").addEventListener("input", e => e.target.dataset.touched = "1");
 $("saveSet").addEventListener("click", () => {
-  const d = $("sDate").value;
-  if (!d) { show($("setMsg"), false, "次の収入日を入れてください。"); return; }
-  const a = Number(digits($("sAmt").value)) || 0, s = Number(digits($("sSave").value)) || 0;
-  change(st => Object.assign(st.settings, {nextDate: d, nextAmt: a, save: s}));
-  ["sDate","sAmt","sSave"].forEach(id => delete $(id).dataset.touched);
-  show($("setMsg"), true, `次の収入 ${md(d)} ${fmtYen(a)}、先取り貯金 ${fmtYen(s)} にしました。`);
+  const v = Number(digits($("sSave").value)) || 0;
+  change(st => st.settings.save = v);
+  delete $("sSave").dataset.touched;
+  show($("setMsg"), true, v ? `毎月の先取り貯金を ${fmtYen(v)} にしました。` : "先取り貯金なしにしました。");
   renderAll();
 });
+$("goIncome").addEventListener("click", () => { showTab("tFixed"); setTimeout(() => $("incH").scrollIntoView({behavior: "smooth", block: "start"}), 50); });
 /* ---------- 確認：振り返り ---------- */
 let lookMonth = null, lookOpen = "", calDay = "";
 function lookMonths(){ return monthsFrom(startKey(), monthKey(todayIso())); }
@@ -422,7 +473,7 @@ function lookDetails(name, key){
   const items = [];
   state.tx.forEach(t => { if (t.cat === name && monthKey(t.date) === key) items.push([t.date, t.memo || name, t.pay, t.amt]); });
   state.cardUses.forEach(c => { if (monthKey(c.date) === key) cuParts(c).forEach(p => { if (p.cat === name) items.push([c.date, p.memo || "カードの利用", c.card, p.amt]); }); });
-  if (key >= startKey() && key <= monthKey(todayIso())) [...state.fixed.filter(f => f.method !== CARD_METHOD), ...allCards().flatMap(c => cardFixedPending(c, key))].forEach(f => { if (f.cat === name) items.push(["", f.name, "毎月の固定費", f.amt]); });
+  if (key >= startKey() && key <= monthKey(todayIso())) [...activeFixed(key), ...allCards().flatMap(c => cardFixedPending(c, key))].forEach(f => { if (f.cat === name) items.push(["", f.name, "毎月の固定費", f.amt]); });
   return items.sort((a, b) => (b[0] || "9").localeCompare(a[0] || "9"));
 }
 function renderLook(){
@@ -526,7 +577,7 @@ function renderTrend(months){
 }
 function dayItems(iso){
   const items = [];
-  state.tx.forEach(t => { if (t.date === iso && t.cat !== CARD_PAY) items.push([t.cat, t.memo || t.cat, t.pay, t.amt, t.cat === INCOME]); });
+  state.tx.forEach(t => { if (t.date === iso && t.cat !== CARD_PAY && t.cat !== MOVE) items.push([t.cat, t.memo || t.cat, t.pay, t.amt, t.cat === INCOME]); });
   state.cardUses.forEach(c => { if (c.date === iso) cuParts(c).forEach(p => items.push([p.cat, p.memo || "カードの利用", c.card, p.amt, false])); });
   return items;
 }
@@ -569,30 +620,29 @@ function renderCal(){
 
 
 /* ---------- 記録する ---------- */
-let kind = "out", cat = null, pay = null;
-function fillNextDefaults(){
-  const base = $("date").value || todayIso();
-  if (!$("nDate").dataset.touched) $("nDate").value = addMonth(base);
-  if (!$("nAmt").dataset.touched) $("nAmt").value = yenStr(S().nextAmt);
-}
+let kind = "out", cat = null, pay = null, toAcct = null;
 function setKind(k){
   kind = k;
-  $("kindOut").setAttribute("aria-pressed", String(k === "out"));
-  $("kindIn").setAttribute("aria-pressed", String(k === "in"));
-  $("catWrap").hidden = k === "in"; $("nextWrap").hidden = k !== "in";
-  $("payLabel").textContent = k === "in" ? "入金先" : "支払方法";
-  if (k === "in") fillNextDefaults();
+  [["kindOut","out"],["kindIn","in"],["kindMove","move"]].forEach(([id, v]) => $(id).setAttribute("aria-pressed", String(k === v)));
+  $("catWrap").hidden = k !== "out"; $("toWrap").hidden = k !== "move";
+  $("payLabel").textContent = k === "in" ? "入金先" : k === "move" ? "どこから" : "支払方法";
+  if (k === "move") pay = S().accounts[0];
   renderAddChips();
-  $("memo").placeholder = k === "in" ? "例：給料" : "例：スーパー";
+  $("memo").placeholder = k === "in" ? "例：給料" : k === "move" ? "例：PayPayにチャージ" : "例：スーパー";
 }
 // 支払方法：口座・お財布のあとにカードを並べる。カードを選ぶと「カードの利用」として記録する
-function payList(){ return kind === "in" ? S().accounts : [...S().accounts, ...S().cards]; }
+function payList(){ return kind === "out" ? [...S().accounts, ...S().cards] : S().accounts; }
 function renderAddChips(){
   if (!S().cats.includes(cat)) cat = S().cats[0];
   const list = payList();
   if (!list.includes(pay)) pay = list.includes(S().lastPay) ? S().lastPay : S().accounts[S().accounts.length - 1];
   chips($("catChips"), S().cats, () => cat, v => cat = v);
-  chips($("payChips"), list, () => pay, v => { pay = v; payHint(); }, n => isCard(n) ? "card" : "");
+  chips($("payChips"), list, () => pay, v => { pay = v; if (kind === "move") renderAddChips(); payHint(); }, n => isCard(n) ? "card" : "");
+  if (kind === "move") {
+    const tos = S().accounts.filter(a => a !== pay);
+    if (!tos.includes(toAcct)) toAcct = tos[0] || null;
+    chips($("toChips"), tos, () => toAcct, v => toAcct = v, n => isSaving(n) ? "saving" : "");
+  }
   payHint();
 }
 function payHint(){
@@ -607,38 +657,50 @@ function payHint(){
 function clearAdd(){
   $("amt").value = ""; $("memo").value = ""; $("amt").placeholder = "0";
   $("date").value = todayIso();
-  delete $("nDate").dataset.touched; delete $("nAmt").dataset.touched;
-  if (kind === "in") fillNextDefaults();
   $("saveMsg").hidden = true; payHint();
 }
 $("clearAdd").addEventListener("click", () => { clearAdd(); $("amt").focus(); });
 $("kindOut").addEventListener("click", () => setKind("out"));
 $("kindIn").addEventListener("click", () => setKind("in"));
+$("kindMove").addEventListener("click", () => setKind("move"));
 moneyInput($("amt"));
-$("date").addEventListener("input", () => { if (kind === "in") fillNextDefaults(); payHint(); });
+$("date").addEventListener("input", payHint);
+
+// 記録した直後の数秒だけ「取り消す」を出す
+let toastTimer = 0;
+function toast(text, undo){
+  let t = $("toast");
+  if (!t) { t = el("div", "toast"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.innerHTML = ""; t.append(el("span", "", text));
+  if (undo) { const b = el("button", "", "取り消す"); b.type = "button"; b.addEventListener("click", () => { undo(); hideToast(); }); t.appendChild(b); }
+  t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 6000);
+}
+function hideToast(){ const t = $("toast"); if (t) t.classList.remove("on"); clearTimeout(toastTimer); }
+
 $("save").addEventListener("click", () => {
   const amount = Number(digits($("amt").value));
   if (!amount) { show($("saveMsg"), false, "金額を入れてください。"); $("amt").focus(); return; }
   const iso = $("date").value || todayIso();
-  const category = kind === "in" ? INCOME : cat;
   const memoIn = $("memo").value.trim();
+  const prevLast = S().lastPay;
+  let msg, undo;
   if (kind === "out" && isCard(pay)) {
-    const rec = {id: newId(), date: iso, card: pay, amt: amount, cat: category, memo: memoIn, at: Date.now()};
+    const rec = {id: newId(), date: iso, card: pay, amt: amount, cat, memo: memoIn, at: Date.now()};
     change(st => { st.cardUses.push(rec); st.settings.lastPay = pay; });
-    show($("saveMsg"), true, `${category} ${fmtYen(amount)} を${pay}の利用として記録しました（${md(cardPayDate(pay, billKeyOfUse(pay, iso)))}に引き落とし）。`);
+    msg = `${cat} ${fmtYen(amount)} を${pay}の利用として記録しました（${md(cardPayDate(pay, billKeyOfUse(pay, iso)))}に引き落とし）。`;
+    undo = () => change(st => { st.cardUses = st.cardUses.filter(x => x.id !== rec.id); st.settings.lastPay = prevLast; });
   } else {
-    const rec = {id: newId(), date: iso, memo: memoIn || category, cat: category, amt: amount, pay, at: Date.now()};
-    const nd = kind === "in" ? $("nDate").value : "", na = Number(digits($("nAmt").value)) || Number(S().nextAmt) || 0;
-    change(st => {
-      st.tx.push(rec);
-      if (kind === "out") st.settings.lastPay = pay;
-      if (nd) Object.assign(st.settings, {nextDate: nd, nextAmt: na});
-    });
-    const extra = nd ? ` 次の収入は ${md(nd)}（${fmtYen(na)}）にしました。` : "";
-    show($("saveMsg"), true, `${category} ${fmtYen(amount)}（${pay}）を記録しました。` + extra);
+    if (kind === "move" && !toAcct) { show($("saveMsg"), false, "移動先の口座がありません。設定で口座を2つ以上にしてください。"); return; }
+    const category = kind === "in" ? INCOME : kind === "move" ? MOVE : cat;
+    const rec = {id: newId(), date: iso, memo: memoIn || (kind === "move" ? `${pay}→${toAcct}` : category), cat: category, amt: amount, pay, at: Date.now()};
+    if (kind === "move") rec.to = toAcct;
+    change(st => { st.tx.push(rec); if (kind === "out") st.settings.lastPay = pay; });
+    msg = kind === "move" ? `${pay} から ${toAcct} へ ${fmtYen(amount)} の移動を記録しました。` : `${category} ${fmtYen(amount)}（${pay}）を記録しました。`;
+    undo = () => change(st => { st.tx = st.tx.filter(x => x.id !== rec.id); st.settings.lastPay = prevLast; });
   }
-  $("amt").value = ""; $("memo").value = ""; $("amt").placeholder = "0";
-  delete $("nDate").dataset.touched; delete $("nAmt").dataset.touched;
+  const keep = {amt: $("amt").value, memo: $("memo").value, date: iso};
+  $("amt").value = ""; $("memo").value = ""; $("amt").placeholder = "0"; $("saveMsg").hidden = true;
+  toast(msg, () => { undo(); $("amt").value = keep.amt; $("memo").value = keep.memo; $("date").value = keep.date; renderAll(); show($("saveMsg"), true, "取り消しました。入力内容を戻したので、直して記録し直せます。"); });
   renderAll();
 });
 
@@ -647,7 +709,7 @@ function renderBankInputs(){
   const keep = {}; box.querySelectorAll("input").forEach(i => keep[i.dataset.acct] = i.value);
   box.innerHTML = "";
   S().accounts.forEach((a, i) => {
-    const lab = el("label"); lab.htmlFor = "bank" + i; lab.textContent = a;
+    const lab = el("label"); lab.htmlFor = "bank" + i; lab.textContent = a + (isSaving(a) ? "（貯金用）" : "");
     const inp = el("input"); inp.id = "bank" + i; inp.inputMode = "numeric"; inp.dataset.acct = a; inp.autocomplete = "off";
     inp.placeholder = est.rec ? "いま " + Math.round(est.vals[a] || 0).toLocaleString("ja-JP") : "金額を入力";
     inp.value = keep[a] || "";
@@ -686,9 +748,10 @@ function recordLine(x){
   }
   const t = x.r;
   if (t.cat === CARD_PAY) return line(md(t.date), t.memo || `${t.card}の請求`, `確定した請求額・${t.pay}`, t.amt, {tap: () => openBill(t.card, monthKey(t.date))});
+  if (t.cat === MOVE) return line(md(t.date), t.memo, `移動・${t.pay}→${t.to}`, t.amt, {tap: () => openEdit(t), move: true});
   return line(md(t.date), t.memo, `${t.cat}・${t.pay || ""}`, t.amt, {tap: () => openEdit(t), plus: t.cat === INCOME});
 }
-function recText(x){ const r = x.r; return [r.memo, r.cat, r.pay, r.card, ...(r.splits || []).map(s => s.cat + " " + (s.memo || ""))].filter(Boolean).join(" ").toLowerCase(); }
+function recText(x){ const r = x.r; return [r.memo, r.cat, r.pay, r.to, r.card, ...(r.splits || []).map(s => s.cat + " " + (s.memo || ""))].filter(Boolean).join(" ").toLowerCase(); }
 function renderTx(){
   const rows = allRecords(), box = $("ledger");
   box.innerHTML = "";
@@ -710,7 +773,7 @@ function renderTxAll(){
   const box = $("ledgerAll"); box.innerHTML = "";
   if (!hit.length) box.innerHTML = `<span class="empty">${rows.length ? "見つかりませんでした。" : "まだ記録がありません。"}</span>`;
   hit.slice(0, txShow).forEach(x => box.appendChild(recordLine(x)));
-  const out = sum(hit.filter(x => x.r.cat !== INCOME && x.r.cat !== CARD_PAY), x => x.r.amt);
+  const out = sum(hit.filter(x => x.r.cat !== INCOME && x.r.cat !== CARD_PAY && x.r.cat !== MOVE), x => x.r.amt);
   $("txCount").textContent = (q || mk) ? `${hit.length}件・支出の合計 ${fmtYen(out)}` : `${hit.length}件`;
   $("moreTxAll").hidden = hit.length <= txShow;
 }
@@ -720,14 +783,19 @@ $("moreTxAll").addEventListener("click", () => { txShow += 50; renderTxAll(); })
 
 let edit = null;
 function editChips(){
-  $("eCatWrap").hidden = edit.kind === "in";
+  $("eCatWrap").hidden = edit.kind !== "out"; $("eToWrap").hidden = edit.kind !== "move";
+  $("ePayLabel").textContent = edit.kind === "in" ? "入金先" : edit.kind === "move" ? "どこから" : "支払方法";
   if (edit.kind === "out") chips($("eCats"), outCats(edit.cat), () => edit.cat, v => edit.cat = v);
-  chips($("ePays"), pays(edit.pay), () => edit.pay, v => edit.pay = v);
-  $("eOut").setAttribute("aria-pressed", String(edit.kind === "out"));
-  $("eIn").setAttribute("aria-pressed", String(edit.kind === "in"));
+  chips($("ePays"), pays(edit.pay), () => edit.pay, v => { edit.pay = v; editChips(); });
+  if (edit.kind === "move") {
+    const tos = pays(edit.to).filter(a => a !== edit.pay);
+    if (!tos.includes(edit.to)) edit.to = tos[0] || null;
+    chips($("eTos"), tos, () => edit.to, v => edit.to = v, n => isSaving(n) ? "saving" : "");
+  }
+  [["eOut","out"],["eIn","in"],["eMove","move"]].forEach(([id, v]) => $(id).setAttribute("aria-pressed", String(edit.kind === v)));
 }
 function openEdit(t){
-  edit = {id: t.id, kind: t.cat === INCOME ? "in" : "out", cat: t.cat === INCOME ? S().cats[0] : t.cat, pay: t.pay};
+  edit = {id: t.id, kind: t.cat === INCOME ? "in" : t.cat === MOVE ? "move" : "out", cat: t.cat === INCOME || t.cat === MOVE ? S().cats[0] : t.cat, pay: t.pay, to: t.to || null};
   $("eAmt").value = yenStr(t.amt); $("eMemo").value = t.memo || ""; $("eDate").value = t.date;
   $("eMsg").hidden = true; $("eDelConfirm").hidden = true; $("eDel").hidden = false;
   editChips(); openSheet($("editBg"));
@@ -735,15 +803,18 @@ function openEdit(t){
 const closeEdit = sheet($("editBg"), $("editClose"), () => { edit = null; });
 $("eOut").addEventListener("click", () => { edit.kind = "out"; editChips(); });
 $("eIn").addEventListener("click", () => { edit.kind = "in"; editChips(); });
+$("eMove").addEventListener("click", () => { edit.kind = "move"; editChips(); });
 moneyInput($("eAmt"));
 $("eSave").addEventListener("click", () => {
   const id = edit.id; if (!state.tx.some(x => x.id === id)) return closeEdit();
   const amount = Number(digits($("eAmt").value)), iso = $("eDate").value;
   if (!amount) { show($("eMsg"), false, "金額を入れてください。"); return; }
   if (!iso) { show($("eMsg"), false, "日付を入れてください。"); return; }
-  const category = edit.kind === "in" ? INCOME : edit.cat;
-  const upd = {amt: amount, date: iso, cat: category, pay: edit.pay, memo: $("eMemo").value.trim() || category};
-  change(st => { const t = st.tx.find(x => x.id === id); if (t) Object.assign(t, upd); });
+  if (edit.kind === "move" && !edit.to) { show($("eMsg"), false, "移動先を選んでください。"); return; }
+  const category = edit.kind === "in" ? INCOME : edit.kind === "move" ? MOVE : edit.cat;
+  const upd = {amt: amount, date: iso, cat: category, pay: edit.pay, memo: $("eMemo").value.trim() || (edit.kind === "move" ? `${edit.pay}→${edit.to}` : category)};
+  const mv = edit.kind === "move", to = edit.to;
+  change(st => { const t = st.tx.find(x => x.id === id); if (t) { Object.assign(t, upd); if (mv) t.to = to; else delete t.to; } });
   renderAll(); closeEdit();
 });
 $("eDel").addEventListener("click", () => { $("eDel").hidden = true; $("eDelConfirm").hidden = false; });
@@ -939,37 +1010,94 @@ $("bDel").addEventListener("click", () => {
 
 /* ---------- 固定費 ---------- */
 let fx = null;
+const monthLabel = k => `${k.slice(0, 4)}年${Number(k.slice(5))}月`;
+const ruleLabel = r => r === "next" ? "（休日は次の平日）" : r === "prev" ? "（休日は前の平日）" : "";
 function renderFixed(){
   const box = $("fixed"); box.innerHTML = "";
-  const n = state.fixed.length, total = sum(state.fixed, f => f.amt);
-  $("fxSummary").textContent = n ? `${n}件・毎月 ${fmtYen(total)}。引き落とし日が来ると自動で残高から引かれます` : "家賃やサブスクなど。登録しておくと、引き落とし日に自動で残高から引かれます";
+  const key = monthKey(todayIso()), on = state.fixed.filter(f => fixedActive(f, key));
+  const n = state.fixed.length, total = sum(on, f => fixedAmt(f, key));
+  $("fxSummary").textContent = n ? `${on.length}件・今月 ${fmtYen(total)}。引き落とし日が来ると自動で残高から引かれます` : "家賃やサブスクなど。登録しておくと、引き落とし日に自動で残高から引かれます";
   if (!n) { box.innerHTML = '<span class="empty">固定費はまだありません。</span>'; return; }
   const groups = [["口座・お財布から", state.fixed.filter(f => f.method !== CARD_METHOD)], ["カードで（カードの請求に含まれます）", cardFixed()]];
   groups.forEach(([title, list]) => {
     if (!list.length) return;
     box.appendChild(el("div", "groupH", title));
     list.slice().sort((a, b) => (Number(a.day) || 99) - (Number(b.day) || 99)).forEach(f => {
-      const when = f.method === CARD_METHOD ? f.card : `毎月${f.day}日` + (f.rule === "next" ? "（休日は次の平日）" : "") + "・" + f.method;
-      box.appendChild(line(f.method === CARD_METHOD ? "" : f.day + "日", f.name, [when, f.cat].filter(Boolean).join("・"), f.amt, {tap: () => openFx(f)}));
+      const when = f.method === CARD_METHOD ? f.card : `毎月${f.day}日${ruleLabel(f.rule)}・${f.method}`;
+      const span = f.to && f.to < key ? `${monthLabel(f.to)}で終了` : f.from && f.from > key ? `${monthLabel(f.from)}から` : f.to ? `${monthLabel(f.to)}まで` : "";
+      const over = f.over && f.over[key] != null ? "今月は金額を変更" : "";
+      const row = line(f.method === CARD_METHOD ? "" : f.day + "日", f.name, [when, f.cat, span, over].filter(Boolean).join("・"), fixedAmt(f, key), {tap: () => openFx(f)});
+      if (!fixedActive(f, key)) row.classList.add("off");
+      box.appendChild(row);
     });
   });
-  const t = el("div", "total"); t.append(el("span", "", "1か月の合計"), el("span", "num", fmtYen(total)));
+  const t = el("div", "total"); t.append(el("span", "", "今月の合計"), el("span", "num", fmtYen(total)));
   box.appendChild(t);
+}
+// 選択肢の最後に「＋ 新しく作る」。押すとその場で名前を入れて追加できる
+function addNewChip(box, placeholder, onAdd){
+  const b = el("button", "addNew", "＋ 新しく作る"); b.type = "button";
+  b.addEventListener("click", () => {
+    const w = el("span", "newChip"), inp = el("input"); inp.placeholder = placeholder; inp.autocomplete = "off";
+    const ok = el("button", "", "追加"); ok.type = "button";
+    const go = () => {
+      const v = inp.value.trim(); if (!v) { inp.focus(); return; }
+      onAdd(v);
+    };
+    ok.addEventListener("click", go); inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    w.append(inp, ok); b.replaceWith(w); inp.focus();
+  });
+  box.appendChild(b);
+}
+function monthOptions(sel, first, from, to, val){
+  sel.innerHTML = "";
+  const o0 = el("option", "", first); o0.value = ""; sel.appendChild(o0);
+  monthsFrom(from, to).forEach(k => { const o = el("option", "", monthLabel(k)); o.value = k; sel.appendChild(o); });
+  if (val && ![...sel.options].some(o => o.value === val)) { const o = el("option", "", monthLabel(val)); o.value = val; sel.appendChild(o); }
+  sel.value = val || "";
 }
 function fxChips(){
   chips($("fCats"), outCats(fx.cat), () => fx.cat, v => fx.cat = v);
+  addNewChip($("fCats"), "カテゴリ名", v => {
+    if (!S().cats.includes(v)) change(st => st.settings.cats.push(v));
+    fx.cat = v; fxChips(); renderAddChips();
+  });
   const methods = [...pays(fx.method === CARD_METHOD ? null : fx.method), ...S().cards];
   const cur = fx.method === CARD_METHOD ? fx.card : fx.method;
   chips($("fMethods"), methods, () => cur, v => { if (isCard(v)) { fx.method = CARD_METHOD; fx.card = v; } else { fx.method = v; fx.card = ""; } fxChips(); }, n => isCard(n) ? "card" : "");
+  addNewChip($("fMethods"), "口座・お財布の名前", v => {
+    if (isCard(v)) { fx.method = CARD_METHOD; fx.card = v; }
+    else { if (!S().accounts.includes(v)) change(st => st.settings.accounts.push(v)); fx.method = v; fx.card = ""; }
+    fxChips(); renderAll();
+  });
   const card = fx.method === CARD_METHOD;
   $("fDayWrap").hidden = card; $("fCardNote").hidden = !card;
-  $("fKeep").setAttribute("aria-pressed", String(fx.rule !== "next"));
-  $("fNext").setAttribute("aria-pressed", String(fx.rule === "next"));
+  [["fKeep","keep"],["fPrev","prev"],["fNext","next"]].forEach(([id, v]) => $(id).setAttribute("aria-pressed", String((fx.rule || "keep") === v)));
+  renderOvers();
+}
+function renderOvers(){
+  const box = $("fOvers"); box.innerHTML = "";
+  Object.keys(fx.over).sort().forEach(k => {
+    const r = el("div", "overRow");
+    const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", monthLabel(k) + "の金額を元に戻す");
+    x.addEventListener("click", () => { delete fx.over[k]; renderOvers(); });
+    r.append(el("span", "", monthLabel(k)), el("span", "num", fmtYen(fx.over[k])), x);
+    box.appendChild(r);
+  });
+  if (Object.keys(fx.over).length) $("fOverBox").open = true;
 }
 function openFx(f){
-  fx = {id: f ? f.id : null, cat: f ? f.cat : "住居", method: f ? f.method : S().accounts[0], card: f ? (f.card || "") : "", rule: f ? f.rule : "next"};
+  const key = monthKey(todayIso());
+  fx = {id: f ? f.id : null, cat: f ? f.cat : "住居", method: f ? f.method : S().accounts[0], card: f ? (f.card || "") : "", rule: f ? (f.rule || "keep") : "next",
+    over: Object.assign({}, f && f.over || {})};
   $("fxEditH").textContent = f ? "固定費を修正する" : "固定費を追加する";
   $("fName").value = f ? f.name : ""; $("fAmt").value = f ? yenStr(f.amt) : ""; $("fDay").value = f && f.day ? f.day : "";
+  const lo = addMonthKey(key, -24), hi = addMonthKey(key, 36);
+  monthOptions($("fFrom"), "はじめから", lo, hi, f ? (f.from || "") : key);
+  monthOptions($("fTo"), "ずっと", lo, hi, f ? (f.to || "") : "");
+  monthOptions($("fOverMonth"), "月を選ぶ", addMonthKey(key, -1), addMonthKey(key, 12), "");
+  $("fOverMonth").value = key; $("fOverAmt").value = "";
+  $("fOverBox").open = false;
   $("fSave").textContent = f ? "保存する" : "追加する";
   $("fDel").hidden = !f; $("fDelConfirm").hidden = true; $("fMsg").hidden = true;
   fxChips(); openSheet($("fxBg"));
@@ -978,15 +1106,24 @@ const closeFx = sheet($("fxBg"), $("fxClose"), () => { fx = null; });
 $("addFx").addEventListener("click", () => openFx(null));
 $("addFx2").addEventListener("click", () => openFx(null));
 $("fKeep").addEventListener("click", () => { fx.rule = "keep"; fxChips(); });
+$("fPrev").addEventListener("click", () => { fx.rule = "prev"; fxChips(); });
 $("fNext").addEventListener("click", () => { fx.rule = "next"; fxChips(); });
-moneyInput($("fAmt"));
+moneyInput($("fAmt")); moneyInput($("fOverAmt"));
 $("fDay").addEventListener("input", e => { e.target.value = digits(e.target.value).slice(0, 2); });
+$("fOverAdd").addEventListener("click", () => {
+  const k = $("fOverMonth").value, v = digits($("fOverAmt").value);
+  if (!k) { show($("fMsg"), false, "月を選んでください。"); return; }
+  if (v === "") { show($("fMsg"), false, "その月の金額を入れてください。"); return; }
+  fx.over[k] = Number(v); $("fOverAmt").value = ""; $("fMsg").hidden = true; renderOvers();
+});
 $("fSave").addEventListener("click", () => {
   const name = $("fName").value.trim(), amount = Number(digits($("fAmt").value)), card = fx.method === CARD_METHOD, day = Number($("fDay").value);
+  const from = $("fFrom").value, to = $("fTo").value;
   if (!name) { show($("fMsg"), false, "項目名を入れてください。"); return; }
   if (!amount) { show($("fMsg"), false, "金額を入れてください。"); return; }
   if (!card && !(day >= 1 && day <= 31)) { show($("fMsg"), false, "引き落とし日（1〜31）を入れてください。"); return; }
-  const rec = {cat: fx.cat, name, amt: amount, method: fx.method, card: card ? fx.card : "", day: card ? null : day, rule: card ? "keep" : fx.rule};
+  if (from && to && to < from) { show($("fMsg"), false, "「いつまで」は「いつから」より後の月にしてください。"); return; }
+  const rec = {cat: fx.cat, name, amt: amount, method: fx.method, card: card ? fx.card : "", day: card ? null : day, rule: card ? "keep" : fx.rule, from, to, over: Object.assign({}, fx.over)};
   const id = fx.id || newId(), isNew = !fx.id;
   change(st => { const f = st.fixed.find(x => x.id === id); if (f) Object.assign(f, rec); else if (isNew) st.fixed.push({id, ...rec}); });
   renderAll(); closeFx();
@@ -994,6 +1131,95 @@ $("fSave").addEventListener("click", () => {
 $("fDel").addEventListener("click", () => { $("fDel").hidden = true; $("fDelConfirm").hidden = false; });
 $("fDelNo").addEventListener("click", () => { $("fDel").hidden = false; $("fDelConfirm").hidden = true; });
 $("fDelYes").addEventListener("click", () => { const id = fx.id; change(st => { st.fixed = st.fixed.filter(x => x.id !== id); }); renderAll(); closeFx(); });
+/* ---------- 収入の予定 ---------- */
+function renderIncomes(){
+  const box = $("incomes"); box.innerHTML = "";
+  const today = todayIso(), key = monthKey(today);
+  const plans = state.plans.filter(p => p.date >= addDays(today, -7)).sort((a, b) => a.date.localeCompare(b.date));
+  if (!state.incomes.length && !plans.length) box.innerHTML = '<span class="empty">まだありません。給料など毎月の収入を入れると、次の収入日まで使えるお金がわかります。</span>';
+  state.incomes.forEach(inc => {
+    const nx = incomeEvents(today, addDays(today, 400)).find(e => e.inc === inc);
+    const span = inc.to && inc.to < key ? `${monthLabel(inc.to)}で終了` : inc.from && inc.from > key ? `${monthLabel(inc.from)}から` : inc.to ? `${monthLabel(inc.to)}まで` : "";
+    const sub = [`毎月${inc.day}日${ruleLabel(inc.rule)}`, inc.account + (isSaving(inc.account) ? "（貯金用）" : ""), nx ? `次は${md(nx.date)}` : "", span].filter(Boolean).join("・");
+    const row = line(inc.day + "日", inc.name, sub, Number(inc.amt) || 0, {tap: () => openInc(inc, "monthly"), plus: true});
+    if (!nx) row.classList.add("off");
+    box.appendChild(row);
+  });
+  plans.forEach(p => box.appendChild(line(md(p.date), p.name, `1回だけ・${p.account}` + (p.date < today ? "・予定日を過ぎています" : ""), Number(p.amt) || 0, {tap: () => openInc(p, "once"), plus: true})));
+  if (!$("sSave").dataset.touched) $("sSave").value = yenStr(S().save);
+}
+let inc = null;
+function incKind(k){
+  inc.kind = k;
+  $("iMonthly").setAttribute("aria-pressed", String(k === "monthly")); $("iOnce").setAttribute("aria-pressed", String(k === "once"));
+  $("iMonthlyWrap").hidden = k !== "monthly"; $("iDateWrap").hidden = k !== "once";
+}
+function incAccts(){ chips($("iAccts"), pays(inc.account), () => inc.account, v => inc.account = v, n => isSaving(n) ? "saving" : ""); }
+function openInc(r, kind){
+  const key = monthKey(todayIso());
+  inc = {id: r ? r.id : null, kind, account: r ? r.account : S().accounts[0], orig: kind};
+  $("incEditH").textContent = r ? "収入の予定を直す" : "収入の予定を追加する";
+  $("iName").value = r ? r.name : (kind === "monthly" && !state.incomes.length ? "給料" : "");
+  $("iAmt").value = r ? yenStr(r.amt) : "";
+  const ds = $("iDay"); if (!ds.options.length) for (let d = 1; d <= 31; d++) { const o = el("option", "", d === 31 ? "31日（月末）" : d + "日"); o.value = d; ds.appendChild(o); }
+  ds.value = r && kind === "monthly" ? r.day : 25;
+  $("iRule").value = r && kind === "monthly" ? (r.rule || "keep") : "prev";
+  const lo = addMonthKey(key, -24), hi = addMonthKey(key, 36);
+  monthOptions($("iFrom"), "はじめから", lo, hi, r && kind === "monthly" ? (r.from || "") : "");
+  monthOptions($("iTo"), "ずっと", lo, hi, r && kind === "monthly" ? (r.to || "") : "");
+  $("iDate").value = r && kind === "once" ? r.date : "";
+  $("iSave").textContent = r ? "保存する" : "追加する";
+  $("iDel").hidden = !r; $("iDelConfirm").hidden = true; $("iMsg").hidden = true;
+  // 既存の予定は種類を変えられない（毎月⇔1回）。新しく作るときだけ切り替えられる
+  $("iMonthly").disabled = $("iOnce").disabled = !!r;
+  incKind(kind); incAccts(); openSheet($("incBg"));
+}
+const closeInc = sheet($("incBg"), $("incClose"), () => { inc = null; });
+$("addInc").addEventListener("click", () => openInc(null, "monthly"));
+$("addPlan").addEventListener("click", () => openInc(null, "once"));
+$("iMonthly").addEventListener("click", () => incKind("monthly"));
+$("iOnce").addEventListener("click", () => incKind("once"));
+moneyInput($("iAmt"));
+$("iSave").addEventListener("click", () => {
+  const name = $("iName").value.trim(), amt = Number(digits($("iAmt").value)) || 0;
+  if (!name) { show($("iMsg"), false, "名前を入れてください。"); return; }
+  if (!amt) { show($("iMsg"), false, "金額を入れてください（だいたいでかまいません）。"); return; }
+  const id = inc.id || newId(), acct = inc.account;
+  if (inc.kind === "monthly") {
+    const from = $("iFrom").value, to = $("iTo").value;
+    if (from && to && to < from) { show($("iMsg"), false, "「いつまで」は「いつから」より後の月にしてください。"); return; }
+    const rec = {name, amt, day: Number($("iDay").value), rule: $("iRule").value, account: acct, from, to};
+    change(st => { const x = st.incomes.find(i => i.id === id); if (x) Object.assign(x, rec); else st.incomes.push({id, ...rec}); });
+  } else {
+    const date = $("iDate").value;
+    if (!date) { show($("iMsg"), false, "入金日を入れてください。"); return; }
+    const rec = {name, amt, date, account: acct};
+    change(st => { const x = st.plans.find(i => i.id === id); if (x) Object.assign(x, rec); else st.plans.push({id, ...rec}); });
+  }
+  renderAll(); closeInc();
+});
+$("iDel").addEventListener("click", () => { $("iDel").hidden = true; $("iDelConfirm").hidden = false; });
+$("iDelNo").addEventListener("click", () => { $("iDel").hidden = false; $("iDelConfirm").hidden = true; });
+$("iDelYes").addEventListener("click", () => {
+  const id = inc.id, monthly = inc.kind === "monthly";
+  change(st => { if (monthly) st.incomes = st.incomes.filter(x => x.id !== id); else st.plans = st.plans.filter(x => x.id !== id); });
+  renderAll(); closeInc();
+});
+// 予定日を過ぎた収入がまだ記録されていなければ知らせる
+function renderMiss(){
+  const miss = missedIncomes().filter(e => !(S().missSnooze || []).includes(e.name + e.date));
+  const bar = $("missBar");
+  if (!miss.length || state.sample) { bar.hidden = true; return; }
+  const e = miss[0];
+  bar.hidden = false; bar.dataset.k = e.name + e.date;
+  $("missText").textContent = `${md(e.date)}の「${e.name}」（予定 ${fmtYen(e.amt)}）はもう入りましたか？ 入ったら記録しておくと、残高と使えるお金が正しくなります。`;
+  $("missRec").onclick = () => {
+    showTab("tAdd"); setKind("in"); pay = e.acct; renderAddChips();
+    $("amt").value = yenStr(e.amt); $("memo").value = e.name; $("date").value = e.date; $("amt").focus();
+  };
+}
+$("missLater").addEventListener("click", () => { const k = $("missBar").dataset.k; change(st => st.settings.missSnooze = [...(st.settings.missSnooze || []).slice(-20), k]); renderMiss(); });
+
 /* ---------- カード明細CSVの取り込み ---------- */
 // CSV を行と列に分ける（"..." の中のカンマ・改行・"" に対応）
 function parseCsv(text){
@@ -1054,7 +1280,7 @@ function csvCatGuess(memo){
   if (!memo) return "";
   const hit = state.cardUses.slice().sort((a, b) => b.date.localeCompare(a.date)).find(c => c.memo === memo && c.cat);
   if (hit) return hit.cat;
-  const t = state.tx.slice().sort((a, b) => b.date.localeCompare(a.date)).find(x => x.memo === memo && x.cat !== INCOME && x.cat !== CARD_PAY);
+  const t = state.tx.slice().sort((a, b) => b.date.localeCompare(a.date)).find(x => x.memo === memo && x.cat !== INCOME && x.cat !== CARD_PAY && x.cat !== MOVE);
   return t ? t.cat : "";
 }
 function csvItems(){
@@ -1144,11 +1370,12 @@ $("csvGo").addEventListener("click", () => {
 
 /* ---------- 名前の一覧を編集する部品（口座・カテゴリ） ---------- */
 // rows: [{orig: 元の名前 or null, name}]。名前を変えると、保存のときに過去の記録も新しい名前に書きかえる
-function listEditor(box, rows, placeholder, onChange){
+// opts.saving：「貯金用」の切り替えを出す（口座）。opts.usage(元の名前)：使っている記録の数（× を押したときの確認に使う）
+function listEditor(box, rows, placeholder, onChange, opts = {}){
   box.innerHTML = "";
-  const redraw = () => { listEditor(box, rows, placeholder, onChange); if (onChange) onChange(); };
+  const redraw = () => { listEditor(box, rows, placeholder, onChange, opts); if (onChange) onChange(); };
   rows.forEach((r, i) => {
-    const row = el("div", "edRow sortable");
+    const row = el("div", "edRow sortable" + (opts.saving ? " withSave" : ""));
     const up = el("button", "iconbtn", "↑"), down = el("button", "iconbtn", "↓");
     up.type = down.type = "button"; up.disabled = i === 0; down.disabled = i === rows.length - 1;
     up.setAttribute("aria-label", `${r.name || placeholder}を上へ`); down.setAttribute("aria-label", `${r.name || placeholder}を下へ`);
@@ -1158,10 +1385,39 @@ function listEditor(box, rows, placeholder, onChange){
     inp.setAttribute("aria-label", `${placeholder}${i + 1}`);
     inp.addEventListener("input", () => { r.name = inp.value; if (onChange) onChange(); });
     const del = el("button", "iconbtn", "×"); del.type = "button"; del.setAttribute("aria-label", `${r.name || placeholder}を消す`);
-    del.addEventListener("click", () => { rows.splice(i, 1); listEditor(box, rows, placeholder, onChange); if (onChange) onChange(); });
-    row.append(inp, up, down, del); box.appendChild(row);
+    const remove = () => { rows.splice(i, 1); redraw(); };
+    del.addEventListener("click", () => {
+      const n = r.orig && opts.usage ? opts.usage(r.orig) : 0;
+      if (!n) return remove();
+      if (row.nextElementSibling && row.nextElementSibling.classList.contains("delAsk")) return;
+      const ask = el("div", "delAsk");
+      ask.append(el("p", "", `「${r.orig}」は ${n}件 の記録・設定で使われています。一覧から消しても、これまでの記録はそのまま残ります（その名前のまま表示されます）。`));
+      const no = el("button", "btn ghost small", "やめる"), yes = el("button", "btn danger solid small", "一覧から消す");
+      no.type = yes.type = "button";
+      no.addEventListener("click", () => ask.remove()); yes.addEventListener("click", remove);
+      const bt = el("div", "btns"); bt.append(no, yes); ask.appendChild(bt);
+      row.after(ask); yes.focus();
+    });
+    row.append(inp);
+    if (opts.saving) {
+      const sv = el("button", "saveTog", "貯金用"); sv.type = "button"; sv.setAttribute("aria-pressed", String(!!r.saving));
+      sv.title = "貯金用の口座は「使えるお金」に含めません";
+      sv.addEventListener("click", () => { r.saving = !r.saving; sv.setAttribute("aria-pressed", String(r.saving)); if (onChange) onChange(); });
+      row.append(sv);
+    }
+    row.append(up, down, del); box.appendChild(row);
   });
 }
+// 名前ごとに、使っている記録・設定の数を数える
+function usageOf(kind, name){
+  if (kind === "acc") return state.tx.filter(t => t.pay === name || t.to === name).length + state.fixed.filter(f => f.method === name).length
+    + state.incomes.filter(x => x.account === name).length + state.plans.filter(x => x.account === name).length
+    + Object.values(S().cardInfo).filter(c => c.account === name).length + state.balances.filter(b => Number(b.vals[name])).length;
+  if (kind === "cat") return state.tx.filter(t => t.cat === name).length + state.fixed.filter(f => f.cat === name).length
+    + state.cardUses.filter(c => c.cat === name || (c.splits || []).some(x => x.cat === name)).length;
+  return state.cardUses.filter(c => c.card === name).length + state.fixed.filter(f => f.card === name).length + state.tx.filter(t => t.card === name).length;
+}
+const accRowsFromState = () => S().accounts.map(a => ({orig: a, name: a, saving: isSaving(a)}));
 // カード：名前・締め日・支払月・引き落とし日・引き落とし口座
 function cardEditor(box, rows, accounts){
   box.innerHTML = "";
@@ -1173,7 +1429,18 @@ function cardEditor(box, rows, accounts){
     name.setAttribute("aria-label", `カード${i + 1}の名前`);
     name.addEventListener("input", () => r.name = name.value);
     const del = el("button", "iconbtn", "×"); del.type = "button"; del.setAttribute("aria-label", `カード${i + 1}を消す`);
-    del.addEventListener("click", () => { rows.splice(i, 1); cardEditor(box, rows, accounts); });
+    del.addEventListener("click", () => {
+      const n = r.orig ? usageOf("card", r.orig) : 0;
+      if (!n) { rows.splice(i, 1); cardEditor(box, rows, accounts); return; }
+      if (wrap.querySelector(".delAsk")) return;
+      const ask = el("div", "delAsk");
+      ask.append(el("p", "", `「${r.orig}」は ${n}件 の利用・固定費・請求で使われています。一覧から消しても、これまでの記録はそのまま残ります。`));
+      const no = el("button", "btn ghost small", "やめる"), yes = el("button", "btn danger solid small", "一覧から消す");
+      no.type = yes.type = "button";
+      no.addEventListener("click", () => ask.remove()); yes.addEventListener("click", () => { rows.splice(i, 1); cardEditor(box, rows, accounts); });
+      const bt = el("div", "btns"); bt.append(no, yes); ask.appendChild(bt);
+      head.after(ask); yes.focus();
+    });
     head.append(name, del);
     const grid = el("div", "row2");
     const mkSel = (label, opts, val, set) => {
@@ -1197,7 +1464,8 @@ function dupName(rows){ const seen = new Set(); for (const r of rows) { if (seen
 // 名前の変更を、これまでの記録・残高・固定費にも反映する
 function applyRenames(st, accMap, cardMap, catMap){
   const ra = n => accMap[n] || n, rc = n => cardMap[n] || n, rt = n => catMap[n] || n;
-  st.tx.forEach(t => { t.pay = ra(t.pay); if (t.card) t.card = rc(t.card); t.cat = rt(t.cat); });
+  st.tx.forEach(t => { t.pay = ra(t.pay); if (t.to) t.to = ra(t.to); if (t.card) t.card = rc(t.card); t.cat = rt(t.cat); });
+  st.incomes.forEach(x => x.account = ra(x.account)); st.plans.forEach(x => x.account = ra(x.account));
   st.cardUses.forEach(c => { c.card = rc(c.card); if (c.cat) c.cat = rt(c.cat); (c.splits || []).forEach(x => x.cat = rt(x.cat)); });
   st.fixed.forEach(f => { if (f.method !== CARD_METHOD) f.method = ra(f.method); if (f.card) f.card = rc(f.card); f.cat = rt(f.cat); });
   st.balances.forEach(b => { const v = {}; Object.keys(b.vals).forEach(k => v[ra(k)] = (v[ra(k)] || 0) + Number(b.vals[k] || 0)); b.vals = v; });
@@ -1211,12 +1479,13 @@ function saveLists(accRows, cardRows, catRows){
   if (d) return `「${d}」が2つあります。名前を変えてください。`;
   const accNames = acc.map(r => r.name), cardNames = cards.map(r => r.name);
   const both = accNames.find(n => cardNames.includes(n)); if (both) return `「${both}」が口座とカードの両方にあります。名前を変えてください。`;
-  const bad = [...(cats || []).map(r => r.name)].find(n => n === INCOME || n === CARD_PAY); if (bad) return `「${bad}」はカテゴリの名前に使えません。`;
+  const bad = [...(cats || []).map(r => r.name)].find(n => n === INCOME || n === CARD_PAY || n === MOVE); if (bad) return `「${bad}」はカテゴリの名前に使えません。`;
   const map = rows => { const m = {}; rows.forEach(r => { if (r.orig && r.orig !== r.name) m[r.orig] = r.name; }); return m; };
   const accMap = map(acc), cardMap = map(cards), catMap = cats ? map(cats) : {};
   change(st => {
     applyRenames(st, accMap, cardMap, catMap);
     st.settings.accounts = accNames;
+    st.settings.savings = acc.filter(r => r.saving).map(r => r.name);
     st.settings.cards = cardNames;
     st.settings.cardInfo = {};
     cards.forEach(r => st.settings.cardInfo[r.name] = {close: r.close, lag: r.lag, pay: r.pay, account: accMap[r.account] || r.account});
@@ -1228,14 +1497,12 @@ function saveLists(accRows, cardRows, catRows){
 /* ---------- 設定 ---------- */
 let stAcc = [], stCards = [], stCats = [];
 function openSettings(){
-  stAcc = S().accounts.map(a => ({orig: a, name: a}));
+  stAcc = accRowsFromState();
   stCards = cardRowsFromState();
   stCats = S().cats.map(c => ({orig: c, name: c}));
-  const accts = () => clean(stAcc).map(r => r.name);
-  listEditor($("stAcc"), stAcc, "口座・お財布", () => cardEditor($("stCards"), stCards, accts));
-  cardEditor($("stCards"), stCards, accts);
-  listEditor($("stCats"), stCats, "カテゴリ");
-  $("stMsg").hidden = true; $("stWipe").hidden = false; $("stWipeConfirm").hidden = true;
+  drawAcc(); cardEditor($("stCards"), stCards, stAccts);
+  drawCats();
+  $("stMsg").hidden = true;
   let bk = null; try { bk = JSON.parse(localStorage.getItem(BACKUP_KEY) || "null"); } catch (_) {}
   $("stRestore").hidden = !bk;
   if (bk) $("stRestore").textContent = `${bk.why === "broken" ? "読めなかった" : "アプリ更新前の"}データに戻す（${md(new Date(bk.at).toISOString().slice(0, 10))}に保管）`;
@@ -1245,9 +1512,16 @@ function openSettings(){
 }
 const closeSettings = sheet($("setBg"), $("setClose"));
 $("openSet").addEventListener("click", openSettings);
-$("stAccAdd").addEventListener("click", () => { stAcc.push({orig: null, name: ""}); const accts = () => clean(stAcc).map(r => r.name); listEditor($("stAcc"), stAcc, "口座・お財布", () => cardEditor($("stCards"), stCards, accts)); [...$("stAcc").querySelectorAll("input")].pop().focus(); });
-$("stCardAdd").addEventListener("click", () => { const accts = () => clean(stAcc).map(r => r.name); stCards.push(newCardRow(accts())); cardEditor($("stCards"), stCards, accts); [...$("stCards").querySelectorAll(".cardRow input")].pop().focus(); });
-$("stCatAdd").addEventListener("click", () => { stCats.push({orig: null, name: ""}); listEditor($("stCats"), stCats, "カテゴリ"); [...$("stCats").querySelectorAll("input")].pop().focus(); });
+const stAccts = () => clean(stAcc).map(r => r.name);
+const drawAcc = () => listEditor($("stAcc"), stAcc, "口座・お財布", () => cardEditor($("stCards"), stCards, stAccts), {saving: true, usage: n => usageOf("acc", n)});
+const drawCats = () => listEditor($("stCats"), stCats, "カテゴリ", null, {usage: n => usageOf("cat", n)});
+$("stAccAdd").addEventListener("click", () => { stAcc.push({orig: null, name: "", saving: false}); drawAcc(); [...$("stAcc").querySelectorAll("input")].pop().focus(); });
+$("stCardAdd").addEventListener("click", () => { stCards.push(newCardRow(stAccts())); cardEditor($("stCards"), stCards, stAccts); [...$("stCards").querySelectorAll(".cardRow input")].pop().focus(); });
+$("stCatAdd").addEventListener("click", () => { stCats.push({orig: null, name: ""}); drawCats(); [...$("stCats").querySelectorAll("input")].pop().focus(); });
+document.querySelectorAll(".setNav button").forEach(b => b.addEventListener("click", () => {
+  const t = $(b.dataset.go), sh = $("setBg").querySelector(".sheet"), top = $("setBg").querySelector(".setTop");
+  sh.scrollTo({top: t.offsetTop - top.offsetHeight - 8, behavior: "smooth"});
+}));
 $("stSave").addEventListener("click", () => {
   const err = saveLists(stAcc, stCards, stCats);
   if (err) { show($("stMsg"), false, err); return; }
@@ -1294,9 +1568,17 @@ $("stRestore").addEventListener("click", () => {
 });
 $("stSample").addEventListener("click", () => { loadSample(); closeSettings(); });
 $("stSetup").addEventListener("click", () => { closeSettings(); openSetup(); });
-$("stWipe").addEventListener("click", () => { $("stWipe").hidden = true; $("stWipeConfirm").hidden = false; });
-$("stWipeNo").addEventListener("click", () => { $("stWipe").hidden = false; $("stWipeConfirm").hidden = true; });
-$("stWipeYes").addEventListener("click", () => { change(st => replaceState(st, emptyState())); renderAll(); closeSettings(); showTab("tAdd"); openSetup(); });
+// すべてのデータを消す：全画面で確認し、「消す」と入力するまで消せない
+$("stWipe").addEventListener("click", () => {
+  $("wipeInput").value = ""; $("wipeYes").disabled = true; $("wipeBg").hidden = false; $("wipeExport").focus();
+});
+$("wipeInput").addEventListener("input", () => { $("wipeYes").disabled = $("wipeInput").value.trim() !== "消す"; });
+$("wipeExport").addEventListener("click", async () => { if (await exportData()) $("wipeExport").textContent = "書き出しました（もう一度書き出す）"; });
+$("wipeNo").addEventListener("click", () => { $("wipeBg").hidden = true; $("wipeExport").textContent = "先に書き出す"; });
+$("wipeYes").addEventListener("click", () => {
+  if ($("wipeInput").value.trim() !== "消す") return;
+  hideToast(); change(st => replaceState(st, emptyState())); $("wipeBg").hidden = true; renderAll(); closeSettings(); showTab("tAdd"); openSetup();
+});
 
 /* 書き出しのおすすめ：データを入れはじめて14日、または前回の書き出しから30日たったら知らせる */
 const DAY = 86400000;
@@ -1319,15 +1601,21 @@ let su = null;
 const SU_STEPS = [
   ["口座・お財布", "お金を置いている所を入れてください。銀行口座、PayPay などの電子マネー、現金など。名前はあとで変えられます。"],
   ["今の残高", "それぞれ、今いくら入っているかを入れてください。ここからの入出金で残高を計算します。わからない所は空欄（0円）でかまいません。"],
-  ["次の収入", "次に給料などが入る日と金額です。この日までに使えるお金を計算します。"],
+  ["毎月の収入", "給料など、毎月入るお金です。次の収入日までに使えるお金を計算します。金額はだいたいでかまいません（あとで直せます）。"],
   ["クレジットカード", "カードで払うと、あとで口座から引き落とされます。締め日と引き落とし日を入れておくと、請求額を見込んで計算します。"],
   ["準備ができました", "あとは使ったときに「記録する」から入れるだけです。"]];
 function openSetup(){
   const st = S();
-  su = {step: 0, acc: st.accounts.map(a => ({orig: a, name: a})), cards: cardRowsFromState(), useCard: true};
+  su = {step: 0, acc: accRowsFromState(), cards: cardRowsFromState(), useCard: true};
   su.useCard = su.cards.length > 0 || !hasData();
   if (!su.cards.length) su.cards.push(newCardRow(st.accounts));
-  $("suNextDate").value = st.nextDate || ""; $("suNextAmt").value = yenStr(st.nextAmt); $("suSave").value = yenStr(st.save);
+  const inc0 = state.incomes[0];
+  su.incId = inc0 ? inc0.id : null;
+  const ds = $("suIncDay"); if (!ds.options.length) for (let d = 1; d <= 31; d++) { const o = el("option", "", d === 31 ? "31日（月末）" : d + "日"); o.value = d; ds.appendChild(o); }
+  $("suIncName").value = inc0 ? inc0.name : "給料"; $("suIncAmt").value = inc0 ? yenStr(inc0.amt) : "";
+  ds.value = inc0 ? inc0.day : 25; $("suIncRule").value = inc0 ? (inc0.rule || "keep") : "prev";
+  su.incAcct = inc0 ? inc0.account : "";
+  $("suSave").value = yenStr(st.save);
   $("suBank").innerHTML = "";
   renderSetup(); openSheet($("setupBg"));
 }
@@ -1340,7 +1628,12 @@ function renderSetup(){
   $("suBack").hidden = i === 0; $("suNext").textContent = i === 4 ? "はじめる" : "次へ";
   $("suClose").hidden = i === 4;
   $("suMsg").hidden = true;
-  if (i === 0) listEditor($("suAcc"), su.acc, "例：〇〇銀行");
+  if (i === 0) drawSuAcc();
+  if (i === 2) {
+    const sel = $("suIncAcct"), cur = sel.value || su.incAcct; sel.innerHTML = "";
+    S().accounts.forEach(a => { const o = el("option", "", a); o.value = a; sel.appendChild(o); });
+    sel.value = S().accounts.includes(cur) ? cur : S().accounts.find(a => !isSaving(a)) || S().accounts[0];
+  }
   if (i === 1) {
     const box = $("suBank"), keep = {}; box.querySelectorAll("input").forEach(x => keep[x.dataset.acct] = x.value);
     const est = estimate(todayIso(), Date.now());
@@ -1370,11 +1663,12 @@ function renderSetup(){
   }
 }
 const closeSetup = sheet($("setupBg"), $("suClose"), () => { su = null; renderAll(); });
-$("suAccAdd").addEventListener("click", () => { su.acc.push({orig: null, name: ""}); listEditor($("suAcc"), su.acc, "例：〇〇銀行"); [...$("suAcc").querySelectorAll("input")].pop().focus(); });
+const drawSuAcc = () => listEditor($("suAcc"), su.acc, "例：〇〇銀行", null, {saving: true});
+$("suAccAdd").addEventListener("click", () => { su.acc.push({orig: null, name: "", saving: false}); drawSuAcc(); [...$("suAcc").querySelectorAll("input")].pop().focus(); });
 $("suCardAdd").addEventListener("click", () => { su.cards.push(newCardRow(suAccts())); cardEditor($("suCards"), su.cards, suAccts); [...$("suCards").querySelectorAll(".cardRow input")].pop().focus(); });
 $("suCardYes").addEventListener("click", () => { su.useCard = true; if (!su.cards.length) su.cards.push(newCardRow(suAccts())); renderSetup(); });
 $("suCardNo").addEventListener("click", () => { su.useCard = false; renderSetup(); });
-moneyInput($("suNextAmt")); moneyInput($("suSave"));
+moneyInput($("suIncAmt")); moneyInput($("suSave"));
 $("suBack").addEventListener("click", () => { su.step--; renderSetup(); });
 $("suNext").addEventListener("click", () => {
   const i = su.step, err = m => show($("suMsg"), false, m);
@@ -1385,7 +1679,7 @@ $("suNext").addEventListener("click", () => {
     // 名前の変更はこの時点で反映する（カードの引き落とし口座の選択肢に使う）
     const e2 = saveLists(su.acc, su.cards.filter(r => r.orig), null);
     if (e2) return err(e2);
-    su.acc = S().accounts.map(a => ({orig: a, name: a}));
+    su.acc = accRowsFromState();
     su.cards.forEach(r => { if (r.orig && !S().cards.includes(r.orig)) r.orig = r.name; if (!S().accounts.includes(r.account)) r.account = S().accounts[0]; });
   }
   if (i === 1) {
@@ -1397,9 +1691,16 @@ $("suNext").addEventListener("click", () => {
     }
   }
   if (i === 2) {
-    const d = $("suNextDate").value;
-    if (d && d <= todayIso()) return err("次の収入日は、明日以降の日付を入れてください。");
-    change(st => Object.assign(st.settings, {nextDate: d || st.settings.nextDate, nextAmt: Number(digits($("suNextAmt").value)) || 0, save: Number(digits($("suSave").value)) || 0}));
+    const amt = Number(digits($("suIncAmt").value)) || 0, name = $("suIncName").value.trim() || "給料";
+    const rec = {name, amt, day: Number($("suIncDay").value), rule: $("suIncRule").value, account: $("suIncAcct").value};
+    const id = su.incId || newId(), save = Number(digits($("suSave").value)) || 0;
+    change(st => {
+      st.settings.save = save;
+      if (!amt) return;
+      const x = st.incomes.find(v => v.id === id);
+      if (x) Object.assign(x, rec); else st.incomes.push({id, ...rec, from: "", to: ""});
+    });
+    if (amt) su.incId = id;
   }
   if (i === 3) {
     const rows = su.useCard ? su.cards : [];
@@ -1416,14 +1717,14 @@ $("suNext").addEventListener("click", () => {
 let favAll = false;
 function renderFav(){
   const since = addDays(todayIso(), -60), groups = {};
-  const bump = (c, memo, p, amt, date) => {
-    const k = [c, memo, p].join("\u0001");
-    const g = groups[k] || (groups[k] = {c, memo, p, n: 0, amts: [], last: ""});
+  const bump = (c, memo, p, amt, date, to) => {
+    const k = [c, memo, p, to || ""].join("\u0001");
+    const g = groups[k] || (groups[k] = {c, memo, p, to, n: 0, amts: [], last: ""});
     g.n++; g.amts.push(Number(amt)); if (date >= g.last) { g.last = date; g.lastAmt = Number(amt); }
   };
-  state.tx.forEach(t => { if (t.date >= since && t.cat !== CARD_PAY) bump(t.cat, t.memo, t.pay, t.amt, t.date); });
+  state.tx.forEach(t => { if (t.date >= since && t.cat !== CARD_PAY) bump(t.cat, t.memo, t.pay, t.amt, t.date, t.cat === MOVE ? t.to : ""); });
   state.cardUses.forEach(c => { if (c.date >= since && c.cat && !(c.splits && c.splits.length)) bump(c.cat, c.memo || c.cat, c.card, c.amt, c.date); });
-  const favs = Object.values(groups).filter(g => g.n >= 2 && (pays().includes(g.p) || isCard(g.p))).sort((a, b) => b.n - a.n || b.last.localeCompare(a.last)).slice(0, 8);
+  const favs = Object.values(groups).filter(g => g.n >= 2 && (pays().includes(g.p) || isCard(g.p)) && (!g.to || pays().includes(g.to))).sort((a, b) => b.n - a.n || b.last.localeCompare(a.last)).slice(0, 8);
   $("favWrap").hidden = !favs.length;
   const shown = favAll ? favs : favs.slice(0, 4);
   $("favMore").hidden = favs.length <= 4;
@@ -1433,11 +1734,12 @@ function renderFav(){
     const same = g.amts.every(x => x === g.amts[0]);
     const b = el("button", "fav"); b.type = "button";
     const top = el("span", "fTop"); top.append(el("b", "", g.memo), el("span", "num", same ? fmtYen(g.amts[0]) : ""));
-    b.append(top, el("span", "fSub", (g.c === INCOME ? "収入" : g.c) + "・" + g.p));
+    b.append(top, el("span", "fSub", g.c === MOVE ? `移動・${g.p}→${g.to}` : (g.c === INCOME ? "収入" : g.c) + "・" + g.p));
     b.addEventListener("click", () => {
-      setKind(g.c === INCOME ? "in" : "out");
-      if (g.c !== INCOME) cat = g.c;
-      pay = g.p; $("memo").value = g.memo === g.c ? "" : g.memo;
+      setKind(g.c === INCOME ? "in" : g.c === MOVE ? "move" : "out");
+      if (g.c !== INCOME && g.c !== MOVE) cat = g.c;
+      if (g.c === MOVE) toAcct = g.to;
+      pay = g.p; $("memo").value = g.memo === g.c || g.memo === `${g.p}→${g.to}` ? "" : g.memo;
       $("amt").value = same ? g.amts[0].toLocaleString("ja-JP") : "";
       $("amt").placeholder = same ? "0" : `前回 ${g.lastAmt.toLocaleString("ja-JP")}`;
       renderAddChips(); $("amt").focus();
@@ -1456,37 +1758,49 @@ function sampleState(){
   const s = emptyState();
   const prev = state; state = s;   // 計算関数は state を見るので、作る間だけ差し替える
   s.sample = true;
-  Object.assign(s.settings, {accounts: ["メイン銀行", "PayPay", "現金"], cards: ["クレジットカード", "ネット用カード"], cardInfo: {"クレジットカード": {close: 0, lag: 1, pay: 27, account: "メイン銀行"}, "ネット用カード": {close: 15, lag: 1, pay: 10, account: "メイン銀行"}}, save: 20000});
-  const today = todayIso(), first = addMonthKey(monthKey(today), -3) + "-01";
+  const BANK = "メイン銀行", SAVE = "貯金口座", PP = "PayPay", IC = "交通系IC", CASH = "現金";
+  Object.assign(s.settings, {accounts: [BANK, SAVE, PP, IC, CASH], savings: [SAVE], cards: ["クレジットカード", "ネット用カード"],
+    cardInfo: {"クレジットカード": {close: 0, lag: 1, pay: 27, account: BANK}, "ネット用カード": {close: 15, lag: 1, pay: 10, account: BANK}}, save: 40000});
+  const today = todayIso(), cur = monthKey(today), first = addMonthKey(cur, -3) + "-01";
   const at = (iso, h) => isoMs(iso) + h * 3600000;
-  s.balances.push({id: newId(), date: first, at: at(first, 7), vals: {"メイン銀行": 42000, "PayPay": 6000, "現金": 20000}});
+  s.balances.push({id: newId(), date: first, at: at(first, 7), vals: {[BANK]: 120000, [SAVE]: 300000, [PP]: 12000, [IC]: 3000, [CASH]: 20000}});
+  s.incomes.push(
+    {id: newId(), name: "給料", amt: 270000, day: 25, rule: "prev", account: BANK, from: "", to: ""},
+    {id: newId(), name: "副業", amt: 20000, day: 10, rule: "next", account: BANK, from: addMonthKey(cur, -2), to: ""});
   s.fixed.push(
-    {id: newId(), cat: "住居", name: "家賃", amt: 62000, method: "メイン銀行", day: 27, rule: "next"},
-    {id: newId(), cat: "保険", name: "医療保険", amt: 3800, method: "メイン銀行", day: 5, rule: "next"},
-    {id: newId(), cat: "光熱費", name: "水道", amt: 2600, method: "メイン銀行", day: 20, rule: "keep"},
-    {id: newId(), cat: "光熱費", name: "電気・ガス", card: "クレジットカード", amt: 7800, method: CARD_METHOD, day: null, rule: "keep"},
-    {id: newId(), cat: "通信費", name: "スマホ", card: "クレジットカード", amt: 2980, method: CARD_METHOD, day: null, rule: "keep"},
-    {id: newId(), cat: "趣味", name: "動画サブスク", card: "クレジットカード", amt: 990, method: CARD_METHOD, day: null, rule: "keep"});
-  const tx = (date, memo, c, amt, p, h = 12) => s.tx.push({id: newId(), date, memo, cat: c, amt, pay: p, at: at(date, h + rnd())});
+    {id: newId(), cat: "住居", name: "家賃", amt: 68000, method: BANK, day: 27, rule: "next", from: "", to: ""},
+    {id: newId(), cat: "保険", name: "医療保険", amt: 3800, method: BANK, day: 5, rule: "next", from: "", to: ""},
+    {id: newId(), cat: "その他", name: "奨学金の返済", amt: 15000, method: BANK, day: 27, rule: "next", from: "", to: ""},
+    {id: newId(), cat: "趣味", name: "ジム", card: "クレジットカード", amt: 7700, method: CARD_METHOD, day: null, rule: "keep", from: "", to: ""},
+    {id: newId(), cat: "光熱費", name: "水道", amt: 2600, method: BANK, day: 20, rule: "prev", from: "", to: ""},
+    {id: newId(), cat: "光熱費", name: "電気・ガス", card: "クレジットカード", amt: 7800, method: CARD_METHOD, day: null, rule: "keep", from: "", to: "",
+      over: {[addMonthKey(cur, -1)]: 9200, [cur]: 11400}},
+    {id: newId(), cat: "通信費", name: "スマホ", card: "クレジットカード", amt: 2980, method: CARD_METHOD, day: null, rule: "keep", from: "", to: ""},
+    {id: newId(), cat: "趣味", name: "動画サブスク", card: "クレジットカード", amt: 990, method: CARD_METHOD, day: null, rule: "keep", from: "", to: addMonthKey(cur, 2)});
+  const tx = (date, memo, c, amt, p, h = 12, to) => { const r = {id: newId(), date, memo, cat: c, amt, pay: p, at: at(date, h + rnd())}; if (to) r.to = to; s.tx.push(r); };
   const cardUse = (date, memo, c, amt) => s.cardUses.push({id: newId(), date, card: "クレジットカード", amt, cat: c, memo, at: at(date, 13)});
   for (let d = first; d <= today; d = addDays(d, 1)) {
     const [, , dd] = parts(d), wk = dow(d), weekend = wk === 0 || wk === 6;
-    // 月初はPayPayと現金を補充した体で残高を記録し直す（口座ごとの残高がマイナスにならないように）
-    if (dd === 1 && d !== first) {
-      const e = estimate(addDays(d, -1), at(d, 6));
-      const vals = Object.assign({}, e.vals), pp = 15000 + between(0, 4000, 100), cash = 20000;
-      vals["メイン銀行"] -= (pp - vals["PayPay"]) + (cash - vals["現金"]); vals["PayPay"] = pp; vals["現金"] = cash;
-      Object.keys(vals).forEach(k => vals[k] = Math.round(vals[k]));
-      s.balances.push({id: newId(), date: d, at: at(d, 7), vals});
-    }
-    if (dd === 25) tx(d, "給料", INCOME, 178000, "メイン銀行", 9);
-    if (rnd() < 0.6) tx(d, "コンビニ", "食費", between(280, 900), "PayPay");
-    if (rnd() < 0.3) tx(d, "スーパー", "食費", between(1200, 3600), rnd() < 0.3 ? "現金" : "PayPay", 18);
-    if (rnd() < 0.08) tx(d, "ドラッグストア", "日用品", between(600, 2500), "PayPay", 19);
-    if (rnd() < 0.1) tx(d, "電車", "交通費", between(200, 800), "PayPay", 8);
-    if (weekend && rnd() < 0.3) tx(d, "友だちとごはん", "交際費", between(2000, 5000, 100), "現金", 20);
-    if (rnd() < 0.05) tx(d, "本", "趣味", between(800, 2500), "現金", 15);
-    if (rnd() < 0.12) {
+    // 口座の間の移動：PayPay・交通系ICへのチャージ、ATMでの引き出し（残高がマイナスにならないように）
+    const e = estimate(d, at(d, 6.5)).vals;
+    if (e[PP] < 6000) tx(d, "PayPayにチャージ", MOVE, Math.ceil((18000 - e[PP]) / 1000) * 1000, BANK, 7, PP);
+    if (e[IC] < 1500) tx(d, "交通系ICにチャージ", MOVE, 3000, BANK, 7, IC);
+    if (e[CASH] < 6000) tx(d, "ATMで引き出し", MOVE, 20000, BANK, 7, CASH);
+    // 給料日の前日に、メイン銀行に残った分を貯金口座へ
+    if (addDays(incomeDate(s.incomes[0], monthKey(d)), -1) === d && e[BANK] > 50000) tx(d, "残りを貯金", MOVE, Math.floor((e[BANK] - 40000) / 10000) * 10000, BANK, 21, SAVE);
+    s.incomes.forEach(inc => {
+      if (incomeDate(inc, monthKey(d)) !== d) return;
+      const amt = inc.name === "給料" ? between(262000, 278000, 1000) : between(15000, 25000, 1000);
+      tx(d, inc.name, INCOME, amt, inc.account, 9);
+      if (inc.name === "給料") tx(d, "先取り貯金", MOVE, 40000, BANK, 10, SAVE);
+    });
+    if (rnd() < 0.6) tx(d, "コンビニ", "食費", between(280, 900), PP);
+    if (rnd() < 0.3) tx(d, "スーパー", "食費", between(1200, 3600), rnd() < 0.3 ? CASH : PP, 18);
+    if (rnd() < 0.08) tx(d, "ドラッグストア", "日用品", between(600, 2500), PP, 19);
+    if (!weekend && rnd() < 0.35) tx(d, "電車", "交通費", [178, 220, 356][Math.floor(rnd() * 3)], IC, 8);
+    if (weekend && rnd() < 0.45) tx(d, "友だちとごはん", "交際費", between(2000, 5000, 100), CASH, 20);
+    if (rnd() < 0.05) tx(d, "本", "趣味", between(800, 2500), CASH, 15);
+    if (rnd() < 0.22) {
       const r = rnd();
       if (r < 0.35) s.cardUses.push({id: newId(), date: d, card: "ネット用カード", amt: between(1500, 6000), cat: "日用品", memo: "ネット通販", at: at(d, 21)});
       else if (r < 0.55) cardUse(d, "洋服", "衣服", between(3000, 9000, 100));
@@ -1502,23 +1816,20 @@ function sampleState(){
     if (c.memo !== "ネット通販" || seen[k] || c.amt < 2500) return;
     seen[k] = true; c.splits = [{cat: "趣味", amt: Math.round(c.amt * 0.4 / 10) * 10, memo: "本"}];
   });
-  const [y, m] = parts(today), pay25 = isoOf(y, m, 25);
   // 引き落とし日が過ぎた請求と、明細が出ている（引き落とし日まで2週間以内の）請求は、確定額を入れたことにする
   s.settings.cards.forEach(card => {
-    monthsFrom(addMonthKey(monthKey(first), 1), addMonthKey(monthKey(today), 1)).forEach(k => {
+    monthsFrom(addMonthKey(monthKey(first), 1), addMonthKey(cur, 1)).forEach(k => {
       const b = cardBill(card, k);
       if (!b.estimate || daysBetween(today, b.date) > 14) return;
-      s.tx.push({id: newId(), date: b.date, memo: `${card}の請求（${Number(k.slice(5))}月）`, cat: CARD_PAY, card, amt: b.estimate, pay: "メイン銀行", at: at(addDays(b.date, -14), 20)});
+      s.tx.push({id: newId(), date: b.date, memo: `${card}の請求（${Number(k.slice(5))}月）`, cat: CARD_PAY, card, amt: b.estimate, pay: BANK, at: at(addDays(b.date, -14), 20)});
     });
   });
-  Object.assign(s.settings, {nextDate: pay25 > today ? pay25 : addMonth(pay25), nextAmt: 178000});
   state = prev;
   return s;
 }
 
-
 /* ---------- はじめて・サンプル ---------- */
-function loadSample(){ const d = sampleState(); change(st => replaceState(st, d)); $("welcome").hidden = true; renderAll(); showTab("tHome"); showChk("now"); }
+function loadSample(){ hideToast(); const d = sampleState(); change(st => replaceState(st, d)); $("welcome").hidden = true; renderAll(); showTab("tHome"); showChk("now"); }
 $("wSample").addEventListener("click", loadSample);
 $("wEmpty").addEventListener("click", () => { change(st => replaceState(st, emptyState())); $("welcome").hidden = true; renderAll(); openSetup(); });
 $("sbStart").addEventListener("click", () => { $("sbStart").hidden = true; $("sbConfirm").hidden = false; });
@@ -1543,7 +1854,7 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
 /* ---------- 起動 ---------- */
 function renderAll(){
   $("sampleBar").hidden = !state.sample;
-  renderFav(); renderAddChips(); renderBankInputs(); renderTx(); renderBills(); renderFixed(); renderHome(); renderLook(); renderBackup();
+  renderFav(); renderAddChips(); renderBankInputs(); renderTx(); renderBills(); renderFixed(); renderIncomes(); renderHome(); renderLook(); renderBackup(); renderMiss();
 }
 state = load();
 const firstVisit = !state;
