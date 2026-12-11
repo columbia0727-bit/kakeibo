@@ -29,6 +29,7 @@ await setForm();
 // 2. 設定から開いて送る
 await p.click("#openSet"); await p.waitForTimeout(150);
 ok(await p.isVisible("#openFb"), "設定に「不具合・改善案を送る」を出す");
+ok(await ev(() => { const f = $("openFb"), m = document.querySelector("#setBg .setMenu"), a = $("secApp"); return m.compareDocumentPosition(f) & 4 && f.compareDocumentPosition(a) & 4 && f.getBoundingClientRect().top >= m.getBoundingClientRect().bottom; }), "「不具合・改善案を送る」は項目の一覧（カレンダーの表示）とホーム画面に追加の間");
 await p.click("#openFb"); await p.waitForTimeout(150);
 ok(await p.isVisible("#fbBg") && await p.getAttribute("#fbBug", "aria-pressed") === "true", "報告の画面を開く（最初は「不具合」）");
 await p.click("#fbGo"); ok(/内容を書いてください/.test(await p.textContent("#fbMsg")) && !sent.length, "内容が空なら送らない");

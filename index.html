@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612112200">
+<link rel="stylesheet" href="style.css?v=202612112230">
 </head>
 <body>
 <div class="wrap">
@@ -713,7 +713,7 @@
         <div class="gRow"><b>年1回の固定費</b><span>自動車税などは、固定費で「年1回」を選びます。毎月12分の1ずつ「使えるお金」から先に取り分けて計算します。</span></div>
         <div class="gRow"><b>カード明細の取り込み</b><span>カード会社のCSVを読み込めます。登録済みの利用や、前後3日に同じ金額の利用があるものは、最初からチェックを外します。</span></div>
         <div class="gRow"><b>月の予算</b><span>「設定」→「月の予算」でカテゴリごとに1か月の上限を入れると、「今月の使い道」に残りが出ます。80%で黄色、超えると赤。記録したときや「これ買って大丈夫？」でも知らせます。</span></div>
-        <div class="gRow" id="gFb" hidden><b>不具合・改善案を送る</b><span>「設定」のいちばん上から、アプリを作った人に知らせられます。送るのは自分で書いた内容（と、選べば端末の情報）だけで、家計簿のデータは送りません。</span></div>
+        <div class="gRow" id="gFb" hidden><b>不具合・改善案を送る</b><span>「設定」の項目の一覧の下から、アプリを作った人に知らせられます。送るのは自分で書いた内容（と、選べば端末の情報）だけで、家計簿のデータは送りません。</span></div>
       </section>
       <section class="gCard">
         <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5M10.5 3v6L5 18.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L13.5 9V3"/><path d="M7.5 15h9"/></svg></span>サンプルについて</h3>
@@ -726,7 +726,6 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setH">
     <div class="setTop"><div class="top"><h2 id="setH" class="sheetTitle">設定</h2><button class="btn ghost small" id="setClose" type="button">閉じる</button></div></div>
     <button class="guideLink" id="openGuide" type="button"><b>使い方と大切な注意</b><span>データはどこに保存される？消えるのはどんなとき？別のスマホへの移し方など</span></button>
-    <button class="guideLink sub" id="openFb" type="button" hidden><b>不具合・改善案を送る</b><span>おかしな動き・使いにくいところ・ほしい機能を、アプリを作った人に知らせます</span></button>
     <nav class="setMenu" aria-label="設定の項目">
       <button type="button" class="setItem" data-page="pgAcc"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.4" cy="4.4" r="1.4"/><circle cx="13.6" cy="4.4" r="1.4"/><path d="M5.2 10C5.6 7.6 8.2 6.2 12 6.2s6.4 1.4 6.8 3.8"/><path d="M5.2 10C3.9 11.4 3.2 13.2 3.2 15c0 3.4 2.9 5 8.8 5s8.8-1.6 8.8-5c0-1.8-.7-3.6-2-5z"/></svg></span><span class="siTx"><b>口座・お財布</b><small id="siAcc"></small></span></button>
       <button type="button" class="setItem" data-page="pgCard"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 9.5h19M6 15h4"/></svg></span><span class="siTx"><b>クレジットカード</b><small id="siCard"></small></span></button>
@@ -738,6 +737,7 @@
       <button type="button" class="setItem" data-page="pgData"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 16.5v2.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2.5"/></svg></span><span class="siTx"><b>データ・引っ越し</b><small id="siData"></small></span></button>
       <button type="button" class="setItem" data-page="pgView"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><path d="M15.5 17H8.3A1.3 1.3 0 0 1 7 15.7V8.8a1.3 1.3 0 0 1 1.3-1.3h7.4A1.3 1.3 0 0 1 17 8.8v6.7z"/><path d="M15.5 17v-1.5H17"/><path d="M7 10.8h10M9.6 6v2.8M14.4 6v2.8"/><path d="M9.6 13.3h.01M12 13.3h.01M14.4 13.3h.01" stroke-width="2.4"/></svg></span><span class="siTx"><b>カレンダーの表示</b><small id="siView"></small></span></button>
     </nav>
+    <button class="guideLink sub" id="openFb" type="button" hidden><b>不具合・改善案を送る</b><span>おかしな動き・使いにくいところ・ほしい機能を、アプリを作った人に知らせます</span></button>
 
 
     <h3 id="secApp">ホーム画面に追加</h3>
@@ -865,6 +865,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612112200"></script>
+<script src="app.js?v=202612112230"></script>
 </body>
 </html>

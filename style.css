@@ -628,7 +628,7 @@ body.lkShown{overflow:hidden}
 @keyframes bFlash{0%,55%{background:var(--accent-soft)}100%{background:transparent}}
 
 /* 不具合・改善案を送る */
-.guideLink.sub{border-color:var(--line);background:var(--surface);margin-top:8px}
+.guideLink.sub{border-color:var(--line);background:var(--surface);margin-top:14px}
 .guideLink[hidden]{display:none}
 #fbBg .sheet{display:flex;flex-direction:column;gap:12px}
 #fbBg textarea{resize:vertical;min-height:120px}
