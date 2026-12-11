@@ -3432,7 +3432,7 @@ function lkButton(box, id, text, fn, cls){
   x.addEventListener("click", () => fn(x)); box.appendChild(x); return x;
 }
 // ボタンの下に入力欄を開く。onYes がエラーの文を返したら、その文を出して閉じない
-function lkForm(btn, fields, yesLabel, onYes, note, danger){
+function lkForm(btn, fields, yesLabel, onYes, note, danger, bioLabel){
   const next = btn.nextElementSibling;
   if (next && next.classList.contains("lkAsk")) { next.remove(); return; }
   document.querySelectorAll("#lockBox .lkAsk").forEach(x => x.remove());
@@ -3442,16 +3442,20 @@ function lkForm(btn, fields, yesLabel, onYes, note, danger){
   const msg = el("div", "msg"); msg.hidden = true; f.appendChild(msg);
   const no = el("button", "btn ghost small", "やめる"), yes = el("button", "btn small " + (danger ? "danger solid" : "primary"), yesLabel);
   no.type = "button"; yes.type = "submit";
+  const bio = bioLabel ? el("button", "btn ghost", bioLabel) : null;
+  if (bio) { bio.type = "submit"; bio.id = "lkChgBio"; }
   no.addEventListener("click", () => f.remove());
   f.addEventListener("submit", async e => {
     e.preventDefault(); yes.disabled = true;
+    if (bio) bio.disabled = true;
     const v = {}; fields.forEach(([k]) => v[k] = f.querySelector("#lkf_" + k).value);
     let err = null;
-    try { err = await onYes(v); } catch (_) { err = "できませんでした。もう一度お試しください（データはそのままです）。"; }
+    try { err = await onYes(v, !!bio && e.submitter === bio, f); } catch (_) { err = "できませんでした。もう一度お試しください（データはそのままです）。"; }
     yes.disabled = false;
+    if (bio) bio.disabled = false;
     if (err) show(msg, false, err); else f.remove();
   });
-  const bt = el("div", "btns"); bt.append(no, yes); f.appendChild(bt);
+  const bt = el("div", "btns"); bt.append(no, yes); if (bio) bt.appendChild(bio); f.appendChild(bt);
   btn.after(f); f.querySelector("input").focus();
 }
 function renderLock(){
@@ -3474,13 +3478,25 @@ function renderLock(){
   });
   box.append(el("p", "hint", "自動でロックするまでの時間"), seg);
   lkButton(box, "lkNow", "今すぐロックする", () => lockNow());
-  lkButton(box, "lkChg", "パスコードを変える", x => lkForm(x, [["cur", "今のパスコード"], ["n1", "新しいパスコード（数字4〜8桁）"], ["n2", "もう一度"]], "変える", async v => {
-    if (!await pinMatches(v.cur)) return "今のパスコードが違います。";
+  lkButton(box, "lkChg", "パスコードを変える", x => lkForm(x, [["cur", "今のパスコード"], ["n1", "新しいパスコード（数字4〜8桁）"], ["n2", "もう一度"]], "変える", async (v, useBio, form) => {
     if (!pinOk(v.n1)) return "新しいパスコードは数字4〜8桁にしてください。";
     if (v.n1 !== v.n2) return "2つの新しいパスコードが同じではありません。";
-    LK.info.wraps.pin = await wrapSecret(LK.key, v.n1); LK.dirty = true; await lkFlush();
+    const key = LK.key, wraps = LK.info.wraps, previous = wraps.pin, registeredBio = wraps.bio;
+    let verifiedKey = key;
+    if (useBio) {
+      try { verifiedKey = await lkBioKey(registeredBio); }
+      catch (_) { return `${bioName()}で確認できませんでした。もう一度試すか、今のパスコードを入力してください。`; }
+    } else if (!await pinMatches(v.cur)) return "今のパスコードが違います。";
+    const next = await wrapSecret(verifiedKey, v.n1);
+    if (!form.isConnected || form.closest("[hidden]") || LK.key !== key || LK.info.wraps !== wraps ||
+        wraps.pin !== previous || (useBio && wraps.bio !== registeredBio)) return;
+    wraps.pin = next; LK.dirty = true; await lkFlush();
+    if (saveFailed) {
+      wraps.pin = previous;
+      return "新しいパスコードを保存できませんでした。もう一度お試しください。";
+    }
     toast("パスコードを変えました。");
-  }, "新しいパスコードは6桁以上がおすすめです。"));
+  }, "新しいパスコードは6桁以上がおすすめです。", false, LK.info.wraps.bio ? `${bioName()}で確認して変える` : ""));
   const bioSlot = el("div"); bioSlot.style.display = "contents"; box.appendChild(bioSlot);
   lkButton(box, "lkRecNew", "復旧コードを作り直す", x => lkForm(x, [["cur", "今のパスコード"]], "作り直す", async v => {
     if (!await pinMatches(v.cur)) return "今のパスコードが違います。";
@@ -3609,8 +3625,11 @@ async function lkOpen(k){
   if (LK.bkDirty) lkFlush();
   return true;
 }
+async function lkBioKey(wrap){
+  return unwrapBy(wrap, await hkdf(await bioSecret(wrap)));
+}
 async function lkBioTry(){
-  try { await lkOpen(await unwrapBy(LK.info.wraps.bio, await hkdf(await bioSecret(LK.info.wraps.bio)))); }
+  try { await lkOpen(await lkBioKey(LK.info.wraps.bio)); }
   catch (_) { $("lkPin").focus(); }
 }
 $("lkBio").addEventListener("click", lkBioTry);
