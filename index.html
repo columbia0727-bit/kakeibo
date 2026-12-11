@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612112100">
+<link rel="stylesheet" href="style.css?v=202612112200">
 </head>
 <body>
 <div class="wrap">
@@ -160,6 +160,7 @@
         <p class="hint">記録とカードの利用の合計（固定費・カードの請求は入りません）。濃いほど使った日。収入の日は青、日曜・祝日は赤</p>
         <div class="cal" id="lCal"></div>
         <div class="ledger det" id="lCalDay" hidden></div>
+        <button class="link left" data-page="pgView" type="button">週のはじまり（日曜・月曜）を変える ›</button>
       </section>
       <section aria-labelledby="lTrendH">
         <h2 id="lTrendH">月ごとの収入と支出</h2>
@@ -228,6 +229,7 @@
       <p class="hint">日付をタップすると、その日の記録と予定が出ます。タップして修正できます。数字はその日に使った金額。<span class="dotI"></span>は収入、<span class="dotO"></span>は引き落としの日です</p>
       <div class="cal" id="pCal"></div>
       <div class="stack" id="pCalDay"></div>
+      <button class="link left" data-page="pgView" type="button">週のはじまり（日曜・月曜）を変える ›</button>
     </section>
     <section aria-labelledby="recH" id="recSec">
       <div class="secHead"><h2 id="recH">最近の記録</h2><button class="link" id="moreTx" type="button">すべて見る・探す</button></div>
@@ -726,22 +728,16 @@
     <button class="guideLink" id="openGuide" type="button"><b>使い方と大切な注意</b><span>データはどこに保存される？消えるのはどんなとき？別のスマホへの移し方など</span></button>
     <button class="guideLink sub" id="openFb" type="button" hidden><b>不具合・改善案を送る</b><span>おかしな動き・使いにくいところ・ほしい機能を、アプリを作った人に知らせます</span></button>
     <nav class="setMenu" aria-label="設定の項目">
-      <button type="button" class="setItem" data-page="pgAcc"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg></span><span class="siTx"><b>口座・お財布</b><small id="siAcc"></small></span></button>
+      <button type="button" class="setItem" data-page="pgAcc"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.4" cy="4.4" r="1.4"/><circle cx="13.6" cy="4.4" r="1.4"/><path d="M5.2 10C5.6 7.6 8.2 6.2 12 6.2s6.4 1.4 6.8 3.8"/><path d="M5.2 10C3.9 11.4 3.2 13.2 3.2 15c0 3.4 2.9 5 8.8 5s8.8-1.6 8.8-5c0-1.8-.7-3.6-2-5z"/></svg></span><span class="siTx"><b>口座・お財布</b><small id="siAcc"></small></span></button>
       <button type="button" class="setItem" data-page="pgCard"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 9.5h19M6 15h4"/></svg></span><span class="siTx"><b>クレジットカード</b><small id="siCard"></small></span></button>
       <button type="button" class="setItem" data-page="pgCat"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span><span class="siTx"><b>支出のカテゴリ</b><small id="siCat"></small></span></button>
-      <button type="button" class="setItem" data-page="pgBudget"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg></span><span class="siTx"><b>月の予算</b><small id="siBudget"></small></span></button>
-      <button type="button" class="setItem" data-page="pgInc"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="siTx"><b>収入の予定</b><small id="siInc"></small></span></button>
+      <button type="button" class="setItem" data-page="pgBudget"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.5 20.5h-5A1.5 1.5 0 0 1 5 19V4.5A1.5 1.5 0 0 1 6.5 3h7l3.5 3.5V9.5"/><path d="M13.5 3v3.5H17"/><path d="M8 9.5h5M8 12.5h3.5M8 15.5h2"/><circle cx="16.8" cy="16.6" r="4.2"/><path d="M15.3 14.7l1.5 1.7 1.5-1.7M16.8 16.4v2.5M15.5 17.3h2.6"/></svg></span><span class="siTx"><b>月の予算</b><small id="siBudget"></small></span></button>
+      <button type="button" class="setItem" data-page="pgInc"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14" cy="6.3" r="3.8"/><path d="M12.7 5.1 14 6.5l1.3-1.4M14 6.5v1.9M12.9 7.2h2.2"/><rect x="2.5" y="13" width="2.8" height="7.5" rx=".8"/><path d="M5.3 14.4l3.6-1.3a2 2 0 0 1 1.4 0l4 1.6a1.3 1.3 0 0 1-.9 2.4l-3.2-.8"/><path d="M5.3 19.3h8l7-4.2a1.4 1.4 0 0 0-1.6-2.3l-4 2.3"/></svg></span><span class="siTx"><b>収入の予定</b><small id="siInc"></small></span></button>
       <button type="button" class="setItem" data-page="pgFx"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span class="siTx"><b>毎月の固定費</b><small id="siFx"></small></span></button>
       <button type="button" class="setItem" data-page="pgLock"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span><span class="siTx"><b>ロックと暗号化</b><small id="siLock"></small></span></button>
       <button type="button" class="setItem" data-page="pgData"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 16.5v2.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2.5"/></svg></span><span class="siTx"><b>データ・引っ越し</b><small id="siData"></small></span></button>
+      <button type="button" class="setItem" data-page="pgView"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><path d="M15.5 17H8.3A1.3 1.3 0 0 1 7 15.7V8.8a1.3 1.3 0 0 1 1.3-1.3h7.4A1.3 1.3 0 0 1 17 8.8v6.7z"/><path d="M15.5 17v-1.5H17"/><path d="M7 10.8h10M9.6 6v2.8M14.4 6v2.8"/><path d="M9.6 13.3h.01M12 13.3h.01M14.4 13.3h.01" stroke-width="2.4"/></svg></span><span class="siTx"><b>カレンダーの表示</b><small id="siView"></small></span></button>
     </nav>
-
-    <h3 id="secView">カレンダーの表示</h3>
-    <p class="hint">「履歴・予定」と「振り返り」のカレンダーの、週のはじまりです。すぐに保存されます。</p>
-    <div class="seg" role="group" aria-label="週のはじまり">
-      <button type="button" id="wsSun" aria-pressed="true">日曜はじまり</button>
-      <button type="button" id="wsMon" aria-pressed="false">月曜はじまり</button>
-    </div>
 
 
     <h3 id="secApp">ホーム画面に追加</h3>
@@ -750,6 +746,22 @@
     <p class="hint" id="persistHint" hidden></p>
     <div class="saveLine"><p class="hint" id="verHint" style="margin:0"></p><button class="btn ghost small" id="checkUpd" type="button">新しい版を確かめる</button></div>
 
+  </div>
+</div>
+<div class="sheetBg fullPage page setPage" id="pgView" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="secView">
+    <div class="setTop"><div class="top"><button class="btn ghost small setBack" type="button">‹ 戻る</button><h2 id="secView" class="sheetTitle">カレンダーの表示</h2></div></div>
+    <p class="hint">「履歴・予定」と「振り返り」のカレンダーの、週のはじまりです。押すとすぐに下のカレンダーが変わり、保存されます。</p>
+    <div class="seg" role="group" aria-label="週のはじまり">
+      <button type="button" id="wsSun" aria-pressed="true">日曜はじまり</button>
+      <button type="button" id="wsMon" aria-pressed="false">月曜はじまり</button>
+    </div>
+    <div class="secHead vcalHead"><h3>カレンダー</h3>
+      <div class="miniNav"><button class="iconbtn" id="vcalPrev" type="button" aria-label="前の月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><span class="num" id="vcalM"></span><button class="iconbtn" id="vcalNext" type="button" aria-label="次の月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div>
+    </div>
+    <p class="hint">「履歴・予定」のカレンダーと同じです。日付をタップすると、その日の記録と予定が出て、タップして修正できます。<span class="dotI"></span>は収入、<span class="dotO"></span>は引き落としの日です</p>
+    <div class="cal" id="vCal"></div>
+    <div class="stack" id="vCalDay"></div>
   </div>
 </div>
 <div class="sheetBg fullPage page setPage" id="pgAcc" hidden>
@@ -853,6 +865,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612112100"></script>
+<script src="app.js?v=202612112200"></script>
 </body>
 </html>

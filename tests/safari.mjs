@@ -31,6 +31,26 @@ await p.close();
 p = await run("", {age: 10, exp: 8});
 ok(await p.isHidden("#a2hsBar") && await p.isHidden("#backupBar"), "iPhone 以外は今までどおり（30日ごと）");
 await p.close();
+// ホーム画面から開いている iPhone では「ホーム画面に追加して」と出さない（12/11 矛盾した文言が出た）
+for (const persisted of [false, true]) {
+  const c2 = await b.newContext({viewport: {width: 390, height: 844}, userAgent: IOS});
+  await c2.addInitScript(v => { Object.defineProperty(navigator, "standalone", {get: () => true}); if (navigator.storage) navigator.storage.persisted = () => Promise.resolve(v); }, persisted);
+  const q = await c2.newPage(); q.on("pageerror", e => errs.push(e.message));
+  await q.goto(BASE); await q.evaluate(() => { const st = emptyState(); st.balances.push({id: "b", date: todayIso(), at: Date.now(), vals: {"メイン銀行": 1000}}); localStorage.setItem("kakeibo-v1", JSON.stringify(st)); });
+  await q.reload(); await q.waitForTimeout(250);
+  ok(await q.isHidden("#a2hsBar"), "ホーム画面から開いているときは追加のお知らせを出さない");
+  await q.click("#openSet"); await q.waitForTimeout(200);
+  const txt = (await q.textContent("#installHint")) + (await q.textContent("#persistHint"));
+  ok(/ホーム画面から開いています/.test(txt) && !/追加して|追加すると|使えていません/.test(txt), "ホーム画面から開いているとき、設定に「追加して」と出さない（persisted=" + persisted + "）：" + txt);
+  await q.click("#setClose"); await q.evaluate(() => openSetup()); await q.waitForTimeout(150);
+  await q.evaluate(() => { su.step = 4; renderSetup(); }).catch(() => {});
+  ok(!/ホーム画面に追加/.test(await q.textContent("#setupBg")), "はじめの設定の最後にも、ホーム画面に追加をすすめない");
+  await c2.close();
+}
+// ブラウザで開いている iPhone では、追加をすすめる
+p = await run(IOS, {age: 1, exp: 1}); await p.evaluate(() => { navigator.storage.persisted = () => Promise.resolve(false); renderPersist(); }); await p.waitForTimeout(100);
+ok(/ホーム画面に追加して/.test(await p.textContent("#persistHint")), "ブラウザで開いている iPhone では、ホーム画面に追加をすすめる");
+await p.close();
 const ctx = await b.newContext({viewport: {width: 390, height: 844}, userAgent: IOS}); p = await ctx.newPage();
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300); ok(await p.isHidden("#a2hsBar"), "サンプルでは出さない");
 console.log("safari:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");

@@ -47,7 +47,7 @@ await sec("振り返り", async () => { await p.click("#tHome"); await p.click("
 await sec("buy", async () => { await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt","30000"); await p.press("#buyAmt","Enter"); await p.waitForTimeout(300);
   for (const id of ["buyPick","buyToday","buyPick","buyTomorrow","buyPick"]) { await p.click("#"+id); await scan("buy "+id); } });
 await sec("設定", async () => { await p.click("#openSet"); await p.waitForTimeout(200); await clickAll("#setBg", "設定"); await openPickers("#setBg", "設定"); });
-for (const pg of ["pgAcc", "pgCard", "pgCat", "pgBudget", "pgInc", "pgFx", "pgLock", "pgData"]) await sec("設定 " + pg, async () => { await p.evaluate(pg => openSetPage(pg), pg); await p.waitForTimeout(150); await clickAll("#" + pg, pg); await openPickers("#" + pg, pg); });
+for (const pg of ["pgAcc", "pgCard", "pgCat", "pgBudget", "pgInc", "pgFx", "pgLock", "pgData", "pgView"]) await sec("設定 " + pg, async () => { await p.evaluate(pg => openSetPage(pg), pg); await p.waitForTimeout(150); await clickAll("#" + pg, pg); await openPickers("#" + pg, pg); });
 await sec("はじめの設定", async () => { await p.goto(BASE); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.click("#wEmpty"); await p.waitForTimeout(200);
   for (let i = 0; i < 5; i++) { await clickAll("#setupBg", "はじめの設定" + i); await openPickers("#setupBg", "はじめの設定" + i); if (await p.isVisible("#suNext")) await p.click("#suNext"); } });
 await sec("書き出し", async () => { await p.evaluate(() => openExport()); await clickAll("#expBg", "書き出し"); await p.click("#expClose"); });

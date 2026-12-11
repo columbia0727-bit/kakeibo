@@ -41,7 +41,9 @@ for (const pg of await p.evaluate(() => [...document.querySelectorAll("#setBg .s
   await p.click(`#${pg} .setBack`); await p.waitForTimeout(150);
   if (!(await p.isVisible("#setBg"))) bad.push(`設定 ${pg}: 戻るで設定のトップに戻らない`);
 }
+await p.click('.setItem[data-page="pgView"]'); await p.waitForTimeout(150);
 await p.click("#wsMon"); await check("seg wsMon", "#wsMon"); await p.click("#wsSun"); await check("seg wsSun", "#wsSun");
+await p.click("#pgView .setBack"); await p.waitForTimeout(150);
 await p.click("#setClose");
 // fixed sheet segs & chips
 await p.click("#tFixed"); await p.click("#addFx2"); await p.waitForTimeout(200);

@@ -1055,7 +1055,6 @@ function renderCal(){
 }
 
 /* ---------- 履歴・予定：カレンダー（その日の記録と予定をタップして直す） ---------- */
-let planMonth = "", planDay = "";
 const WD = "日月火水木金土";
 // その日の予定：固定費（口座から）・収入の予定・カードの請求
 function plannedOn(iso){
@@ -1068,22 +1067,31 @@ function plannedOn(iso){
   state.plans.forEach(p => { if (p.date === iso) out.push({type: "plan", name: p.name, amt: Number(p.amt) || 0, sub: `1回だけの収入・${p.account}`, p}); });
   return out;
 }
-function renderPlanCal(){
+// 同じカレンダーを2か所に出す：「履歴・予定」と「設定 → カレンダーの表示」（見ている月・日はそれぞれ別）
+const PCALS = [
+  {grid: "pCal", label: "pcalM", det: "pCalDay", prev: "pcalPrev", next: "pcalNext", m: "", d: ""},
+  {grid: "vCal", label: "vcalM", det: "vCalDay", prev: "vcalPrev", next: "vcalNext", m: "", d: "", page: "pgView"}];
+function renderPlanCal(){ PCALS.forEach(o => { if (!o.page || !$(o.page).hidden) drawPlanCal(o); }); }
+function drawPlanCal(o){
   const today = todayIso();
-  if (!planMonth) planMonth = monthKey(today);
-  if (!planDay) planDay = today;
-  $("pcalM").textContent = `${planMonth.slice(0, 4)}年${Number(planMonth.slice(5))}月`;
-  calGrid($("pCal"), planMonth, planDay, iso => {
+  if (!o.m) o.m = monthKey(today);
+  if (!o.d) o.d = today;
+  $(o.label).textContent = `${o.m.slice(0, 4)}年${Number(o.m.slice(5))}月`;
+  calGrid($(o.grid), o.m, o.d, iso => {
     const it = dayItems(iso), pl = plannedOn(iso);
     return {amt: sum(it.filter(x => !x[4]), x => x[3]), inc: it.some(x => x[4]) || pl.some(x => x.type === "inc" || x.type === "plan"), out: pl.some(x => x.type === "fixed" || x.type === "bill")};
-  }, iso => { planDay = iso; renderPlanCal(); });
-  const det = $("pCalDay"); det.innerHTML = "";
-  if (!planDay.startsWith(planMonth)) return;
-  const iso = planDay, hol = holidayName(iso);
+  }, iso => { o.d = iso; drawPlanCal(o); });
+  const det = $(o.det); det.innerHTML = "";
+  if (!o.d.startsWith(o.m)) return;
+  const iso = o.d, hol = holidayName(iso);
   const head = el("div", "secHead");
   head.append(el("h3", "dayH", `${Number(iso.slice(5, 7))}月${Number(iso.slice(8))}日（${WD[dow(iso)]}）${hol ? " " + hol : ""}`));
   const add = el("button", "btn secondary small", "＋ この日の記録を追加"); add.type = "button";
-  add.addEventListener("click", () => { showTab("tAdd"); $("date").value = iso; payHint(); $("amt").focus(); show($("saveMsg"), true, `${md(iso)}の記録として入れます。`); });
+  add.addEventListener("click", () => {
+    // 設定のページから押したときは、設定を閉じて「記録する」へ
+    if (o.page) { closeSetPages(); if (!$("setBg").hidden) closeSettings(true); }
+    showTab("tAdd"); $("date").value = iso; payHint(); $("amt").focus(); show($("saveMsg"), true, `${md(iso)}の記録として入れます。`);
+  });
   det.append(head);
   const recs = allRecords().filter(x => x.date === iso);
   const box = el("div", "ledger");
@@ -1104,8 +1112,10 @@ function renderPlanCal(){
       det.appendChild(el("p", "hint", "収入の予定の金額は目安です。実際に入った金額を記録すれば、残高と使えるお金はその金額で計算します。毎月の金額が変わったときは、予定をタップして直せます。"));
   }
 }
-$("pcalPrev").addEventListener("click", () => { planMonth = addMonthKey(planMonth, -1); renderPlanCal(); });
-$("pcalNext").addEventListener("click", () => { planMonth = addMonthKey(planMonth, 1); renderPlanCal(); });
+PCALS.forEach(o => {
+  $(o.prev).addEventListener("click", () => { o.m = addMonthKey(o.m, -1); drawPlanCal(o); });
+  $(o.next).addEventListener("click", () => { o.m = addMonthKey(o.m, 1); drawPlanCal(o); });
+});
 
 // 上の項目ボタン：押すとその項目まで動き、いま見ている項目に色が付く
 function navSpy(nav, scroller, offset){
@@ -1148,7 +1158,7 @@ function navSpy(nav, scroller, offset){
 // 左上のアプリ名を押すと「記録する」の「支出」へ（ほかのアプリのように、タイトルでいちばん最初の画面に戻る）
 tappable($("brand"), () => { showTab("tAdd"); setKind("out"); });
 // 全画面のページ（設定・使い方）は、左上のページ名を押すといちばん上へ戻る
-["setH", "guideH", "secAcc", "secCard", "secCat", "secBudget", "secInc", "secFx", "secLock", "secData"].forEach(id => tappable($(id), () => window.scrollTo({top: 0, behavior: "smooth"})));
+["setH", "guideH", "secAcc", "secCard", "secCat", "secBudget", "secInc", "secFx", "secLock", "secData", "secView"].forEach(id => tappable($(id), () => window.scrollTo({top: 0, behavior: "smooth"})));
 const fxNavMark = navSpy($("fxNav"), window, () => document.querySelector(".tabs").offsetHeight + $("fxNav").offsetHeight + 4);
 
 /* ---------- 記録する ---------- */
@@ -2446,15 +2456,18 @@ function renderSetMenu(){
   $("siInc").textContent = state.incomes.length || state.plans.length ? `毎月 ${state.incomes.length}件・1回だけ ${state.plans.filter(x => x.date >= todayIso()).length}件` + (st.save ? `・先取り貯金 ${fmtYen(st.save)}` : "") : "まだありません";
   $("siFx").textContent = state.fixed.length ? `${state.fixed.length}件` : "まだありません";
   $("siLock").textContent = LK.on ? "オン" : "オフ";
+  $("siView").textContent = weekStart() === 1 ? "月曜はじまり" : "日曜はじまり";
   $("siData").textContent = "書き出し・読み込み・別の端末へ移す" + (st.lastExport ? `（最後に書き出した日 ${md(new Date(st.lastExport).toISOString().slice(0, 10))}）` : "");
 }
 // 設定の専用ページ：設定のトップからも、ほかの画面からも開ける。「戻る」で開く前の画面に戻る
-const SET_PAGES = ["pgAcc", "pgCard", "pgCat", "pgBudget", "pgInc", "pgFx", "pgLock", "pgData"];
+const SET_PAGES = ["pgAcc", "pgCard", "pgCat", "pgBudget", "pgInc", "pgFx", "pgLock", "pgData", "pgView"];
 const SAVE_OF = {pgAcc: ["stSaveAcc", "stMsgAcc"], pgCard: ["stSaveCard", "stMsgCard"], pgCat: ["stSave", "stMsg"]};
 function openSetPage(id){
   if ($(id).hidden || !$(id).classList.contains("pageOn")) prepSettings();
   Object.values(SAVE_OF).forEach(([, m]) => $(m).hidden = true);
   openPage($(id));
+  // カレンダーの表示：開くたびに今月・今日を出す
+  if (id === "pgView") { const o = PCALS[1]; o.m = monthKey(todayIso()); o.d = todayIso(); drawPlanCal(o); }
 }
 const SET_CLOSE = {};
 SET_PAGES.forEach(id => {
@@ -2824,7 +2837,7 @@ function renderSetup(){
       ul.appendChild(li);
     }
     [["毎月の固定費（家賃・サブスクなど）", "「履歴・予定」から追加すると、引き落とし日に自動で残高から引かれます。", () => { closeSetup(); showTab("tFixed"); openFx(null); }],
-     ["ホーム画面に追加", "アイコンから開けて、電波がなくても使えます。追加のしかたは「設定」にあります。", null],
+     ...(standalone() ? [] : [["ホーム画面に追加", "アイコンから開けて、電波がなくても使えます。追加のしかたは「設定」にあります。", null]]),
      ["ときどき書き出す", "データはこの端末の中だけにあります。「設定」→「データ・引っ越し」→「書き出す」で保存できます。", null]]
       .forEach(([t, d, fn]) => {
         const li = el("li"); li.append(el("b", "", t), el("span", "", d));
@@ -3305,7 +3318,9 @@ function renderPersist(){
   navigator.storage.persisted().then(p => {
     $("persistHint").hidden = false;
     $("persistHint").textContent = p ? "このブラウザでは、データを消されにくくする設定になっています（それでも機種変更などに備えて、ときどき書き出してください）。"
-      : "このブラウザでは、データを消されにくくする設定が使えていません。" + (isIOS() ? "ホーム画面に追加して、アイコンから開いて使ってください。" : "ときどき書き出して保存してください。");
+      : standalone() ? "ホーム画面のアイコンから開いているので、しばらく開かなくても自動では消えません。機種変更や故障に備えて、ときどき書き出してください。"
+      : isIOS() ? "この開き方では、しばらく（7日ほど）開かないとデータが消されることがあります。ホーム画面に追加して、アイコンから開いて使ってください。"
+      : "このブラウザには、データを消されにくくする設定を許可してもらえていません。ときどき書き出して保存してください。";
   }).catch(() => {});
 }
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {

@@ -51,7 +51,9 @@ ok(await ev(() => state.fixed.length === 1 && state.fixed[0].day === 31 && state
 
 // 5. 設定：全画面・確認してから・× の確認・週のはじまり
 await p.click("#openSet"); await p.waitForTimeout(200);
+await p.click('.setItem[data-page="pgView"]'); await p.waitForTimeout(150);
 await p.click("#wsMon"); ok(await ev(() => document.querySelector("#pCal .wd").textContent === "月"), "週のはじまり");
+await p.click("#pgView .setBack"); await p.waitForTimeout(100);
 await p.click('.setItem[data-page="pgData"]'); await p.waitForTimeout(150);
 await p.click("#stSetup"); ok(await p.isHidden("#setupBg") && await p.locator("#pgData .delAsk:visible").count() === 1, "はじめの設定のやり直しは確認してから");
 await p.click("#stWipe"); ok(await p.isDisabled("#wipeYes"), "すべて消すは「消す」と入力するまで押せない"); await p.click("#wipeNo");
@@ -218,7 +220,7 @@ ok(await ev(() => /¥[0-9]/.test($("bank").textContent)), "表示に戻すと金
 await p.click("#tFixed");
 ok(await ev(() => ![...document.querySelectorAll("#pCal .a")].some(e => /万/.test(e.textContent))), "カレンダーの金額は丸めない");
 ok(await ev(() => { const r = allRecords().find(x => x.r.cat === "カード払い"); if (!r) return true; const l = recordLine(r); return l.classList.contains("billLine") && /請求/.test(l.textContent) && /支出の合計には入りません/.test(l.textContent); }), "カードの請求は支出と見た目を分ける");
-ok(await ev(() => { const t = state.tx.find(x => x.cat === "カード払い"); if (!t) return true; planDay = t.date; planMonth = monthKey(t.date); renderPlanCal(); return $("pCalDay").textContent.split(t.card + "の").length - 1 === 1; }), "確定した請求を記録と予定に重ねて出さない");
+ok(await ev(() => { const t = state.tx.find(x => x.cat === "カード払い"); if (!t) return true; PCALS[0].d = t.date; PCALS[0].m = monthKey(t.date); renderPlanCal(); return $("pCalDay").textContent.split(t.card + "の").length - 1 === 1; }), "確定した請求を記録と予定に重ねて出さない");
 ok(await ev(() => getComputedStyle($("tAdd").parentElement).backgroundColor.startsWith("rgb(") && getComputedStyle($("fxNav")).backgroundColor.startsWith("rgb(")), "上のタブ・項目ボタンの背景は不透明");
 // 収入を予定と違う金額で記録したら、予定を合わせるか聞く
 await p.click("#tAdd"); await p.click("#kindIn");
@@ -233,7 +235,7 @@ ok(await ev(() => { csv = {rows: [["2026-12-01", "店A", "500"], ["2026-12-02", 
 ok(await ev(() => !!$("csvSample")), "CSVの見本がある");
 // 設定：項目の一覧がスマホ幅でも全部見える・ホーム画面の案内は Android まで書いてある
 await ev(() => { csv = null; openSettings(); }); await p.waitForTimeout(200);
-ok(await ev(() => [...document.querySelectorAll("#setBg .setItem")].length === 8 && [...document.querySelectorAll("#setBg .setItem")].every(b => b.getBoundingClientRect().right <= innerWidth && b.getBoundingClientRect().height >= 44)), "設定の項目の一覧が全部画面に入る");
+ok(await ev(() => [...document.querySelectorAll("#setBg .setItem")].length === 9 && [...document.querySelectorAll("#setBg .setItem")].every(b => b.getBoundingClientRect().right <= innerWidth && b.getBoundingClientRect().height >= 44)), "設定の項目の一覧が全部画面に入る");
 ok(await ev(() => /Android：Chrome/.test($("installHint").textContent) && /消えにくく/.test($("installHint").textContent)), "ホーム画面の案内は最後まで・理由つき");
 
 // 15. iPhone実機テストの指摘：残高の欄・記録する画面の金額を隠す・未来の日付の移動
@@ -465,6 +467,36 @@ await p.keyboard.press("Escape"); await p.waitForTimeout(200);
 ok(await ev(() => $("guideBg").hidden && getComputedStyle($("setBg")).display === "block"), "使い方を閉じると設定に戻る（設定まで閉じない）");
 await p.click("#setClose"); await p.waitForTimeout(200);
 ok(await ev(() => !document.body.classList.contains("pageOpen") && getComputedStyle(document.querySelector(".wrap")).display !== "none"), "設定を閉じると元の画面");
+
+// カレンダーの表示：専用ページに「履歴・予定」と同じカレンダー。週のはじまりを切り替えるとすぐ変わり、同じ操作ができる（12/11）
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
+await p.click("#openSet"); await p.click('.setItem[data-page="pgView"]'); await p.waitForTimeout(150);
+const ym = await ev(() => { const t = todayIso(); return `${t.slice(0, 4)}年${Number(t.slice(5, 7))}月`; });
+ok(await p.isVisible("#vCal") && (await p.textContent("#vcalM")) === ym, "カレンダーの表示のページに今月のカレンダー");
+ok(await ev(() => $("vCalDay").textContent.includes("この日の記録を追加")), "今日の記録と予定が出る");
+await p.click("#wsMon"); await p.waitForTimeout(100);
+ok(await ev(() => $("vCal").querySelector(".wd").textContent === "月" && S().weekStart === 1 && $("pCal").querySelector(".wd").textContent === "月"), "月曜はじまりにするとすぐ変わる（履歴・予定も）");
+await p.click("#wsSun"); await p.waitForTimeout(100);
+ok(await ev(() => $("vCal").querySelector(".wd").textContent === "日"), "日曜はじまりに戻せる");
+await p.click("#vcalPrev"); ok((await p.textContent("#vcalM")) !== ym && (await p.textContent("#pcalM")) === ym, "前の月へ（履歴・予定の月は変わらない）");
+await p.click("#vcalNext");
+// 記録のある日を押して、記録をタップすると直す画面
+const recDay = await ev(() => { const k = monthKey(todayIso()); const t = state.tx.filter(x => x.date.startsWith(k) && x.date <= todayIso()).sort((a, b) => a.date < b.date ? 1 : -1)[0]; return t && t.date; });
+if (recDay) {
+  await p.click(`#vCal button[aria-label^="${Number(recDay.slice(5, 7))}月${Number(recDay.slice(8))}日"]`);
+  const ln = p.locator("#vCalDay .ledger .line").first(); ok(await ln.count() > 0, "記録のある日を押すと記録が出る");
+  await ln.click(); await p.waitForTimeout(150);
+  ok(await ev(() => [...document.querySelectorAll(".sheetBg:not(.page)")].some(x => !x.hidden)), "記録をタップすると直す画面が出る");
+  await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+  ok(await ev(() => !$("pgView").hidden), "直す画面を閉じてもカレンダーのページに残る");
+} else ok(false, "サンプルに今月の記録がない");
+await p.locator("#vCalDay button:has-text('この日の記録を追加')").click(); await p.waitForTimeout(200);
+ok(await ev(() => $("pgView").hidden && $("setBg").hidden && !$("vAdd").hidden && $("date").value), "「この日の記録を追加」で設定を閉じて記録する画面へ");
+// 履歴・予定・振り返りのカレンダーから、カレンダーの表示のページへ
+await p.click("#tFixed"); await p.click('#calSec [data-page="pgView"]'); await p.waitForTimeout(150);
+ok(await ev(() => !$("pgView").hidden && $("setBg").hidden), "履歴・予定のカレンダーから開ける");
+await p.click("#pgView .setBack"); await p.waitForTimeout(150);
+ok(await ev(() => $("pgView").hidden && !$("vFixed").hidden && !document.body.classList.contains("pageOpen")), "戻ると履歴・予定へ");
 
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
