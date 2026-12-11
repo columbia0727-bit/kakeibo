@@ -51,6 +51,7 @@ ok(await ev(() => state.fixed.length === 1 && state.fixed[0].day === 31 && state
 
 // 5. 設定：全画面・確認してから・× の確認・週のはじまり
 await p.click("#openSet"); await p.waitForTimeout(200);
+ok(await p.isVisible("#stSample") && (await p.locator("#stSample").boundingBox()).height >= 44, "自分のデータの設定では「サンプルを見る」を出す");
 await p.click('.setItem[data-page="pgView"]'); await p.waitForTimeout(150);
 await p.click("#wsMon"); ok(await ev(() => document.querySelector("#pCal .wd").textContent === "月"), "週のはじまり");
 await p.click("#pgView .setBack"); await p.waitForTimeout(100);
@@ -69,6 +70,9 @@ const before = await ev(() => localStorage.getItem("kakeibo-v1"));
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
 await p.click("#tAdd"); await p.fill("#amt", "999"); await p.click("#save");
 ok(await ev(() => state.sample) && (await ev(() => localStorage.getItem("kakeibo-v1"))) === before, "サンプルは自分のデータに触れない");
+await ev(() => openSettings()); await p.waitForTimeout(150);
+ok(await ev(() => $("stSample").hidden), "サンプルのページでは「サンプルを見る」を出さない");
+await ev(() => closeSettings(true));
 
 // 7. 予定・修正のカレンダー：日付をタップすると、その日の記録が出て修正できる
 await p.click("#tFixed"); await p.locator("#pCal button").nth(0).click();
@@ -235,6 +239,7 @@ ok(await ev(() => { csv = {rows: [["2026-12-01", "店A", "500"], ["2026-12-02", 
 ok(await ev(() => !!$("csvSample")), "CSVの見本がある");
 // 設定：項目の一覧がスマホ幅でも全部見える・ホーム画面の案内は Android まで書いてある
 await ev(() => { csv = null; openSettings(); }); await p.waitForTimeout(200);
+ok(await ev(() => { const fb = $("openFb"), sm = $("stSample"), a = $("secApp"); return $("setBg").contains(sm) && fb.compareDocumentPosition(sm) & 4 && sm.compareDocumentPosition(a) & 4; }), "サンプルを見るは設定の「不具合・改善案」と「ホーム画面に追加」の間");
 ok(await ev(() => [...document.querySelectorAll("#setBg .setItem")].length === 9 && [...document.querySelectorAll("#setBg .setItem")].every(b => b.getBoundingClientRect().right <= innerWidth && b.getBoundingClientRect().height >= 44)), "設定の項目の一覧が全部画面に入る");
 ok(await ev(() => /Android：Chrome/.test($("installHint").textContent) && /消えにくく/.test($("installHint").textContent)), "ホーム画面の案内は最後まで・理由つき");
 
