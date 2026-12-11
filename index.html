@@ -12,19 +12,19 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="家計簿">
+<meta name="apple-mobile-web-app-title" content="My家計簿">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>家計簿 ― 次の収入まで使えるお金がわかる</title>
+<title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612111100">
+<link rel="stylesheet" href="style.css?v=202612111130">
 </head>
 <body>
 <div class="wrap">
   <header class="appbar">
     <div class="brand">
       <img src="icons/icon.svg" alt="" width="28" height="28">
-      <h1>家計簿</h1>
+      <h1>My家計簿</h1>
     </div>
     <button class="iconbtn" id="openSet" type="button" aria-label="設定">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -343,26 +343,28 @@
       <button class="btn primary" id="buyGoBank" type="button">残高を入れる</button>
     </div>
     <div id="buyMain" class="buyMain">
-      <div class="amountBox"><span class="yen">¥</span><input id="buyAmt" class="amount num" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="買うものの金額（円）"></div>
+      <div class="buyHead" id="buyHead">
+      <div class="amountBox"><span class="yen">¥</span><input id="buyAmt" class="amount num" inputmode="numeric" enterkeyhint="done" placeholder="0" autocomplete="off" aria-label="買うものの金額（円）"></div>
       <div class="seg" role="group" aria-label="いつ買う？">
         <button type="button" id="buyToday" aria-pressed="true">今日</button>
         <button type="button" id="buyTomorrow" aria-pressed="false">明日</button>
         <button type="button" id="buyPick" aria-pressed="false">日付を選ぶ</button>
       </div>
       <label class="buyDateRow" id="buyDateRow" hidden><span>買う日</span><input id="buyDate" type="date" aria-label="買う日"></label>
+      <p class="buySum" id="buyLive" aria-live="polite" hidden></p>
+      </div>
       <div id="buyBig" class="delAsk soft" hidden><p id="buyBigText"></p><div class="btns"><button class="btn ghost small" id="buyBigNo" type="button">直す</button><button class="btn primary small" id="buyBigYes" type="button">この金額で試算する</button></div></div>
       <div id="buyLEdit" class="buyLEdit" hidden>
         <label for="buyLInp">ふだんの1日の支出（このページを閉じるまで使います。保存しません）</label>
         <div class="buyLRow"><input id="buyLInp" class="num" inputmode="numeric" autocomplete="off" placeholder="例：1,500"><button class="btn primary small" id="buyLOk" type="button">使う</button><button class="btn ghost small" id="buyLReset" type="button">記録から計算</button></div>
       </div>
-      <p class="hint" id="buyEmpty">金額を入れると、支払い方法ごとに、買ったあとも次の収入まで足りる見込みかを出します。何も保存しません。</p>
+      <p class="hint" id="buyEmpty">金額を入れてキーボードの「完了（✓）」を押すと、支払い方法ごとに、買ったあとも次の収入まで足りる見込みかを出します。何も保存しません。</p>
       <div id="buyRes" hidden>
         <h3 id="buyFor" class="buyFor"></h3>
         <div id="buyWhenOk" class="buyWhenOk" hidden></div>
         <div id="buyList" class="buyList"></div>
         <div id="buyBasis" class="buyBasis"></div>
       </div>
-      <div class="sr" aria-live="polite" id="buyLive"></div>
     </div>
   </div>
 </div>
@@ -690,6 +692,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612111100"></script>
+<script src="app.js?v=202612111130"></script>
 </body>
 </html>

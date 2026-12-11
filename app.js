@@ -1,6 +1,6 @@
 "use strict";
 /*
- * 家計簿 ― 次の収入まで使えるお金がわかる家計簿
+ * My家計簿 ― 次の収入まで使えるお金がわかる家計簿
  * データはすべて localStorage（この端末のブラウザ）に保存する。サーバーには何も送らない。
  *
  * データの形（state, version 2）
@@ -2558,14 +2558,14 @@ function judgeBuy(method, amt, date, base, live){
 const BUY_ORDER = {ok: 0, warn: 1, unknown: 2, short: 3};
 const BUY_LABEL = {ok: "足りる見込み", warn: "注意", unknown: "わからない", short: "足りない"};
 const buyMethods = () => [...S().accounts.filter(a => !isSaving(a)), ...S().cards];
-let buy = {date: null, L: null, Ledit: false, timer: 0, run: 0, bigOk: 0};
+let buy = {date: null, L: null, Ledit: false, timer: 0, run: 0, bigOk: 0, stale: false};
 function buyAmt(){ return Number(digits($("buyAmt").value)) || 0; }
 function openBuy(){
-  buy = {date: todayIso(), L: null, Ledit: false, timer: 0, run: 0, bigOk: 0};
+  buy = {date: todayIso(), L: null, Ledit: false, timer: 0, run: 0, bigOk: 0, stale: false};
   const noBal = !state.balances.length;
   $("buyNoBal").hidden = !noBal; $("buyMain").hidden = noBal;
   $("buyAmt").value = ""; $("buyBig").hidden = true; $("buyLEdit").hidden = true;
-  $("buyList").innerHTML = ""; $("buyBasis").innerHTML = ""; $("buyWhenOk").hidden = true;
+  $("buyList").innerHTML = ""; $("buyBasis").innerHTML = ""; $("buyWhenOk").hidden = true; $("buyLive").hidden = true;
   buyWhen("today"); renderBuy();
   openSheet($("buyBg"));
   if (!noBal) setTimeout(() => $("buyAmt").focus(), 50);
@@ -2581,7 +2581,13 @@ function buyWhen(which, iso){
   $("buyDateRow").hidden = which !== "pick" && buy.date <= addDays(t, 1);
   if (buy.date) $("buyDate").value = buy.date;
 }
-function buyLater(){ clearTimeout(buy.timer); buy.timer = setTimeout(renderBuy, 400); }
+// 金額は打ち終わってから試算する（キーボードの「完了（✓）」・Enter・欄の外を押したとき）。打っている途中は前の結果を薄くする
+function buyTyping(){
+  buy.bigOk = 0; buy.stale = true; buy.run++;
+  $("buyBig").hidden = true;
+  if (!$("buyRes").hidden) { $("buyRes").classList.add("stale"); $("buyLive").hidden = false; $("buyLive").textContent = "「完了（✓）」を押すと、この金額で試算します"; }
+}
+function buyDone(){ if (buy.stale) renderBuy(); }
 const BUY_ICON = {ok: "M6 12.5l4 4 8-9", warn: "M12 6v8M12 17.5v.5", unknown: "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7v.5M12 17.5v.5", short: "M7 7l10 10M17 7L7 17"};
 function buyBadge(level){
   const b = el("span", "buyBadge " + level);
@@ -2591,8 +2597,9 @@ function buyBadge(level){
 function renderBuy(){
   const amt = buyAmt(), run = ++buy.run;
   const res = $("buyRes");
-  if (!amt || !state.balances.length) { res.hidden = true; $("buyEmpty").hidden = false; $("buyLive").textContent = ""; return; }
-  if (amt >= BIG && buy.bigOk !== amt) { $("buyBig").hidden = false; $("buyBigText").textContent = `${fmtYen(amt)} で試算しますか？（桁の打ち間違いがないか確かめてください）`; res.hidden = true; $("buyEmpty").hidden = true; return; }
+  buy.stale = false; res.classList.remove("stale");
+  if (!amt || !state.balances.length) { res.hidden = true; $("buyEmpty").hidden = false; $("buyLive").hidden = true; return; }
+  if (amt >= BIG && buy.bigOk !== amt) { $("buyLive").hidden = true; $("buyBig").hidden = false; $("buyBigText").textContent = `${fmtYen(amt)} で試算しますか？（桁の打ち間違いがないか確かめてください）`; res.hidden = true; $("buyEmpty").hidden = true; return; }
   $("buyBig").hidden = true; $("buyEmpty").hidden = true; res.hidden = false;
   const live = dailyLiving(); if (buy.Ledit) live.L = buy.L;
   const base = simulate(null), date = buy.date;
@@ -2646,7 +2653,8 @@ function renderBuy(){
   bs.appendChild(el("p", "muted", "保存はしません。記録していない出費があったり、残高を確かめてから日がたっていると、実際より多く出ることがあります。"));
   // 読み上げ：件数だけ（金額は入れない）
   const cnt = {}; list.forEach(r => cnt[r.level] = (cnt[r.level] || 0) + 1);
-  $("buyLive").textContent = Object.keys(BUY_ORDER).filter(k => cnt[k]).map(k => `${BUY_LABEL[k]}${cnt[k]}件`).join("、");
+  $("buyLive").hidden = false;
+  $("buyLive").textContent = Object.keys(BUY_ORDER).filter(k => cnt[k]).map(k => `${BUY_LABEL[k]} ${cnt[k]}件`).join("・");
   $("buyWhenOk").hidden = true;
   if (freeHidden()) maskAmounts(res);
   // いつなら買える：足りる見込みでない方法を、翌日から見込みの期間の最後まで1日ずつ全部調べる（画面を固めないよう少しずつ）
@@ -2699,7 +2707,9 @@ function buyRecord(method, amt, date){
 $("buyOpen").addEventListener("click", openBuy);
 $("buyGoBank").addEventListener("click", () => { closeBuy(true); goBank(); });
 moneyInput($("buyAmt"));
-$("buyAmt").addEventListener("input", () => { buy.bigOk = 0; buyLater(); });
+$("buyAmt").addEventListener("input", buyTyping);
+$("buyAmt").addEventListener("blur", buyDone);
+$("buyAmt").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("buyAmt").blur(); buyDone(); } });
 $("buyBigYes").addEventListener("click", () => { buy.bigOk = buyAmt(); renderBuy(); });
 $("buyBigNo").addEventListener("click", () => { $("buyBig").hidden = true; $("buyAmt").focus(); $("buyAmt").select(); });
 $("buyToday").addEventListener("click", () => { buyWhen("today"); renderBuy(); });

@@ -56,18 +56,18 @@ r = await judge("財布", 8000, "2026-12-17"); ok(r.level === "short", "移動�
 r = await judge("財布", 8000, "2026-12-18"); ok(r.level === "ok", "移動の日は足りる見込み");
 
 // 画面：いつなら買える・並び順・おすすめなし
-await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "8000"); await p.waitForTimeout(1800);
+await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "8000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(1800);
 const levels = await ev(() => [...document.querySelectorAll("#buyList details")].map(d => d.dataset.level));
 ok(levels.join() === [...levels].sort((a, c) => ({ok: 0, warn: 1, unknown: 2, short: 3}[a] - {ok: 0, warn: 1, unknown: 2, short: 3}[c])).join(), "判定の順に並ぶ：" + levels);
 ok(!(await ev(() => /おすすめ/.test($("buyRes").textContent))), "おすすめの印は付けない");
 ok(/12\/18（金）以降なら足りる見込み/.test(await p.textContent('#buyList details[data-method="財布"] .buyEarly')), "いつなら買える：移動の日が出る");
-await p.fill("#buyAmt", "120000"); await p.waitForTimeout(2500);
+await p.fill("#buyAmt", "120000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(2500);
 ok(/12\/26（土）以降なら足りる見込み/.test(await p.textContent('#buyList details[data-method="銀行"] .buyEarly')), "いつなら買える：収入日の翌日が出る");
-await p.fill("#buyAmt", "400000"); await p.waitForTimeout(3500);
+await p.fill("#buyAmt", "400000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(3500);
 ok(/見つかりません/.test(await p.textContent('#buyList details[data-method="銀行"] .buyEarly')), "いつなら買える：見つからないときの文");
 ok(!(await p.isHidden("#buyWhenOk")) && /見つかりません/.test(await p.textContent("#buyWhenOk")), "足りる見込みが1つもないとき、一覧の上に出す");
 // カードの締め日
-await p.fill("#buyAmt", "1000"); await p.waitForTimeout(800);
+await p.fill("#buyAmt", "1000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(800);
 ok(/12\/16（あと5日）以降に使うと、引き落としは 2\/10 になります/.test(await p.textContent('#buyList details[data-method="カードB"]')), "15日締めの締め日カウンター");
 ok(/1\/1（あと21日）以降に使うと、引き落としは 3\/1 になります/.test(await p.textContent('#buyList details[data-method="カードA"]')), "月末締めの締め日カウンター（2/27は土曜→3/1）");
 ok(await ev(() => { const i = {close: 30}; S().cardInfo["カードB"].close = 30; const a = billKeyOfUse("カードB", "2027-02-28"), c = billKeyOfUse("カードB", "2027-03-01"); S().cardInfo["カードB"].close = 15; return a === "2027-03" && c === "2027-04"; }), "30日締めの2月は月末で締める");
@@ -95,7 +95,7 @@ await load({move: true, confB: true}); ok(await ev(() => dailyLiving().L) === 10
 await load({});
 const snap = () => ev(() => [localStorage.getItem("kakeibo-v1"), localStorage.getItem("kakeibo-backup")].join("|"));
 const before = await snap(), freeBefore = await p.textContent("#freeAmt");
-await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "30000"); await p.waitForTimeout(900);
+await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "30000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(900);
 await p.click("#buyTomorrow"); await p.waitForTimeout(500); await p.locator("#buyList summary").first().click();
 await p.locator("#buyBasis .link").click(); await p.fill("#buyLInp", "2000"); await p.click("#buyLOk"); await p.waitForTimeout(500);
 ok(/このページで入れた金額/.test(await p.textContent("#buyBasis")), "［直す］の金額を使う");
@@ -107,20 +107,31 @@ ok(await ev(() => { const n = state.tx.length, orig = freeMoney; let threw = fal
 ok(await ev(() => { SIMULATING = true; let threw = false; try { change(st => st.tx.push({id: "zz"})); } catch (_) { threw = true; } SIMULATING = false; return threw && !localStorage.getItem("kakeibo-v1").includes('"zz"'); }), "試算中は change() で保存されない");
 ok(await snap() === before, "失敗のあとも保存データが変わらない");
 // この内容で記録する
-await p.click("#buyOpen"); await p.fill("#buyAmt", "30000"); await p.waitForTimeout(900);
+await p.click("#buyOpen"); await p.fill("#buyAmt", "30000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(900);
 await p.locator('#buyList details[data-method="銀行"] summary').click(); await p.locator('#buyList details[data-method="銀行"] .btn.secondary').click();
 ok(await p.isVisible("#vAdd") && (await p.inputValue("#amt")) === "30,000" && await ev(() => pay === "銀行" && $("date").value === "2026-12-11"), "この内容で記録する：記録画面に入る");
 ok(await snap() === before, "「記録する」を押すまで保存しない");
+// 打っている途中は試算しない（「完了（✓）」・Enter で試算する）。金額の欄と要約は上に残る
+await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "30000"); await p.waitForTimeout(800);
+ok(await p.isHidden("#buyRes"), "打っただけでは試算しない");
+await p.press("#buyAmt", "Enter"); await p.waitForTimeout(300); ok(await p.isVisible("#buyRes") && /足りる見込み \d件/.test(await p.textContent("#buyLive")), "Enter で試算し、判定の要約が出る");
+await p.focus("#buyAmt"); await p.keyboard.press("End"); await p.keyboard.type("0"); await p.waitForTimeout(800);
+ok(await ev(() => $("buyRes").classList.contains("stale")) && /完了/.test(await p.textContent("#buyLive")), "金額を変えると前の結果を薄くして、✓を押すよう出す");
+await p.evaluate(() => $("buyAmt").blur()); await p.waitForTimeout(300);
+ok(await ev(() => !$("buyRes").classList.contains("stale")) && /300,000/.test(await p.textContent("#buyFor")), "欄の外を押しても試算する");
+await p.evaluate(() => { const s = document.querySelector("#buyBg .sheet"); s.scrollTop = s.scrollHeight; }); await p.waitForTimeout(200);
+ok(await ev(() => { const s = document.querySelector("#buyBg .sheet").getBoundingClientRect(), a = $("buyAmt").getBoundingClientRect(), l = $("buyLive").getBoundingClientRect(); return a.top >= s.top - 1 && a.bottom <= s.bottom && l.bottom <= s.bottom && l.top >= s.top; }), "下までスクロールしても金額の欄と要約が見える");
+await p.click("#buyClose");
 // 入力（7章 22〜23）
 await p.click("#tHome"); await p.click("#buyOpen");
-await p.fill("#buyAmt", "0"); await p.waitForTimeout(600); ok(await p.isHidden("#buyRes"), "0円では結果を出さない");
-await p.fill("#buyAmt", "１２３"); await p.waitForTimeout(600); ok((await p.inputValue("#buyAmt")) === "123" && await p.isVisible("#buyRes"), "全角の数字");
-await p.fill("#buyAmt", "1200000"); await p.waitForTimeout(600); ok(await p.isVisible("#buyBig") && await p.isHidden("#buyRes"), "100万円以上は確かめる");
+await p.fill("#buyAmt", "0"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(600); ok(await p.isHidden("#buyRes"), "0円では結果を出さない");
+await p.fill("#buyAmt", "１２３"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(600); ok((await p.inputValue("#buyAmt")) === "123" && await p.isVisible("#buyRes"), "全角の数字");
+await p.fill("#buyAmt", "1200000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(600); ok(await p.isVisible("#buyBig") && await p.isHidden("#buyRes"), "100万円以上は確かめる");
 await p.click("#buyBigYes"); ok(await p.isVisible("#buyRes"), "確かめたら試算する");
 ok(await ev(() => $("buyDate").min === "2026-12-11"), "過去の日付は選べない");
 await p.click("#buyClose");
 // 金額を隠す（7章 24）
-await load({hide: true}); await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "8000"); await p.waitForTimeout(2000);
+await load({hide: true}); await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "8000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(2000);
 await p.locator("#buyList summary").first().click();
 ok(await ev(() => !/¥\s?[0-9]/.test($("buyRes").textContent) && !/¥/.test($("buyLive").textContent)), "金額を隠すと、結果と読み上げに金額が出ない");
 ok(await ev(() => /足りる見込み|注意|足りない/.test($("buyRes").textContent)), "隠しても判定は出る");
@@ -132,7 +143,7 @@ ok(await p.isVisible("#buyOpen"), "残高が未入力でも入口は出る"); aw
 // ---- サンプル・見た目（7章 26〜27）
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
 const s0 = await snap();
-await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "30000");
+await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "30000"); await p.press("#buyAmt", "Enter");
 const t0 = Date.now(); await p.waitForSelector("#buyRes:not([hidden])"); ok(Date.now() - t0 < 1500, "結果の一覧がすぐ出る");
 await p.waitForTimeout(1500); await p.locator("#buyList summary").first().click();
 ok(await ev(() => document.querySelectorAll("#buyList details").length) === 6, "サンプルでは口座4つ（貯金用は除く）＋カード2枚");
@@ -145,6 +156,10 @@ await p.screenshot({path: `/tmp/buy-${W}.png`});
 await p.click("#buyClose");
 ok(await snap() === s0, "サンプルでも保存データに触れない");
 
+// アプリの名前とアイコン
+ok(await p.textContent("header h1") === "My家計簿" && /^サンプル｜My家計簿/.test(await p.title()), "アプリの名前は My家計簿");
+ok(await ev(async () => { const m = await (await fetch("manifest.webmanifest")).json(); return m.short_name === "My家計簿"; }), "ホーム画面の名前は My家計簿");
+ok(await ev(() => document.querySelector('meta[name="apple-mobile-web-app-title"]').content === "My家計簿"), "iPhone のホーム画面の名前");
 console.log(`buy ${W}px:`, bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);

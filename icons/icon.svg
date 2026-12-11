@@ -1,9 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#F5B400"/>
-  <g fill="none" stroke="#2A1D00" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M166 132 L256 262 L346 132"/>
-    <path d="M256 262 V388"/>
-    <path d="M180 280 H332"/>
-    <path d="M180 340 H332"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>My家計簿</title>
+  <rect width="512" height="512" fill="#F5B400"/>
+  <g transform="translate(256 254) scale(1.38) translate(-256 -254)">
+  <g stroke="#14181B" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="150" y="157" width="212" height="210" rx="30" fill="#FFF9E8"/>
+    <path d="M150 220h212" fill="none"/>
+    <path d="M202 141v35m108-35v35" fill="none"/>
+  </g>
+  <path fill="#14181B" d="M225 253a7 7 0 0 1 10-10l21 21 21-21a7 7 0 0 1 10 10l-24 24v3h20a6 6 0 0 1 0 12h-20v8h20a6 6 0 0 1 0 12h-20v13a7 7 0 0 1-14 0v-13h-20a6 6 0 0 1 0-12h20v-8h-20a6 6 0 0 1 0-12h20v-3z"/>
   </g>
 </svg>

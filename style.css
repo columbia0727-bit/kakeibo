@@ -533,3 +533,7 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 .buyLEdit{display:flex;flex-direction:column;gap:6px;font-size:14px}
 .buyLRow{display:flex;gap:6px;align-items:center}
 .buyLRow input{flex:1;min-width:0;min-height:44px;font:inherit;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+/* 金額の欄と判定の要約は、結果をスクロールしても上に残す（キーボードで下が隠れても、いくらの試算か分かるように） */
+.buyHead{position:sticky;top:-10px;z-index:3;background:var(--surface);display:flex;flex-direction:column;gap:10px;padding:10px 0 8px;margin-top:-10px;border-bottom:1px solid var(--line)}
+.buySum{margin:0;font-size:14px;font-weight:700;color:var(--ink)}
+#buyRes.stale{opacity:.45}
