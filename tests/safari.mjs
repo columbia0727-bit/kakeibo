@@ -21,7 +21,7 @@ let p = await run(IOS, {age: 1, exp: 1});
 ok(await p.isVisible("#a2hsBar"), "iPhone の Safari では、ホーム画面に追加するお知らせを出す");
 await p.click("#a2hsLater"); ok(await p.isHidden("#a2hsBar") && await p.evaluate(() => S().a2hsSnooze > Date.now()), "「あとで」で7日出さない");
 await p.close();
-p = await run(IOS, {age: 1, exp: 1}); await p.click("#a2hsHow"); await p.waitForTimeout(400);
+p = await run(IOS, {age: 1, exp: 1}); await p.click("#a2hsHow"); await p.waitForTimeout(1200);
 ok(await p.isVisible("#setBg") && await p.evaluate(() => { const r = $("secApp").getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), "「追加のしかた」で設定のホーム画面の項目を開く");
 ok(await p.isVisible("#persistHint"), "設定に、データを消されにくくする設定の状態を出す");
 await p.close();

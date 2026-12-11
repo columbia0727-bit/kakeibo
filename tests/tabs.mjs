@@ -66,6 +66,7 @@ await p.evaluate(() => { if (!$("setBg").hidden) closeSettings(); }); await p.cl
 if (await p.evaluate(() => [...document.querySelectorAll("#fxNav button")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("履歴・予定の項目ボタンが画面からはみ出す");
 await p.evaluate(() => openSettings()); await p.waitForTimeout(150);
 if (await p.evaluate(() => [...document.querySelectorAll(".setNav button")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("設定の項目ボタンが画面からはみ出す");
+if (W <= 430 && await p.evaluate(() => new Set([...document.querySelectorAll("#setBg .setNav button")].map(b => Math.round(b.getBoundingClientRect().top))).size > 2)) bad.push("設定の項目ボタンが3行以上になる（2行に収める）");
 // 押す所は小さすぎない（高さ40px以上）。文字は12px以上（文字・ボタンを大きくした, 12/10）
 await p.evaluate(() => closeSettings(true));
 for (const tab of ["#tAdd", "#tFixed", "#tHome"]) {

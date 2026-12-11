@@ -40,6 +40,7 @@ ok(/同じではありません/.test(await p.textContent("#lockBox .msg")), "2�
 ok(/6桁以上がおすすめ/.test(await p.textContent("#lockBox")), "6桁以上がおすすめと出す");
 await p.fill("#lkf1", "123456"); await p.fill("#lkf2", "123456"); await p.click('#lockBox button:has-text("次へ")');
 const rec = (await p.textContent("#lkRecCode")).trim();
+ok(/パスコードを忘れて決め直すときに必要/.test(await p.textContent("#lockBox")) && /両方がわからなくなると、データは二度と開けません/.test(await p.textContent("#lockBox")), "復旧コードの画面に、なくすと開けない注意を出す");
 ok(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){4}$/.test(rec), "復旧コードを表示する：" + rec);
 await p.fill("#lkLast4", "ZZZZ"); await p.click("#lkMemo");
 ok(/最後の4文字が違います/.test(await p.textContent("#lockBox .msg")), "復旧コードの確かめがある");
@@ -90,6 +91,7 @@ ok(await p.isHidden("#lockScr") && await summary(ev) === after6, "5. 新しい�
 // --- 4. 復旧コード ---
 await p.reload(); await p.waitForTimeout(300);
 await p.click("#lkForgot");
+ok(await p.isVisible("#lkNoRec") && /復旧コードもわからない場合、データは開けません/.test(await p.textContent("#lkNoRec")) && /アイコンを削除して追加し直す/.test(await p.textContent("#lkNoRec")), "「パスコードを忘れた」の画面に、復旧コードもないときの説明");
 await p.fill("#lkRec", "AAAA-AAAA-AAAA-AAAA-AAAA"); await p.fill("#lkNew1", "246810"); await p.fill("#lkNew2", "246810"); await p.click("#lkRecGo"); await p.waitForTimeout(900);
 ok(/復旧コードが違います/.test(await p.textContent("#lkErr")), "違う復旧コードでは開けない");
 await p.fill("#lkRec", rec.toLowerCase().replace(/-/g, " ")); await p.click("#lkRecGo"); await p.waitForTimeout(1800);
@@ -133,6 +135,18 @@ ok(!(await ev(() => LK.on)) && raw8.includes("すぐ閉じる") && JSON.parse(ra
 ok(await ev(() => JSON.parse(localStorage.getItem("kakeibo-backup")).raw.includes("ひみつ")), "8. 保管データも平文に戻る");
 await p.reload(); await p.waitForTimeout(300);
 ok(await p.isHidden("#lockScr"), "オフにしたあとは、パスコードなしで開く");
+await ctx.close();
+
+// --- すべてのデータを消すと、ロックも解除される ---
+({ctx, p, ev} = await newPage());
+await p.goto(BASE); await ev(plainSeed); await p.reload(); await p.waitForTimeout(300);
+await ev(async () => { await lkEnable("1234", newRecovery(), null); localStorage.setItem("kakeibo-lockfail", JSON.stringify({n: 2})); });
+await p.click("#openSet"); await p.waitForTimeout(200);
+await p.click("#stWipe"); ok(/ロック（パスコード・復旧コード・Face ID）の設定も解除されます/.test(await p.textContent("#wipeBg")), "消す前の確認に、ロックも解除されると書く");
+await p.fill("#wipeInput", "消す"); await p.click("#wipeYes"); await p.waitForTimeout(500);
+ok(await ev(() => !LK.on && !/"locked"/.test(localStorage.getItem("kakeibo-v1") || "") && localStorage.getItem("kakeibo-backup") === null && localStorage.getItem("kakeibo-lockfail") === null && state.tx.length === 0), "すべてのデータを消すと、ロックと保管データも消える");
+await p.reload(); await p.waitForTimeout(300);
+ok(await p.isHidden("#lockScr"), "消したあとはパスコードなしで開く");
 await ctx.close();
 
 // --- 9. 別の端末（ロックなし）で読み込む ---

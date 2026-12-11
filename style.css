@@ -585,3 +585,14 @@ body.lkShown{overflow:hidden}
 .mvRow p{margin:0;font-weight:600}
 .mvRow .btn{min-height:44px}
 #bankMsg{white-space:pre-line}
+.lkWarn{margin:0;background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--radius-s);padding:10px 12px;font-size:13.5px;line-height:1.65;text-align:left}
+.lkWarn b{color:var(--bad)}
+
+/* 設定ページ：上の項目ボタンは2行に収める・項目のあいだと行間を広めに（12/11 ユーザー指定） */
+#setBg .setNav button{padding:8px 10px}
+#setBg h3:not(#secAcc){margin-top:30px;padding-top:24px;border-top:1px solid var(--line)}
+#setBg .hint{line-height:1.7}
+#setBg .line{padding:13px 0}
+#setBg .line .t{line-height:1.55;gap:2px}
+#setBg .line .c{font-size:13px}
+#setBg .groupH{margin-top:8px}

@@ -2584,6 +2584,9 @@ $("wipeExport").addEventListener("click", () => openExport(() => { $("wipeExport
 $("wipeNo").addEventListener("click", () => { $("wipeBg").hidden = true; $("wipeExport").textContent = "先に書き出す"; });
 $("wipeYes").addEventListener("click", () => {
   if ($("wipeInput").value.trim() !== "消す") return;
+  // 最初から使い直す操作なので、ロック（パスコード・復旧コード・Face ID）と保管データもまとめて消す
+  try { [KEY, BACKUP_KEY, LK_FAIL].forEach(k => localStorage.removeItem(k)); } catch (_) {}
+  Object.assign(LK, {on: false, key: null, info: null, saved: null, bk: null, dirty: false, bkDirty: false});
   hideToast(); change(st => replaceState(st, emptyState())); $("wipeBg").hidden = true; renderAll(); closeSettings(true); showTab("tAdd"); openSetup();
 });
 
@@ -3365,7 +3368,8 @@ function drawLkSetup(box){
     });
   } else if (u.step === 2) {
     box.append(el("p", "lkState", u.regen ? "新しい復旧コード" : "2/3 復旧コードをメモする"),
-      el("p", "hint", "パスコードを忘れたときは、この復旧コードで開けます。表示するのは今だけです。紙やパスワード管理アプリなど、このスマホ以外の場所にメモしてください。"));
+      el("p", "hint", "パスコードを忘れて決め直すときに必要です。表示するのは今だけなので、このスマホ以外の場所（紙・パスワード管理アプリなど）にメモしてください。"),
+      el("p", "lkWarn", "パスコードと復旧コードの両方がわからなくなると、データは二度と開けません。"));
     const code = el("div", "lkCode num", u.rec); code.id = "lkRecCode"; box.appendChild(code);
     lkButton(box, "lkCopy", "コピーする", () => {
       if (navigator.clipboard) navigator.clipboard.writeText(u.rec).then(() => toast("コピーしました。メモ帳などに貼り付けて保存してください。"), () => toast("コピーできませんでした。書き写してください。"));

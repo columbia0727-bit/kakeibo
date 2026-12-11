@@ -273,6 +273,7 @@ ok(await ev(() => !!$("hideAdd").closest("#bankSec")), "記録する画面の「
 await ev(() => openSettings()); await p.click("#openGuide"); await p.waitForTimeout(200);
 ok(await p.isVisible("#guideBg") && /ホーム画面に追加/.test(await p.textContent("#guideBg")) && /書き出す/.test(await p.textContent("#guideBg")), "設定から使い方と注意のページを開ける");
 ok(/Android の Chrome/.test(await p.textContent("#guideBg")) && /iPhone・iPad/.test(await p.textContent("#guideBg")), "使い方のページにブラウザごとの違い");
+ok(/復旧コード/.test(await p.textContent("#guideBg")) && /両方がわからないと、データは二度と開けません/.test(await p.textContent("#guideBg")) && /暗号化する/.test(await p.textContent("#guideBg")) && /これ買って大丈夫？/.test(await p.textContent("#guideBg")) && /年1回/.test(await p.textContent("#guideBg")), "使い方のページに、ロック・復旧コード・暗号化した書き出し・新しい機能の説明");
 await p.click("#guideClose"); ok(await p.isHidden("#guideBg") && await p.isVisible("#setBg"), "戻ると設定に戻る");
 await ev(() => closeSettings());
 ok(await ev(() => {
