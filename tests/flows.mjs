@@ -93,6 +93,20 @@ ok(await ev(() => {
   state.cardUses.push({id: "q", date: "2026-12-01", card: "クレジットカード", amt: 500, cat: "食費", memo: "店A", at: 1});
   const it = csvItems(); return it[0].maybe && !it[0].dup && it[1].dup;
 }), "CSV：内容が違えば要確認、同じなら登録済み");
+ok(await ev(() => {
+  // 手で 12/10 に記録した ¥1,980 と、明細の 12/12 の ¥1,980（2日ずれ）。12/15 の ¥1,980（5日ずれ）と ¥2,000 は別の利用
+  csv = {rows: [["2026-12-12", "書店", "1980"], ["2026-12-15", "書店", "1980"], ["2026-12-11", "店C", "2000"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "クレジットカード"};
+  state.cardUses.push({id: "n1", date: "2026-12-10", card: "クレジットカード", amt: 1980, cat: "趣味", memo: "本", at: 1});
+  const it = csvItems(); state.cardUses = state.cardUses.filter(c => c.id !== "n1");
+  return it[0].near && /12\/10に同じ金額の「本」が登録済み（2日ずれ）/.test(it[0].maybe) && !it[1].maybe && !it[2].maybe;
+}), "CSV：前後3日以内で同じ金額の利用は要確認（1つの記録は1行だけに当てる）");
+ok(await ev(() => {
+  // 同じ日の一致を、近い日の行に先に取られない
+  csv = {rows: [["2026-12-09", "店D", "700"], ["2026-12-10", "店D", "700"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "クレジットカード"};
+  state.cardUses.push({id: "n2", date: "2026-12-10", card: "クレジットカード", amt: 700, cat: "食費", memo: "店D", at: 1});
+  const it = csvItems(); state.cardUses = state.cardUses.filter(c => c.id !== "n2");
+  return !it[0].maybe && it[1].dup;
+}), "CSV：同じ日の一致を優先する");
 
 // 10. 2回目のレビューで見つかった点：口座の不足・残高記録後の過去日付・カード固定費のひも付け・月をまたぐ休日・初回表示
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
@@ -110,7 +124,9 @@ ok(await ev(() => {
 await p.click("#tHome");
 ok(await p.isVisible("#shortWarn") && /メイン銀行/.test(await p.textContent("#shortWarn")), "不足の注意を出す");
 ok(await p.locator("#sched .c.warn", {hasText: "不足"}).count() > 0, "引き落とし一覧にも不足を出す");
-await p.click("#shortMove"); ok(await ev(() => kind === "move" && toAcct === "メイン銀行"), "不足の口座への移動を記録できる");
+await p.click("#shortMove"); await p.waitForTimeout(300);
+ok(await p.isVisible("#movePlan") && /今日、現金 → メイン銀行へ ¥[0-9,]+/.test(await p.textContent("#movePlan")), "不足の口座への移動プランを出す");
+await p.click("#tAdd");
 // 残高を記録したあとに、それより前の日付の支出を入れる
 await p.click("#kindOut");
 const tot0 = await ev(() => estimate(todayIso(), Date.now()).total);
@@ -160,7 +176,7 @@ const v3 = {version: 3, settings: {accounts: ["銀行A"], cats: ["食費", "通�
   fixed: [{id: "f1", cat: "通信費", name: "スマホ", amt: 1980, method: "カード", card: "カードA", day: null, rule: "keep", from: "", to: ""}], balances: [], incomes: [], plans: []};
 await p.evaluate(d => { localStorage.clear(); localStorage.setItem("kakeibo-v1", JSON.stringify(d)); }, v3);
 await p.reload(); await p.waitForTimeout(300);
-ok(await ev(() => state.cardUses[0].fx === "f1" && state.tx[0].billKey === "2026-11" && state.version === 4), "version 3 からの引き継ぎ");
+ok(await ev(() => state.cardUses[0].fx === "f1" && state.tx[0].billKey === "2026-11" && state.version === VERSION), "version 3 からの引き継ぎ");
 
 // 12. 新しい版のお知らせ：同じ版なら出ない（版の文字を読み違えて、更新しても出続けたことがある）
 await p.goto(BASE); await p.waitForTimeout(300);

@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612111530">
+<link rel="stylesheet" href="style.css?v=202612111800">
 </head>
 <body>
 <div class="wrap">
@@ -55,6 +55,11 @@
   <div class="banner" id="backupBar" hidden>
     <span id="backupText"></span>
     <div class="btns"><button class="btn small ghost" id="backupLater" type="button">あとで</button><button class="btn small primary" id="backupNow" type="button">書き出す</button></div>
+  </div>
+
+  <div class="banner" id="resumeBar" hidden>
+    <span id="resumeText"></span>
+    <div class="btns"><button class="btn small ghost" id="resumeLater" type="button">あとで</button><button class="btn small primary" id="resumeGo" type="button">残高を入れて再開する</button></div>
   </div>
 
   <div class="banner" id="a2hsBar" hidden>
@@ -98,11 +103,18 @@
           <p>まず今の残高を入れてください。残高がわかると、使えるお金を計算できます。</p>
           <button class="btn primary small" id="goBank" type="button">残高を入れる</button>
         </div>
-        <div id="shortWarn" class="note bad" hidden><span id="shortText"></span><button class="noteLink" id="shortMove" type="button">口座の間の移動を記録する ›</button></div>
+        <div id="shortWarn" class="note bad" hidden><span id="shortText"></span><button class="noteLink" id="shortMove" type="button">移動プランを見る ›</button></div>
         <div id="freeWarn" class="note" hidden></div>
         <div id="fxWarn" class="note" hidden>固定費（家賃・サブスクなど）がまだ登録されていないので、計算に入っていません。<button class="noteLink" id="fxWarnAdd" type="button">固定費を追加する ›</button></div>
         <div class="after" id="afterBox" hidden><span class="afterK" id="afterK"></span><span id="afterH"></span><span>使えるお金 <b class="num" id="afterAmt"></b><span class="muted" id="afterDay"></span></span></div>
         <button class="heroLink" id="goIncome" type="button">収入の予定・先取り貯金を設定する ›</button>
+      </section>
+      <section aria-labelledby="accH" id="accSec" hidden>
+        <h2 id="accH">口座ごとのお金</h2>
+        <p class="hint">今の残高と、そのうち次の収入日の前日までにその口座から引き落とされる予定の分です。</p>
+        <div class="accLegend" aria-hidden="true"><span class="k1">引き落とし予定</span><span class="k2">残り</span><span class="k3">不足</span></div>
+        <div id="accBars"></div>
+        <div id="movePlan" class="movePlan" hidden></div>
       </section>
       <section aria-labelledby="schH">
         <h2 id="schH">これからの引き落とし</h2>
@@ -197,6 +209,7 @@
         <button class="btn secondary" id="saveBank" type="button">今日の残高として記録する</button>
       </div>
       <div id="bankMsg" class="msg" hidden></div>
+      <button class="btn ghost" id="bankGap" type="button" hidden></button>
     </section>
   </div>
 
@@ -406,11 +419,17 @@
     <div class="top"><h2 id="fxEditH" class="sheetTitle">固定費</h2><button class="btn ghost small" id="fxClose" type="button">閉じる</button></div>
     <div class="row2">
       <label for="fName">項目名<input id="fName" placeholder="例：家賃" autocomplete="off"></label>
-      <label for="fAmt">金額（円・毎月）<input id="fAmt" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+      <label for="fAmt" id="fAmtLabel">金額（円・毎月）<input id="fAmt" inputmode="numeric" placeholder="0" autocomplete="off"></label>
     </div>
     <div class="field"><span class="label">支払方法</span><div class="chips" id="fMethods"></div></div>
+    <div class="seg" role="group" aria-label="引き落としの回数">
+      <button type="button" id="fMonthly" aria-pressed="true">毎月</button>
+      <button type="button" id="fYearly" aria-pressed="false">年1回</button>
+    </div>
+    <div id="fMonthWrap" class="lab" hidden><span class="label">何月</span><div class="pick" id="fMonth"></div></div>
+    <p class="hint" id="fYearNote" hidden>自動車税・年払いの保険など。毎月の「使えるお金」から、1回分の12分の1ずつ先に取り分けて計算します（引き落としの月は全額を引きます）。</p>
     <div id="fDayWrap" class="stack">
-      <div class="lab"><span class="label">毎月の引き落とし日</span><div class="pick" id="fDay"></div></div>
+      <div class="lab"><span class="label" id="fDayLabel">毎月の引き落とし日</span><div class="pick" id="fDay"></div></div>
       <span class="label">土日・祝日にあたるとき</span>
       <div class="seg" role="group" aria-label="土日・祝日にあたるとき">
         <button type="button" id="fKeep" aria-pressed="true">その日のまま</button>
@@ -749,6 +768,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612111530"></script>
+<script src="app.js?v=202612111800"></script>
 </body>
 </html>

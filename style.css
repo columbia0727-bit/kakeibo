@@ -566,3 +566,22 @@ body.lkShown{overflow:hidden}
 .lkState.on::before{background:var(--good)}
 .seg:has(> button:nth-child(4)){grid-template-columns:repeat(4,1fr)}
 #impPwBox label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+
+/* 口座ごとのお金（3色のバー）と移動プラン */
+#accBars{display:flex;flex-direction:column;gap:12px}
+.accRow{display:flex;flex-direction:column;gap:5px}
+.accHead{display:flex;justify-content:space-between;font-weight:700}
+.accBar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--surface2)}
+.accBar i{display:block;height:100%}
+.seg_keep,.accLegend .k1::before,.accNote .k1::before{background:var(--accent-text)}
+.seg_rest,.accLegend .k2::before,.accNote .k2::before{background:var(--accent)}
+.seg_lack,.accLegend .k3::before,.accNote .k3::before{background:var(--bad)}
+.accNote,.accLegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}
+.accNote .k3{color:var(--bad);font-weight:700}
+.accNote span::before,.accLegend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
+.movePlan{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.movePlan h3{margin:0;font-size:15px}
+.mvRow{background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--radius-s);padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.mvRow p{margin:0;font-weight:600}
+.mvRow .btn{min-height:44px}
+#bankMsg{white-space:pre-line}

@@ -9,6 +9,7 @@
 - 消す・置き換えるなど取り返しのつかない操作は、必ず説明と確認を挟む（押しただけで実行しない）。
 
 - ロックと暗号化（docs/specs/lock.md）：ロックがオンのとき `kakeibo-v1` は `{locked:1, wraps, autoLock, enc}`（中身は暗号文）。保存は `change()` → `persist()` → `lkFlush()`（非同期・順番に1つずつ）。`kakeibo-backup` は `bkGet()/bkSet()` を通して読み書きする（直接 localStorage を触ると暗号化されない）。ロック中・開く前は `change()` が保存しない。
+- 年1回の固定費は `fixed.month`（1〜12）。`fixedActive()` がその月だけ有効にする。月割りは `yearlyToSave()`／`yearShare()`（docs/specs/money-tools.md）。
 - 「これ買って大丈夫？」の試算（`simulate()`）は state の写しで計算し、試算中（`SIMULATING`）は `change()` が保存しない。試算の結果は「使えるお金」と同じ `freeMoney()` で出す（計算を2か所に書かない）。仕様は docs/specs/buy-check.md。
 
 ## 仕様書
@@ -18,7 +19,7 @@
 - 実在の銀行名・実際の金額・メールアドレス・スプレッドシートのIDなどは入れない。既定の口座は「メイン銀行, PayPay, 現金」。
 
 ## 直したら、言われなくても必ずテストする
-- 公開（main に push）する前に `sh tests/run.sh` を実行し、すべて合格してから公開する（flows・tabs・buy・pressed・safari・lock）。
+- 公開（main に push）する前に `sh tests/run.sh` を実行し、すべて合格してから公開する（flows・tabs・buy・pressed・safari・lock・move・resume・yearly）。
 - 不具合を1つ直したら、同じ仕組み・同じ部品を使っている所を全画面で探して一緒に直す（例：選択ボタン、項目ボタン、「＋新しく作る」）。見つけた種類の確認は tests/ に足して、二度と起きないようにする。
 - スマホ幅（390px）と PC 幅（1280px）の両方で見た目も確かめる。
 
