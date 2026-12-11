@@ -17,7 +17,7 @@
 <title>家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612102345">
+<link rel="stylesheet" href="style.css?v=202612111100">
 </head>
 <body>
 <div class="wrap">
@@ -33,7 +33,7 @@
 
   <section class="welcome" id="welcome" hidden>
     <h2>次の給料日まで、あといくら使える？</h2>
-    <p>残高と次の給料日を入れておくと、引き落としの予定を差し引いて「今使っていいお金」を出します。登録は不要で、データはこの端末の中だけに保存されます。</p>
+    <p>残高と次の給料日を入れておくと、引き落としの予定を差し引いて「今使っていいお金」を出します。買う前には「これ買って大丈夫？」で、買ったあとも次の収入まで足りる見込みかを確かめられます。登録は不要で、データはこの端末の中だけに保存されます。</p>
     <button class="btn primary" id="wEmpty" type="button">自分の家計簿を始める</button>
     <button class="btn ghost" id="wSample" type="button">サンプルで試してみる</button>
   </section>
@@ -87,6 +87,7 @@
           <div class="big num" id="freeAmt">—</div>
           <div class="perday num" id="freePerDay"></div>
         </div>
+        <button class="buyOpen" id="buyOpen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><span>これ買って大丈夫？</span></button>
         <details class="breakdown" id="freeBd" hidden><summary>計算の内訳を見る</summary><div id="freeBdBody"></div></details>
         <div id="noBal" class="heroEmpty" hidden>
           <p>まず今の残高を入れてください。残高がわかると、使えるお金を計算できます。</p>
@@ -334,6 +335,37 @@
 </div>
 
 <!-- 記録の修正 -->
+<div class="sheetBg" id="buyBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="buyH">
+    <div class="top"><h2 id="buyH" class="sheetTitle">これ買って大丈夫？</h2><button class="btn ghost small" id="buyClose" type="button">閉じる</button></div>
+    <div id="buyNoBal" hidden>
+      <p class="hint">先に今の残高を入れてください。残高がわかると、買ったらどうなるかを試算できます。</p>
+      <button class="btn primary" id="buyGoBank" type="button">残高を入れる</button>
+    </div>
+    <div id="buyMain" class="buyMain">
+      <div class="amountBox"><span class="yen">¥</span><input id="buyAmt" class="amount num" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="買うものの金額（円）"></div>
+      <div class="seg" role="group" aria-label="いつ買う？">
+        <button type="button" id="buyToday" aria-pressed="true">今日</button>
+        <button type="button" id="buyTomorrow" aria-pressed="false">明日</button>
+        <button type="button" id="buyPick" aria-pressed="false">日付を選ぶ</button>
+      </div>
+      <label class="buyDateRow" id="buyDateRow" hidden><span>買う日</span><input id="buyDate" type="date" aria-label="買う日"></label>
+      <div id="buyBig" class="delAsk soft" hidden><p id="buyBigText"></p><div class="btns"><button class="btn ghost small" id="buyBigNo" type="button">直す</button><button class="btn primary small" id="buyBigYes" type="button">この金額で試算する</button></div></div>
+      <div id="buyLEdit" class="buyLEdit" hidden>
+        <label for="buyLInp">ふだんの1日の支出（このページを閉じるまで使います。保存しません）</label>
+        <div class="buyLRow"><input id="buyLInp" class="num" inputmode="numeric" autocomplete="off" placeholder="例：1,500"><button class="btn primary small" id="buyLOk" type="button">使う</button><button class="btn ghost small" id="buyLReset" type="button">記録から計算</button></div>
+      </div>
+      <p class="hint" id="buyEmpty">金額を入れると、支払い方法ごとに、買ったあとも次の収入まで足りる見込みかを出します。何も保存しません。</p>
+      <div id="buyRes" hidden>
+        <h3 id="buyFor" class="buyFor"></h3>
+        <div id="buyWhenOk" class="buyWhenOk" hidden></div>
+        <div id="buyList" class="buyList"></div>
+        <div id="buyBasis" class="buyBasis"></div>
+      </div>
+      <div class="sr" aria-live="polite" id="buyLive"></div>
+    </div>
+  </div>
+</div>
 <div class="sheetBg" id="editBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="editH">
     <div class="top"><h2 id="editH" class="sheetTitle">記録を修正する</h2><button class="btn ghost small" id="editClose" type="button">閉じる</button></div>
@@ -658,6 +690,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612102345"></script>
+<script src="app.js?v=202612111100"></script>
 </body>
 </html>

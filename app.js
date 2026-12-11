@@ -165,7 +165,10 @@ function replaceState(target, src){ Object.keys(target).forEach(k => delete targ
 // 変更はすべて change(fn) を通して、終わったら localStorage に保存する
 // 端末に保存できなかったときは、画面の中のデータも変更前に戻して false を返す（保存できたように見せない）
 let saveFailed = false;
+let SIMULATING = false, SIM_SKIP_INCOME = null;
 function change(fn){
+  // 「これ買って大丈夫？」の試算中は、何があっても保存しない
+  if (SIMULATING) throw new Error("試算中は保存しません");
   const before = SAMPLE_MODE ? null : JSON.stringify(state);
   fn(state);
   if (SAMPLE_MODE) return true;   // サンプルのページでは保存しない（自分のデータに触れない）
@@ -247,7 +250,9 @@ function cardBill(card, billKey){
   const est = sum(uses, c => c.amt) + fx;
   const conf = state.tx.filter(t => t.cat === CARD_PAY && t.card === card && billKeyOfTx(t) === billKey);
   const base = {card, key: billKey, date: cardPayDate(card, billKey), account: i.account, estimate: est, known: est, uses, fixedItems: usage >= startKey() ? cardFixedPending(card, usage) : []};
-  return conf.length ? Object.assign(base, {amt: sum(conf, t => t.amt), confirmed: true, conf}) : Object.assign(base, {amt: est, confirmed: false, conf: []});
+  // 試算の仮の利用（id "sim"）は、確定額を入れた月でも上乗せする（確定後に使った分として扱う）
+  const simAdd = sum(uses.filter(c => c.id === "sim"), c => c.amt);
+  return conf.length ? Object.assign(base, {amt: sum(conf, t => t.amt) + simAdd, confirmed: true, conf, simAdd}) : Object.assign(base, {amt: est, confirmed: false, conf: [], simAdd: 0});
 }
 const isSaving = a => S().savings.includes(a);
 function lastBalance(asOfMs){
@@ -293,14 +298,14 @@ function schedule(today, end){
       const b = cardBill(card, k);
       if (b.date <= today || b.date > end) return;
       // 確定額のうち今日までの日付で記録した分は、もう残高から引いてある
-      const amt = b.confirmed ? sum(b.conf.filter(t => t.date > today), t => t.amt) : b.amt;
+      const amt = b.confirmed ? sum(b.conf.filter(t => t.date > today), t => t.amt) + b.simAdd : b.amt;
       if (amt) items.push({date: b.date, name: `${card}（${b.confirmed ? "確定" : "見込み"}）`, amt, acct: b.account, card, key: k});
     });
   });
   state.tx.forEach(t => {
     if (t.date <= today || t.date > end || t.cat === INCOME || t.cat === CARD_PAY) return;
     if (t.cat === MOVE) { if (!isSaving(t.pay) && isSaving(t.to)) items.push({date: t.date, name: t.memo || `${t.to}へ移動`, amt: t.amt, acct: t.pay}); return; }
-    items.push({date: t.date, name: t.memo || t.cat, amt: t.amt, acct: t.pay});
+    items.push({date: t.date, name: t.memo || t.cat, amt: t.amt, acct: t.pay, txId: t.id});
   });
   return items.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -314,7 +319,8 @@ function incomeEvents(from, to){
   const out = [];
   keysAround(from, to).forEach(k => state.incomes.forEach(inc => { const d = incomeDate(inc, k); if (d && d >= from && d <= to) out.push({date: d, name: inc.name, amt: Number(inc.amt) || 0, acct: inc.account, inc}); }));
   state.plans.forEach(p => { if (p.date >= from && p.date <= to) out.push({date: p.date, name: p.name, amt: Number(p.amt) || 0, acct: p.account, plan: p}); });
-  return out.filter(e => !isSaving(e.acct)).sort((a, b) => a.date.localeCompare(b.date));
+  // 試算で「この日の収入がまだ入っていなかったら」を確かめるときだけ、その日の収入を外す
+  return out.filter(e => !isSaving(e.acct) && e.date !== SIM_SKIP_INCOME).sort((a, b) => a.date.localeCompare(b.date));
 }
 // 予定日を過ぎたのに、まだ記録されていない収入（7日前まで）
 function missedIncomes(){
@@ -2473,6 +2479,237 @@ function renderFav(){
 $("favMore").addEventListener("click", () => { favAll = !favAll; renderFav(); maskAdd(); });
 
 /* ---------- サンプルデータ（すべて架空の金額） ---------- */
+/* ---------- これ買って大丈夫？（買う前の試算。何も保存しない） ---------- */
+// 仕様書：docs/specs/buy-check.md
+const STALE_DAYS = 14, BIG_ONE = 30000;
+// 試算：state の深い写しに仮の記録を1件足して freeMoney() を計算する。終わったら必ず元に戻す（保存はしない）
+function simulate(buy, skipIncome){
+  const saved = state, copy = structuredClone(state);
+  if (buy) {
+    if (isCard(buy.method)) copy.cardUses.push({id: "sim", card: buy.method, amt: buy.amt, date: buy.date, cat: CARD_OTHER, memo: "", at: Date.now()});
+    else copy.tx.push({id: "sim", date: buy.date, memo: "", cat: "その他", amt: buy.amt, pay: buy.method, at: Date.now()});
+  }
+  SIMULATING = true; SIM_SKIP_INCOME = skipIncome || null; state = copy;
+  try { return freeMoney(); }
+  finally { state = saved; SIMULATING = false; SIM_SKIP_INCOME = null; }
+}
+// ふだんの1日の支出：直近90日（始めたばかりなら最初の記録の日から）の支出の記録とカードの利用。
+// 収入・移動・カードの請求・固定費・固定費にひも付いた利用・1回3万円以上は入れない。記録が少なければ「目安なし」
+function dailyLiving(){
+  const today = todayIso(), y = addDays(today, -1);
+  const recs = [...state.tx.filter(t => t.cat !== INCOME && t.cat !== MOVE && t.cat !== CARD_PAY && t.date <= y).map(t => ({date: t.date, amt: Number(t.amt) || 0})),
+    ...state.cardUses.filter(c => !c.fx && c.date <= y).map(c => ({date: c.date, amt: Number(c.amt) || 0}))];
+  if (!recs.length) return {L: null, days: 0, recDays: 0, bigN: 0};
+  const first = recs.reduce((m, r) => r.date < m ? r.date : m, y);
+  const from = first > addDays(today, -90) ? first : addDays(today, -90);
+  const days = daysBetween(from, today);
+  const inRange = recs.filter(r => r.date >= from);
+  const bigN = inRange.filter(r => r.amt >= BIG_ONE).length;
+  const recDays = new Set(inRange.map(r => r.date)).size;
+  if (days < 14 || recDays < days / 2) return {L: null, days, recDays, bigN};
+  return {L: Math.round(sum(inRange.filter(r => r.amt < BIG_ONE), r => r.amt) / days), days, recDays, bigN};
+}
+// 引き落とし不足を「口座×日付」ごとの合計にする（買う前と後を比べるため）。仮の記録そのものの不足は除く
+function shortMap(f){
+  const m = {};
+  f.shorts.forEach(i => { if (i.txId === "sim") return; const k = `${i.acct}|${i.date}`; m[k] = (m[k] || 0) + i.short; });
+  return m;
+}
+const buyBillDate = (method, date) => isCard(method) ? cardPayDate(method, billKeyOfUse(method, date)) : date;
+// 判定：上から順に見て、最初に当てはまったもの。level は ok（足りる見込み）・warn（注意）・unknown（わからない）・short（足りない）
+function judgeBuy(method, amt, date, base, live){
+  const f0 = base, f1 = simulate({method, amt, date}), today = f0.today, card = isCard(method);
+  const payDate = buyBillDate(method, date);
+  const out = (level, reason, extra) => Object.assign({level, reason, method, date, payDate, card, f0, f1}, extra || {});
+  // 足りない
+  if (!card) {
+    if (date === today) { const v = f1.est.vals[method]; if (v < 0) return out("short", `${method}が ${fmtYen(-v)} 足りません`, {fix: "charge"}); }
+    else { const it = f1.shorts.find(i => i.txId === "sim"); if (it) return out("short", `${md(date)}に${method}が ${fmtYen(it.short)} 足りません`, {fix: "charge"}); }
+  }
+  const s0 = shortMap(f0), s1 = shortMap(f1);
+  const worse = Object.keys(s1).filter(k => s1[k] > (s0[k] || 0)).sort((a, b) => a.split("|")[1].localeCompare(b.split("|")[1]))[0];
+  if (worse) {
+    const [acct, d] = worse.split("|"), item = f1.shorts.find(i => i.acct === acct && i.date === d && i.txId !== "sim");
+    return out("short", `${md(d)} ${item ? item.name : "引き落とし"}で${acct}が ${fmtYen(s1[worse])} 足りなくなります` + (s0[worse] ? `（買う前は ${fmtYen(s0[worse])}）` : ""));
+  }
+  if (f1.free < 0) return out("short", `次の収入（${md(f1.next)}）まで ${fmtYen(-f1.free)} 足りません` + (f0.free < 0 ? `（買う前から ${fmtYen(-f0.free)} 足りません）` : ""));
+  if (f1.valid && f1.afterFree < 0) return out("short", `${md(f1.next)}からの1か月で ${fmtYen(-f1.afterFree)} 足りません` + (card ? `（${md(payDate)}の引き落としを含む）` : ""));
+  // わからない
+  if (!f1.valid) return out("unknown", "収入の予定を入れると判定できます", {fix: "income"});
+  if (date >= f1.afterEnd || payDate >= f1.afterEnd) return out("unknown", card ? `引き落としは ${md(payDate)} で、見込みの期間（${md(addDays(f1.afterEnd, -1))}まで）より先です` : `${md(date)}は、見込みの期間（${md(addDays(f1.afterEnd, -1))}まで）より先です`);
+  // 注意
+  const rec = f1.est.rec;
+  if (rec && daysBetween(rec.date, today) > STALE_DAYS) return out("warn", `残高を確かめてから${daysBetween(rec.date, today)}日たっています`, {fix: "bank"});
+  if (live.L == null) return out("warn", "記録が少なく、ふだんの支出がわかりません", {fix: "living"});
+  const L = live.L, M = L ? L * 3 : 3000, D2 = daysBetween(f1.next, f1.afterEnd);
+  const left1 = f1.free - L * f1.days, left2 = f1.afterFree - L * (f1.days + D2);
+  if (left1 < M) return out("warn", left1 < 0 ? `ふだんの使い方だと、次の収入（${md(f1.next)}）まで ${fmtYen(-left1)} 足りなくなりそうです` : `次の収入（${md(f1.next)}）まで、ふだんの支出を引くと残りが ${fmtYen(left1)} です`);
+  if (left2 < M) return out("warn", `${md(f1.next)}からの1か月が苦しくなりそうです` + (card && payDate >= f1.next ? `（${md(payDate)}に引き落とし）` : ""));
+  if (date > today && incomeEvents(date, date).length) {
+    const g = simulate({method, amt, date}, date), sk = shortMap(g);
+    if (g.free < 0 || Object.keys(sk).some(k => sk[k] > (s0[k] || 0)) || g.shorts.some(i => i.txId === "sim"))
+      return out("warn", `${md(date)}の${incomeEvents(date, date)[0].name}の入金を確かめてから`);
+  }
+  const k0 = Object.keys(s0)[0];
+  if (k0) { const [acct, d] = k0.split("|"); return out("warn", `買う前から ${md(d)} に${acct}が ${fmtYen(s0[k0])} 足りません`); }
+  if (card && payDate >= f1.next) return out("ok", `${md(payDate)}に${cardInfo(method).account}から引き落とし（次の収入のあと）。${md(f1.next)}からの1か月の見込みは ${fmtYen(f1.afterFree)}`);
+  return out("ok", card ? `${md(payDate)}に${cardInfo(method).account}から引き落とし。買ったあとの使えるお金 ${fmtYen(f1.free)}` : `買ったあとの使えるお金 ${fmtYen(f1.free)}（1日 ${fmtYen(f1.perDay)}）`);
+}
+const BUY_ORDER = {ok: 0, warn: 1, unknown: 2, short: 3};
+const BUY_LABEL = {ok: "足りる見込み", warn: "注意", unknown: "わからない", short: "足りない"};
+const buyMethods = () => [...S().accounts.filter(a => !isSaving(a)), ...S().cards];
+let buy = {date: null, L: null, Ledit: false, timer: 0, run: 0, bigOk: 0};
+function buyAmt(){ return Number(digits($("buyAmt").value)) || 0; }
+function openBuy(){
+  buy = {date: todayIso(), L: null, Ledit: false, timer: 0, run: 0, bigOk: 0};
+  const noBal = !state.balances.length;
+  $("buyNoBal").hidden = !noBal; $("buyMain").hidden = noBal;
+  $("buyAmt").value = ""; $("buyBig").hidden = true; $("buyLEdit").hidden = true;
+  $("buyList").innerHTML = ""; $("buyBasis").innerHTML = ""; $("buyWhenOk").hidden = true;
+  buyWhen("today"); renderBuy();
+  openSheet($("buyBg"));
+  if (!noBal) setTimeout(() => $("buyAmt").focus(), 50);
+}
+const closeBuy = sheet($("buyBg"), $("buyClose"), () => { buy.run++; clearTimeout(buy.timer); });
+function buyWhen(which, iso){
+  const t = todayIso();
+  buy.date = which === "today" ? t : which === "tomorrow" ? addDays(t, 1) : (iso && iso >= t ? iso : buy.date);
+  $("buyToday").setAttribute("aria-pressed", String(buy.date === t));
+  $("buyTomorrow").setAttribute("aria-pressed", String(buy.date === addDays(t, 1)));
+  $("buyPick").setAttribute("aria-pressed", String(buy.date > addDays(t, 1) || which === "pick"));
+  $("buyDate").min = t;
+  $("buyDateRow").hidden = which !== "pick" && buy.date <= addDays(t, 1);
+  if (buy.date) $("buyDate").value = buy.date;
+}
+function buyLater(){ clearTimeout(buy.timer); buy.timer = setTimeout(renderBuy, 400); }
+const BUY_ICON = {ok: "M6 12.5l4 4 8-9", warn: "M12 6v8M12 17.5v.5", unknown: "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7v.5M12 17.5v.5", short: "M7 7l10 10M17 7L7 17"};
+function buyBadge(level){
+  const b = el("span", "buyBadge " + level);
+  const s = svgEl("svg", {viewBox: "0 0 24 24", "aria-hidden": "true"}); s.appendChild(svgEl("path", {d: BUY_ICON[level]})); b.append(s, el("span", "", BUY_LABEL[level]));
+  return b;
+}
+function renderBuy(){
+  const amt = buyAmt(), run = ++buy.run;
+  const res = $("buyRes");
+  if (!amt || !state.balances.length) { res.hidden = true; $("buyEmpty").hidden = false; $("buyLive").textContent = ""; return; }
+  if (amt >= BIG && buy.bigOk !== amt) { $("buyBig").hidden = false; $("buyBigText").textContent = `${fmtYen(amt)} で試算しますか？（桁の打ち間違いがないか確かめてください）`; res.hidden = true; $("buyEmpty").hidden = true; return; }
+  $("buyBig").hidden = true; $("buyEmpty").hidden = true; res.hidden = false;
+  const live = dailyLiving(); if (buy.Ledit) live.L = buy.L;
+  const base = simulate(null), date = buy.date;
+  const list = buyMethods().map(m => judgeBuy(m, amt, date, base, live)).sort((a, b) => BUY_ORDER[a.level] - BUY_ORDER[b.level]);
+  const dt = dateText(date);
+  $("buyFor").textContent = `${dt === "今日" || dt === "明日" ? `${dt} ${dateLong(date)}` : dateLong(date)}に ${fmtYen(amt)} を払う場合`;
+  const box = $("buyList"); box.innerHTML = "";
+  list.forEach(r => {
+    const d = el("details", "buyRow " + r.level); d.dataset.method = r.method; d.dataset.level = r.level;
+    const sm = el("summary"); const top = el("span", "buyTop"); top.append(buyBadge(r.level), el("b", "", r.method)); sm.append(top, el("span", "buyWhy", r.reason));
+    d.appendChild(sm);
+    const body = el("div", "buyBody");
+    const row = (k, v) => { const x = el("div", "buyLine"); x.append(el("span", "k", k), el("span", "v", v)); body.appendChild(x); };
+    row("次の収入まで使えるお金", `${fmtYen(r.f0.free)} → ${fmtYen(r.f1.free)}（1日 ${fmtYen(r.f0.perDay)} → ${fmtYen(r.f1.perDay)}）`);
+    row("お金が出ていく日", r.card ? `${md(r.payDate)}に${cardInfo(r.method).account}から（カードの引き落とし）` : `${dateText(r.date)}に${r.method}から`);
+    if (r.f1.valid) row(`${md(r.f1.next)}からの1か月の見込み`, `${fmtYen(r.f0.afterFree)} → ${fmtYen(r.f1.afterFree)}`);
+    if (!r.card) {
+      const v0 = r.f0.est.vals[r.method] || 0;
+      row(`${r.method}の残高`, r.date === r.f0.today ? `${fmtYen(v0)} → ${fmtYen(r.f1.est.vals[r.method] || 0)}` : `今 ${fmtYen(v0)}（${md(r.date)}に ${fmtYen(amt)} 出ていく予定として計算）`);
+    }
+    if (r.card) {
+      const i = cardInfo(r.method), [yy, mm] = r.date.split("-").map(Number);
+      const closeDay = i.close === 0 ? daysIn(yy, mm) : Math.min(i.close, daysIn(yy, mm));
+      let after = addDays(isoOf(yy, mm, closeDay), 1);
+      if (after <= r.date) { const nk = addMonthKey(monthKey(r.date), 1), [y2, m2] = nk.split("-").map(Number); after = addDays(isoOf(y2, m2, i.close === 0 ? daysIn(y2, m2) : Math.min(i.close, daysIn(y2, m2))), 1); }
+      const nd = cardPayDate(r.method, billKeyOfUse(r.method, after));
+      if (nd !== r.payDate) body.appendChild(el("p", "buyNote", `${md(after)}（あと${daysBetween(r.f0.today, after)}日）以降に使うと、引き落としは ${md(nd)} になります。払う額は同じです。`));
+    }
+    if (r.fix === "charge") body.appendChild(el("p", "buyNote", "チャージや口座の間の移動をするなら、先に「移動」を記録してから試してください。"));
+    if (r.fix === "bank") { const b = el("button", "btn ghost small", "残高を更新する"); b.type = "button"; b.addEventListener("click", () => { closeBuy(true); goBank(); }); body.appendChild(b); }
+    if (r.fix === "income") { const b = el("button", "btn ghost small", "収入の予定を入れる"); b.type = "button"; b.addEventListener("click", () => { closeBuy(true); $("goIncome").click(); }); body.appendChild(b); }
+    if (r.fix === "living") { const b = el("button", "btn ghost small", "ふだんの1日の支出を入れる"); b.type = "button"; b.addEventListener("click", openLEdit); body.appendChild(b); }
+    const when = el("p", "buyNote buyEarly"); when.hidden = true; body.appendChild(when);
+    const rec = el("button", "btn secondary", "この内容で記録する"); rec.type = "button"; rec.addEventListener("click", () => buyRecord(r.method, amt, r.date));
+    body.appendChild(rec);
+    d.appendChild(body); box.appendChild(d);
+  });
+  // 根拠
+  const bs = $("buyBasis"); bs.innerHTML = "";
+  bs.appendChild(el("b", "", "もとにしたもの"));
+  const rc = base.est.rec;
+  bs.appendChild(el("p", "", `・残高：${rc ? `${md(rc.date)}に確かめた残高（${daysBetween(rc.date, base.today)}日前）${base.est.since ? "＋その後の記録" : ""}` : "未入力"}`));
+  const lp = el("p", "");
+  lp.textContent = buy.Ledit ? `・ふだんの1日の支出：${fmtYen(buy.L)}（このページで入れた金額）` : live.L != null
+    ? `・ふだんの1日の支出：${fmtYen(live.L)}（直近${live.days}日、記録がある日 ${live.recDays}日分から${live.bigN ? `。1回3万円以上の${live.bigN}件を除く` : ""}）`
+    : "・ふだんの1日の支出：記録が少ないので、見込みに入っていません";
+  const lb = el("button", "link", "直す"); lb.type = "button"; lb.addEventListener("click", openLEdit); lp.append(" ", lb);
+  bs.appendChild(lp);
+  bs.appendChild(el("p", "", "・登録している収入・固定費・カードの請求"));
+  if (S().savings.length) bs.appendChild(el("p", "", "・貯金用の口座は使えるお金に入れていないので、ここには出していません"));
+  bs.appendChild(el("p", "muted", "保存はしません。記録していない出費があったり、残高を確かめてから日がたっていると、実際より多く出ることがあります。"));
+  // 読み上げ：件数だけ（金額は入れない）
+  const cnt = {}; list.forEach(r => cnt[r.level] = (cnt[r.level] || 0) + 1);
+  $("buyLive").textContent = Object.keys(BUY_ORDER).filter(k => cnt[k]).map(k => `${BUY_LABEL[k]}${cnt[k]}件`).join("、");
+  $("buyWhenOk").hidden = true;
+  if (freeHidden()) maskAmounts(res);
+  // いつなら買える：足りる見込みでない方法を、翌日から見込みの期間の最後まで1日ずつ全部調べる（画面を固めないよう少しずつ）
+  const todo = list.filter(r => r.level === "short" || (r.level === "warn" && r.fix !== "bank" && r.fix !== "living"));
+  if (!todo.length) return;
+  const started = Date.now(), found = {};
+  const end = addDays(base.afterEnd, -1);
+  let qi = 0, day = addDays(date, 1);
+  const step = () => {
+    if (run !== buy.run) return;
+    const t0 = Date.now();
+    while (qi < todo.length && Date.now() - t0 < 40) {
+      const r = todo[qi];
+      if (day > end) { found[r.method] = null; qi++; day = addDays(date, 1); continue; }
+      if (judgeBuy(r.method, amt, day, base, live).level === "ok") { found[r.method] = day; qi++; day = addDays(date, 1); continue; }
+      day = addDays(day, 1);
+    }
+    const timeout = Date.now() - started > 3000;
+    if (qi < todo.length && !timeout) { setTimeout(step, 0); return; }
+    if (run !== buy.run) return;
+    todo.forEach((r, i) => {
+      const p = box.querySelector(`details[data-method="${CSS.escape(r.method)}"] .buyEarly`); if (!p) return;
+      p.hidden = false;
+      p.textContent = r.method in found ? (found[r.method] ? `${dateLong(found[r.method])}以降なら足りる見込みです` : `${md(end)}までの登録内容では、足りる見込みの日が見つかりません`) : "いつなら足りるかは、調べきれませんでした";
+    });
+    if (!list.some(r => r.level === "ok")) {
+      const best = todo.filter(r => found[r.method]).sort((a, b) => found[a.method].localeCompare(found[b.method]))[0];
+      const w = $("buyWhenOk"); w.hidden = false;
+      if (best) {
+        const inc = incomeEvents(found[best.method], found[best.method])[0];
+        w.textContent = `${dateLong(found[best.method])}以降なら足りる見込みです（${best.method}で払う場合）` + (inc ? `。${md(found[best.method])}の${inc.name}の入金を確かめてから` : "");
+      } else w.textContent = todo.some(r => !(r.method in found)) ? "いつなら足りるかは、調べきれませんでした" : `${md(end)}までの登録内容では、足りる見込みの日が見つかりません`;
+    }
+    if (freeHidden()) maskAmounts(res);
+  };
+  setTimeout(step, 0);
+}
+function openLEdit(){
+  const live = dailyLiving();
+  $("buyLEdit").hidden = false; $("buyLInp").value = buy.Ledit ? (buy.L || 0).toLocaleString("ja-JP") : live.L != null ? live.L.toLocaleString("ja-JP") : "";
+  $("buyLInp").focus();
+}
+function buyRecord(method, amt, date){
+  closeBuy(true);
+  setKind("out"); clearAdd();
+  pay = method; $("amt").value = amt.toLocaleString("ja-JP"); $("date").value = date;
+  renderAddChips(); showTab("tAdd");
+  show($("saveMsg"), true, "金額・支払方法・日付を入れました。カテゴリと内容を選んで「記録する」を押すと記録されます（まだ記録していません）。");
+}
+$("buyOpen").addEventListener("click", openBuy);
+$("buyGoBank").addEventListener("click", () => { closeBuy(true); goBank(); });
+moneyInput($("buyAmt"));
+$("buyAmt").addEventListener("input", () => { buy.bigOk = 0; buyLater(); });
+$("buyBigYes").addEventListener("click", () => { buy.bigOk = buyAmt(); renderBuy(); });
+$("buyBigNo").addEventListener("click", () => { $("buyBig").hidden = true; $("buyAmt").focus(); $("buyAmt").select(); });
+$("buyToday").addEventListener("click", () => { buyWhen("today"); renderBuy(); });
+$("buyTomorrow").addEventListener("click", () => { buyWhen("tomorrow"); renderBuy(); });
+$("buyPick").addEventListener("click", () => { buyWhen("pick"); $("buyDate").showPicker && $("buyDate").showPicker(); });
+$("buyDate").addEventListener("change", () => { const v = $("buyDate").value; if (v && v < todayIso()) { $("buyDate").value = buy.date; return; } buyWhen("pick", v); renderBuy(); });
+moneyInput($("buyLInp"));
+$("buyLOk").addEventListener("click", () => { buy.Ledit = true; buy.L = Number(digits($("buyLInp").value)) || 0; $("buyLEdit").hidden = true; renderBuy(); });
+$("buyLReset").addEventListener("click", () => { buy.Ledit = false; buy.L = null; $("buyLEdit").hidden = true; renderBuy(); });
+
 function sampleState(){
   let seed = 20261210;
   const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -2546,6 +2783,9 @@ function sampleState(){
       s.tx.push({id: newId(), date: b.date, memo: `${card}の請求（${Number(k.slice(5))}月）`, cat: CARD_PAY, card, billKey: k, amt: b.estimate, pay: BANK, at: at(addDays(b.date, -14), 20)});
     });
   });
+  // 「これ買って大丈夫？」で「残高が古い」とならないよう、3日前の夜に残高を確かめたことにする
+  const b3 = addDays(today, -3);
+  if (b3 > first) s.balances.push({id: newId(), date: b3, at: at(b3, 23.5), vals: estimate(b3, at(b3, 23.5)).vals});
   state = prev;
   return s;
 }

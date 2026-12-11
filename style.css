@@ -498,3 +498,38 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 #suLead{white-space:pre-line}
 .suMiss b{color:var(--exp)}
 .delAsk p{white-space:pre-line}
+
+/* これ買って大丈夫？ */
+.buyOpen{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;min-height:48px;border:0;border-radius:14px;background:#fff;color:var(--hero2);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.buyOpen svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.buyOpen:active{opacity:.85}
+.buyMain{display:flex;flex-direction:column;gap:12px}
+.buyDateRow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
+.buyDateRow input{min-height:44px;font:inherit;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.buyFor{margin:0!important;font-size:15px}
+.buyWhenOk{background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--radius-s);padding:10px 12px;font-size:14.5px;font-weight:600}
+.buyList{display:flex;flex-direction:column;gap:8px}
+.buyRow{border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.buyRow.short{border-left:4px solid var(--bad)} .buyRow.ok{border-left:4px solid var(--good)} .buyRow.warn,.buyRow.unknown{border-left:4px solid var(--warn-ink)}
+.buyRow summary{list-style:none;cursor:pointer;padding:10px 12px;min-height:44px;display:flex;flex-direction:column;gap:4px}
+.buyRow summary::-webkit-details-marker{display:none}
+.buyTop{display:flex;align-items:center;gap:8px;font-size:15.5px}
+.buyTop b{flex:1}
+.buyTop::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-right:4px}
+.buyRow[open] .buyTop::after{transform:rotate(-135deg)}
+.buyWhy{font-size:14px;color:var(--ink)}
+.buyBadge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px 2px 6px;font-size:13px;font-weight:700;white-space:nowrap}
+.buyBadge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.buyBadge.ok{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
+.buyBadge.short{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.buyBadge.warn,.buyBadge.unknown{background:var(--warn-bg);color:var(--warn-ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn-ink) 35%,transparent)}
+.buyBody{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.buyLine{display:flex;flex-direction:column;gap:1px;border-top:1px solid var(--line);padding-top:7px}
+.buyLine .k{font-size:12.5px;color:var(--muted)} .buyLine .v{font-size:14.5px;font-weight:600}
+.buyNote{margin:0;font-size:13.5px;color:var(--warn-ink);background:var(--warn-bg);border-radius:10px;padding:8px 10px}
+.buyBasis{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.buyBasis b{color:var(--ink);font-size:13.5px}
+.buyBasis p{margin:0} .buyBasis .link{font-size:13px;min-height:40px;padding:0 4px}
+.buyLEdit{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.buyLRow{display:flex;gap:6px;align-items:center}
+.buyLRow input{flex:1;min-width:0;min-height:44px;font:inherit;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
