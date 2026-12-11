@@ -104,7 +104,16 @@ let state = null;
    元のデータをそのまま別の場所（BACKUP_KEY）に残してから進める。設定の「更新前のデータに戻す」で戻せる */
 const BACKUP_KEY = "kakeibo-backup";
 function keepBackup(raw, why){
-  try { if (!localStorage.getItem(BACKUP_KEY)) localStorage.setItem(BACKUP_KEY, JSON.stringify({at: Date.now(), why, raw})); } catch (_) {}
+  try { if (!bkGet()) bkSet({at: Date.now(), why, raw}); } catch (_) {}
+}
+// 保管データの読み書き（ロック中は暗号化して保存するので、メモリの写しを使う）
+function bkGet(){
+  if (LK.on) return LK.bk;
+  try { return JSON.parse(localStorage.getItem(BACKUP_KEY) || "null"); } catch (_) { return null; }
+}
+function bkSet(obj){
+  if (LK.on) { LK.bk = obj; LK.bkDirty = true; lkFlush(); return; }
+  localStorage.setItem(BACKUP_KEY, JSON.stringify(obj));
 }
 function load(){
   let raw = null;
@@ -112,6 +121,8 @@ function load(){
   if (!raw) return null;
   try {
     const data = JSON.parse(raw);
+    // ロックがオンのとき：中身は暗号文。パスコードで開くまで読まない
+    if (data && data.locked === 1 && data.enc) { LK.on = true; LK.info = Object.assign({}, data); delete LK.info.enc; return "locked"; }
     if (data && data.version !== VERSION) keepBackup(raw, "update");
     return normalize(data);
   } catch (_) {
@@ -169,16 +180,80 @@ let SIMULATING = false, SIM_SKIP_INCOME = null;
 function change(fn){
   // 「これ買って大丈夫？」の試算中は、何があっても保存しない
   if (SIMULATING) throw new Error("試算中は保存しません");
+  // ロックがオンで、まだ開いていないときは何もしない（空のデータで上書きしない）
+  if (LK.on && !LK.key) return false;
   const before = SAMPLE_MODE ? null : JSON.stringify(state);
   fn(state);
   if (SAMPLE_MODE) return true;   // サンプルのページでは保存しない（自分のデータに触れない）
-  try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; return true; }
+  try { persist(); saveFailed = false; return true; }
   catch (_) {
     const old = JSON.parse(before); Object.keys(state).forEach(k => delete state[k]); Object.assign(state, old);
     saveFailed = true;
     alertBar("端末に保存できませんでした。今の操作は保存されていません。空き容量が少ないときや、プライベートモードでは保存できないことがあります。");
     return false;
   }
+}
+function persist(){
+  if (LK.on) { LK.dirty = true; lkFlush(); return; }
+  localStorage.setItem(KEY, JSON.stringify(state));
+}
+
+/* ---------- ロックと暗号化（docs/specs/lock.md） ----------
+   データ鍵（AES-GCM 256bit）で家計簿を暗号化し、データ鍵はパスコード・復旧コード・Face ID から作った鍵で包んで保存する。
+   暗号の処理はすべてブラウザに入っている Web Crypto で行い、何も送らない */
+const LK = {on: false, key: null, info: null, saved: null, bk: null, dirty: false, bkDirty: false, busy: null};
+const LK_ITER = 310000, LK_FAIL = "kakeibo-lockfail";
+const te = new TextEncoder(), td = new TextDecoder();
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+function b64(buf){ const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf); let t = ""; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); }
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function aesEnc(key, text){ const iv = rnd(12); return {alg: "AES-GCM", iv: b64(iv), data: b64(await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, te.encode(text)))}; }
+async function aesDec(key, o){ return td.decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: unb64(o.iv)}, key, unb64(o.data))); }
+async function pbkdf(secret, salt, iter, uses){
+  const base = await crypto.subtle.importKey("raw", te.encode(secret), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name: "PBKDF2", hash: "SHA-256", salt, iterations: iter}, base, {name: "AES-GCM", length: 256}, false, uses || ["wrapKey", "unwrapKey"]);
+}
+async function hkdf(secret){
+  const base = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: te.encode("kakeibo-bio")}, base, {name: "AES-GCM", length: 256}, false, ["wrapKey", "unwrapKey"]);
+}
+async function wrapBy(dataKey, kek, extra){ const iv = rnd(12); return Object.assign(extra, {iv: b64(iv), key: b64(await crypto.subtle.wrapKey("raw", dataKey, kek, {name: "AES-GCM", iv}))}); }
+const unwrapBy = (w, kek) => crypto.subtle.unwrapKey("raw", unb64(w.key), kek, {name: "AES-GCM", iv: unb64(w.iv)}, {name: "AES-GCM"}, true, ["encrypt", "decrypt"]);
+async function wrapSecret(dataKey, secret){ const salt = rnd(16); return wrapBy(dataKey, await pbkdf(secret, salt, LK_ITER), {kdf: "PBKDF2-SHA256", iter: LK_ITER, salt: b64(salt)}); }
+async function unwrapSecret(w, secret){ return unwrapBy(w, await pbkdf(secret, unb64(w.salt), w.iter)); }
+// 復旧コード：まぎらわしい文字（0/O、1/I/L）を使わない 20 文字
+const REC_ABC = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+function newRecovery(){ const r = rnd(20); return [...r].map(x => REC_ABC[x % REC_ABC.length]).join("").match(/.{4}/g).join("-"); }
+const normRec = t => String(t || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+// 暗号化して保存する：1つずつ順番に。保存中に次の変更が来たら、終わってから最新の状態だけを保存する
+function lkFlush(){
+  if (LK.busy) return LK.busy;
+  LK.busy = (async () => {
+    while (LK.on && LK.key && (LK.dirty || LK.bkDirty)) {
+      if (LK.dirty) {
+        LK.dirty = false;
+        const text = JSON.stringify(state);
+        try {
+          const enc = await aesEnc(LK.key, text);
+          localStorage.setItem(KEY, JSON.stringify(Object.assign({}, LK.info, {enc})));
+          LK.saved = text; saveFailed = false;
+        } catch (_) {
+          // 保存できなかった：画面のデータも最後に保存できた状態に戻す
+          if (LK.saved) { const old = JSON.parse(LK.saved); Object.keys(state).forEach(k => delete state[k]); Object.assign(state, old); }
+          saveFailed = true;
+          alertBar("端末に保存できませんでした。最後の操作は保存されていません。空き容量が少ないときや、プライベートモードでは保存できないことがあります。");
+          try { renderAll(); } catch (_) {}
+        }
+      } else {
+        LK.bkDirty = false;
+        try {
+          if (LK.bk) localStorage.setItem(BACKUP_KEY, JSON.stringify({locked: 1, enc: await aesEnc(LK.key, JSON.stringify(LK.bk))}));
+          else localStorage.removeItem(BACKUP_KEY);
+        } catch (_) {}
+      }
+    }
+  })().finally(() => { LK.busy = null; });
+  return LK.busy;
 }
 function alertBar(text){ const b = $("backupBar"); b.hidden = false; $("backupText").textContent = text; }
 
@@ -2134,15 +2209,15 @@ function openSettings(){
   stCats = S().cats.map(c => ({orig: c, name: c}));
   drawAcc(); cardEditor($("stCards"), stCards, stAccts);
   drawCats();
-  $("stMsg").hidden = true; $("dataMsg").hidden = true; $("impAsk").hidden = true; $("impUndo").hidden = true; impData = null;
+  $("stMsg").hidden = true; $("dataMsg").hidden = true; $("impAsk").hidden = true; $("impPwBox").hidden = true; $("impUndo").hidden = true; impData = null;
   $("stCheck").hidden = SAMPLE_MODE; $("sampleDataNote").hidden = !SAMPLE_MODE;
-  let bk = null; try { bk = JSON.parse(localStorage.getItem(BACKUP_KEY) || "null"); } catch (_) {}
-  $("stRestore").hidden = !bk; document.querySelectorAll("#setBg .delAsk:not(#impAsk)").forEach(x => x.remove());
+  const bk = bkGet();
+  $("stRestore").hidden = !bk; document.querySelectorAll("#setBg .delAsk:not(#impAsk):not(#impPwBox)").forEach(x => x.remove());
   if (bk) $("stRestore").textContent = `${bk.why === "broken" ? "読めなかった" : bk.why === "restore" ? "戻す前の" : bk.why === "import" ? "読み込む前の" : "アプリ更新前の"}データに戻す（${md(new Date(bk.at).toISOString().slice(0, 10))}に保管）`;
   $("exportHint").textContent = "データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。" +
     (S().lastExport ? `（最後に書き出した日：${md(new Date(S().lastExport).toISOString().slice(0, 10))}）` : "（まだ書き出していません）");
   if (SAMPLE_MODE) ["stImport","stExport","stWipe","stRestore","stSetup","stSample","stSampleHint"].forEach(id => $(id).hidden = true);
-  renderSetLists(); renderWeekStart(); renderPersist();
+  renderSetLists(); renderWeekStart(); renderPersist(); renderLock();
   openPage($("setBg")); setTimeout(setNavMark, 50);
   setSnap = listSnap(); const ua = $("unsavedAsk"); if (ua) ua.remove();
 }
@@ -2199,8 +2274,43 @@ $("stSave").addEventListener("click", () => {
 });
 
 /* ---------- 書き出し・読み込み ---------- */
-async function exportData(){
-  const name = `kakeibo-${todayIso()}.json`, text = JSON.stringify(state, null, 2);
+// 書き出しは、毎回「暗号化する／しない」を選んでもらう（ロックがオンなら「暗号化する」を最初から選ぶ）
+let expDone = null, expEnc = false;
+function openExport(done){
+  expDone = done || null; expEnc = LK.on;
+  $("expPw").value = ""; $("expPw2").value = ""; $("expMsg").hidden = true; $("expGo").disabled = false;
+  renderExpMode(); $("expBg").hidden = false; document.body.classList.add("locked");
+}
+function renderExpMode(){
+  $("expEnc").setAttribute("aria-pressed", String(expEnc)); $("expPlain").setAttribute("aria-pressed", String(!expEnc));
+  $("expPwBox").hidden = !expEnc; $("expPlainHint").hidden = expEnc;
+}
+const closeExport = sheet($("expBg"), $("expClose"));
+$("expEnc").addEventListener("click", () => { expEnc = true; renderExpMode(); $("expPw").focus(); });
+$("expPlain").addEventListener("click", () => { expEnc = false; renderExpMode(); });
+$("expGo").addEventListener("click", async () => {
+  let pw = null;
+  if (expEnc) {
+    pw = $("expPw").value;
+    if (pw.length < 4) { show($("expMsg"), false, "パスワードは4文字以上にしてください。"); return; }
+    if (pw !== $("expPw2").value) { show($("expMsg"), false, "2つのパスワードが同じではありません。"); return; }
+  }
+  $("expGo").disabled = true;
+  try {
+    const okd = await exportData(pw);
+    if (okd) { closeExport(true); if (expDone) expDone(pw != null); }
+  } catch (_) { show($("expMsg"), false, "書き出せませんでした。もう一度お試しください。"); }
+  finally { $("expGo").disabled = false; }
+});
+// 暗号化した書き出しファイル：パスワードから鍵を作り、家計簿のデータ全体を AES-GCM で暗号化する
+async function encryptFile(text, pw){
+  const salt = rnd(16), key = await pbkdf(pw, salt, LK_ITER, ["encrypt", "decrypt"]);
+  return JSON.stringify(Object.assign({app: "My家計簿", kakeibo: "encrypted", v: 1, kdf: "PBKDF2-SHA256", iter: LK_ITER, salt: b64(salt)}, await aesEnc(key, text)));
+}
+async function decryptFile(o, pw){ return JSON.parse(await aesDec(await pbkdf(pw, unb64(o.salt), o.iter, ["encrypt", "decrypt"]), o)); }
+async function exportData(pw){
+  const name = `kakeibo-${todayIso()}.json`, plain = JSON.stringify(state, null, 2);
+  const text = pw != null ? await encryptFile(plain, pw) : plain;
   const file = new File([text], name, {type: "application/json"});
   let done = false;
   // スマホでは共有シートから「ファイルに保存」やドライブに送れる
@@ -2225,33 +2335,58 @@ function dataSummary(d){
   return `記録 ${tx.length}件（${range}）・口座 ${accts}個・固定費 ${(d.fixed || []).length}件`;
 }
 let impData = null;
+const isDataOk = data => !!(data && data.settings && Array.isArray(data.tx));
 async function readDataFile(file){
   const data = JSON.parse(await file.text());
-  if (!data || !data.settings || !Array.isArray(data.tx)) throw new Error("形式が違います");
+  if (data && data.kakeibo === "encrypted" && data.salt && data.iv && data.data) return {encrypted: data};
+  if (!isDataOk(data)) throw new Error("形式が違います");
   return data;
 }
-$("stExport").addEventListener("click", async () => {
-  if (await exportData()) { $("exportHint").textContent = "データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。（最後に書き出した日：今日）"; dataMsg(true, `書き出しました（ファイル名：kakeibo-${todayIso()}.json）。なくさないように、ファイルアプリやクラウドに保存しておいてください。`); }
-});
+$("stExport").addEventListener("click", () => openExport(enc => {
+  $("exportHint").textContent = "データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。（最後に書き出した日：今日）";
+  dataMsg(true, `書き出しました（ファイル名：kakeibo-${todayIso()}.json${enc ? "・暗号化" : ""}）。${enc ? "読み込むときは、いま決めたパスワードが必要です。" : ""}なくさないように、ファイルアプリやクラウドに保存しておいてください。`);
+}));
 let fileMode = "import";
-$("stImport").addEventListener("click", () => { fileMode = "import"; $("impAsk").hidden = true; $("stFile").click(); });
-$("stCheck").addEventListener("click", () => { fileMode = "check"; $("impAsk").hidden = true; $("stFile").click(); });
+$("stImport").addEventListener("click", () => { fileMode = "import"; $("impAsk").hidden = true; $("impPwBox").hidden = true; $("stFile").click(); });
+$("stCheck").addEventListener("click", () => { fileMode = "check"; $("impAsk").hidden = true; $("impPwBox").hidden = true; $("stFile").click(); });
 $("stFile").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = "";
   if (!file) return;
   let data;
   try { data = await readDataFile(file); }
   catch (_) { dataMsg(false, "このファイルは読めませんでした。このアプリの「書き出す」で作ったファイル（kakeibo-日付.json）を選んでください。"); return; }
+  if (data.encrypted) { askFilePw(data.encrypted); return; }
+  gotFile(data);
+});
+// 暗号化したファイル：パスワードを聞いてから、いつもの確認に進む
+let impEnc = null;
+function askFilePw(o){
+  impEnc = o; $("dataMsg").hidden = true; $("impAsk").hidden = true;
+  $("impPw").value = ""; $("impPwMsg").hidden = true; $("impPwBox").hidden = false; $("impPw").focus();
+  $("impPwBox").scrollIntoView({block: "nearest", behavior: "smooth"});
+}
+$("impPwNo").addEventListener("click", () => { impEnc = null; $("impPwBox").hidden = true; });
+$("impPwBox").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!impEnc) return;
+  $("impPwGo").disabled = true;
+  let data = null;
+  try { data = await decryptFile(impEnc, $("impPw").value); } catch (_) {}
+  $("impPwGo").disabled = false;
+  if (!isDataOk(data)) { show($("impPwMsg"), false, "パスワードが違うか、ファイルが壊れています。書き出したときに決めたパスワードを入れてください。"); return; }
+  impEnc = null; $("impPwBox").hidden = true; gotFile(data);
+});
+function gotFile(data){
   if (fileMode === "check") { dataMsg(true, `ファイルの中身：${dataSummary(data)}。このファイルから元に戻せます（読み込みはしていません）。`); return; }
   impData = data; $("dataMsg").hidden = true;
   $("impText").textContent = `今のデータ：${dataSummary(state)}\n読み込むファイル：${dataSummary(data)}\n\n今のデータはこのファイルの内容に置き換わります。置き換える前のデータは保管するので、あとから「読み込む前のデータに戻す」で戻せます。`;
   $("impAsk").hidden = false; $("impAsk").scrollIntoView({block: "nearest", behavior: "smooth"});
-});
+}
 $("impNo").addEventListener("click", () => { impData = null; $("impAsk").hidden = true; });
 $("impYes").addEventListener("click", () => {
   if (!impData) return;
   const before = JSON.stringify(state);
-  try { localStorage.setItem(BACKUP_KEY, JSON.stringify({at: Date.now(), why: "import", raw: before})); }
+  try { bkSet({at: Date.now(), why: "import", raw: before}); }
   catch (_) { $("impAsk").hidden = true; dataMsg(false, "端末の空きが足りず、今のデータを保管できなかったので読み込みをやめました。"); return; }
   const data = impData; impData = null; $("impAsk").hidden = true;
   if (!change(st => replaceState(st, data))) { dataMsg(false, "端末に保存できなかったので、読み込みをやめました（今のデータはそのままです）。"); return; }
@@ -2273,11 +2408,11 @@ function askFirst(btn, text, yesLabel, onYes, danger){
 }
 function restoreBackup(){
   try {
-    const b = JSON.parse(localStorage.getItem(BACKUP_KEY)), data = JSON.parse(b.raw);
+    const b = bkGet(), data = JSON.parse(b.raw);
     const now = JSON.stringify(state);
     change(st => replaceState(st, data));
     // 戻す前のデータも残しておく（もう一度押せば戻せる）
-    localStorage.setItem(BACKUP_KEY, JSON.stringify({at: Date.now(), why: "restore", raw: now}));
+    bkSet({at: Date.now(), why: "restore", raw: now});
     renderAll(); openSettings(); toast("保管していたデータに戻しました。戻す前のデータも保管してあります。");
   } catch (_) { toast("戻せませんでした。"); }
 }
@@ -2298,7 +2433,7 @@ $("stWipe").addEventListener("click", () => {
   $("wipeInput").value = ""; $("wipeYes").disabled = true; $("wipeBg").hidden = false; $("wipeExport").focus();
 });
 $("wipeInput").addEventListener("input", () => { $("wipeYes").disabled = $("wipeInput").value.trim() !== "消す"; });
-$("wipeExport").addEventListener("click", async () => { if (await exportData()) $("wipeExport").textContent = "書き出しました（もう一度書き出す）"; });
+$("wipeExport").addEventListener("click", () => openExport(() => { $("wipeExport").textContent = "書き出しました（もう一度書き出す）"; }));
 $("wipeNo").addEventListener("click", () => { $("wipeBg").hidden = true; $("wipeExport").textContent = "先に書き出す"; });
 $("wipeYes").addEventListener("click", () => {
   if ($("wipeInput").value.trim() !== "消す") return;
@@ -2330,7 +2465,7 @@ function renderBackup(){
     ? `最後の書き出しから${days}日たちました。データはこの端末の中だけにあるので、書き出して保存しておくと安心です。`
     : "データはこの端末の中だけにあります。機種変更などで消えないように、一度書き出して保存しておきましょう。") + (risk ? "（iPhone の Safari では、しばらく開かないとデータが消えることがあります）" : "");
 }
-$("backupNow").addEventListener("click", () => exportData());
+$("backupNow").addEventListener("click", () => openExport());
 $("backupLater").addEventListener("click", () => { change(st => st.settings.backupSnooze = Date.now() + 7 * DAY); renderBackup(); });
 
 /* ---------- はじめの設定 ---------- */
@@ -2908,6 +3043,308 @@ $("openGuide").addEventListener("click", () => openPage($("guideBg")));
    ブラウザに「このサイトのデータは自動で消さないで」とお願いする（対応していない・断られたときは何もしない） */
 if (!SAMPLE_MODE && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => { if (!p) navigator.storage.persist(); }).catch(() => {});
 
+/* ---------- ロックと暗号化：画面 ---------- */
+const pinOk = v => /^\d{4,8}$/.test(v);
+const lkAuto = () => LK.info && LK.info.autoLock != null ? Number(LK.info.autoLock) : 5;
+const bioName = () => isIOS() ? "Face ID・Touch ID" : "顔認証・指紋";
+function pinField(id, label){
+  const l = el("label", "", label), i = el("input");
+  i.id = id; i.type = "password"; i.inputMode = "numeric"; i.pattern = "[0-9]*"; i.maxLength = 8; i.autocomplete = "off"; l.htmlFor = id;
+  l.appendChild(i); return l;
+}
+async function pinMatches(pin){ try { await unwrapSecret(LK.info.wraps.pin, pin); return true; } catch (_) { return false; } }
+// Face ID・指紋：パスキー（WebAuthn）の PRF 拡張で、端末だけが知っている値を受け取って鍵にする。サーバーは使わない
+let bioOk = null;
+async function bioAvail(){
+  if (bioOk != null) return bioOk;
+  try { bioOk = !!(window.PublicKeyCredential && window.isSecureContext && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (_) { bioOk = false; }
+  return bioOk;
+}
+async function bioSecret(w){
+  const a = await navigator.credentials.get({publicKey: {challenge: rnd(32), allowCredentials: [{type: "public-key", id: unb64(w.credId)}], userVerification: "required", timeout: 60000,
+    extensions: {prf: {eval: {first: unb64(w.prfSalt)}}}}});
+  const r = a.getClientExtensionResults().prf;
+  if (!r || !r.results || !r.results.first) throw new Error("この端末では使えません");
+  return r.results.first;
+}
+async function bioCreate(){
+  const prfSalt = rnd(32);
+  const cred = await navigator.credentials.create({publicKey: {rp: {name: "My家計簿"}, user: {id: rnd(16), name: "My家計簿", displayName: "My家計簿"}, challenge: rnd(32),
+    pubKeyCredParams: [{type: "public-key", alg: -7}, {type: "public-key", alg: -257}], timeout: 60000,
+    authenticatorSelection: {authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred"}, extensions: {prf: {eval: {first: prfSalt}}}}});
+  const ext = cred.getClientExtensionResults().prf || {};
+  if (!ext.enabled && !(ext.results && ext.results.first)) throw new Error("この端末では使えません");
+  const w = {credId: b64(cred.rawId), prfSalt: b64(prfSalt)};
+  w.secret = ext.results && ext.results.first ? ext.results.first : await bioSecret(w);
+  return w;
+}
+const bioWrap = (dataKey, b) => hkdf(b.secret).then(k => wrapBy(dataKey, k, {credId: b.credId, prfSalt: b.prfSalt}));
+// ロックをオンにする：暗号化して保存 → 読み直してパスコードで開けるか確かめる。だめなら元のまま
+async function lkEnable(pin, rec, bio){
+  const dataKey = await crypto.subtle.generateKey({name: "AES-GCM", length: 256}, true, ["encrypt", "decrypt"]);
+  const wraps = {pin: await wrapSecret(dataKey, pin), recov: await wrapSecret(dataKey, normRec(rec))};
+  if (bio) wraps.bio = await bioWrap(dataKey, bio);
+  const info = {locked: 1, v: 1, wraps, autoLock: 5};
+  const text = JSON.stringify(state), bk = bkGet();
+  const enc = await aesEnc(dataKey, text), encB = bk ? await aesEnc(dataKey, JSON.stringify(bk)) : null;
+  const prevMain = localStorage.getItem(KEY), prevBk = localStorage.getItem(BACKUP_KEY);
+  const putBack = () => { try { if (prevMain != null) localStorage.setItem(KEY, prevMain); if (prevBk != null) localStorage.setItem(BACKUP_KEY, prevBk); } catch (_) {} };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(Object.assign({}, info, {enc})));
+    const back = JSON.parse(localStorage.getItem(KEY));
+    if (await aesDec(await unwrapSecret(back.wraps.pin, pin), back.enc) !== text) throw new Error("確かめられません");
+    if (encB) localStorage.setItem(BACKUP_KEY, JSON.stringify({locked: 1, enc: encB}));
+  } catch (e) { putBack(); throw e; }
+  Object.assign(LK, {on: true, key: dataKey, info, saved: text, bk, dirty: false, bkDirty: false});
+  try { localStorage.removeItem(LK_FAIL); } catch (_) {}
+}
+// ロックをオフにする：暗号化しない形で保存 → 読み直して確かめる。だめなら暗号化したまま
+async function lkDisable(){
+  await lkFlush();
+  const text = JSON.stringify(state), bk = LK.bk;
+  const prevMain = localStorage.getItem(KEY), prevBk = localStorage.getItem(BACKUP_KEY);
+  try {
+    localStorage.setItem(KEY, text);
+    if (localStorage.getItem(KEY) !== text) throw new Error("確かめられません");
+    if (bk) localStorage.setItem(BACKUP_KEY, JSON.stringify(bk)); else localStorage.removeItem(BACKUP_KEY);
+  } catch (e) {
+    try { localStorage.setItem(KEY, prevMain); if (prevBk != null) localStorage.setItem(BACKUP_KEY, prevBk); } catch (_) {}
+    throw e;
+  }
+  Object.assign(LK, {on: false, key: null, info: null, saved: null, bk: null, dirty: false, bkDirty: false});
+}
+// 設定の「ロックと暗号化」
+let lkUi = null;   // オンにする途中：{step, pin, rec, bio, regen}
+function lkButton(box, id, text, fn, cls){
+  const x = el("button", "btn " + (cls || "ghost"), text); x.type = "button"; if (id) x.id = id;
+  x.addEventListener("click", () => fn(x)); box.appendChild(x); return x;
+}
+// ボタンの下に入力欄を開く。onYes がエラーの文を返したら、その文を出して閉じない
+function lkForm(btn, fields, yesLabel, onYes, note, danger){
+  const next = btn.nextElementSibling;
+  if (next && next.classList.contains("lkAsk")) { next.remove(); return; }
+  document.querySelectorAll("#lockBox .lkAsk").forEach(x => x.remove());
+  const f = el("form", "delAsk lkAsk" + (danger ? "" : " soft"));
+  if (note) f.appendChild(el("p", "", note));
+  fields.forEach(([k, label]) => f.appendChild(pinField("lkf_" + k, label)));
+  const msg = el("div", "msg"); msg.hidden = true; f.appendChild(msg);
+  const no = el("button", "btn ghost small", "やめる"), yes = el("button", "btn small " + (danger ? "danger solid" : "primary"), yesLabel);
+  no.type = "button"; yes.type = "submit";
+  no.addEventListener("click", () => f.remove());
+  f.addEventListener("submit", async e => {
+    e.preventDefault(); yes.disabled = true;
+    const v = {}; fields.forEach(([k]) => v[k] = f.querySelector("#lkf_" + k).value);
+    let err = null;
+    try { err = await onYes(v); } catch (_) { err = "できませんでした。もう一度お試しください（データはそのままです）。"; }
+    yes.disabled = false;
+    if (err) show(msg, false, err); else f.remove();
+  });
+  const bt = el("div", "btns"); bt.append(no, yes); f.appendChild(bt);
+  btn.after(f); f.querySelector("input").focus();
+}
+function renderLock(){
+  const box = $("lockBox"); box.textContent = "";
+  if (SAMPLE_MODE) { box.appendChild(el("p", "hint", "サンプルではロックは使えません（自分の家計簿では、ここからオンにできます）。")); return; }
+  if (lkUi) return drawLkSetup(box);
+  if (!LK.on) {
+    box.append(el("p", "lkState", "ロックはオフです"),
+      el("p", "hint", `オンにすると、開くたびにパスコード（または${bioName()}）が必要になり、データは暗号化してこの端末に保存します。パスコードと復旧コードの両方を忘れると、データは二度と開けません（作った人にも開けません）。`));
+    lkButton(box, "lkOnBtn", "ロックをオンにする", () => { lkUi = {step: 1}; renderLock(); $("lkf1").focus(); });
+    return;
+  }
+  box.append(el("p", "lkState on", "ロックはオンです"),
+    el("p", "hint", "データは暗号化して保存しています。ほかのアプリに切り替えたり画面を消したりして、下の時間がたつと自動でロックします。"));
+  const seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "自動でロックするまでの時間");
+  [[0, "すぐ"], [1, "1分"], [5, "5分"], [15, "15分"]].forEach(([m, t]) => {
+    const x = el("button", "", t); x.type = "button"; x.dataset.min = m; x.setAttribute("aria-pressed", String(lkAuto() === m));
+    x.addEventListener("click", async () => { LK.info.autoLock = m; LK.dirty = true; await lkFlush(); renderLock(); });
+    seg.appendChild(x);
+  });
+  box.append(el("p", "hint", "自動でロックするまでの時間"), seg);
+  lkButton(box, "lkNow", "今すぐロックする", () => lockNow());
+  lkButton(box, "lkChg", "パスコードを変える", x => lkForm(x, [["cur", "今のパスコード"], ["n1", "新しいパスコード（数字4〜8桁）"], ["n2", "もう一度"]], "変える", async v => {
+    if (!await pinMatches(v.cur)) return "今のパスコードが違います。";
+    if (!pinOk(v.n1)) return "新しいパスコードは数字4〜8桁にしてください。";
+    if (v.n1 !== v.n2) return "2つの新しいパスコードが同じではありません。";
+    LK.info.wraps.pin = await wrapSecret(LK.key, v.n1); LK.dirty = true; await lkFlush();
+    toast("パスコードを変えました。");
+  }, "新しいパスコードは6桁以上がおすすめです。"));
+  const bioSlot = el("div"); bioSlot.style.display = "contents"; box.appendChild(bioSlot);
+  lkButton(box, "lkRecNew", "復旧コードを作り直す", x => lkForm(x, [["cur", "今のパスコード"]], "作り直す", async v => {
+    if (!await pinMatches(v.cur)) return "今のパスコードが違います。";
+    lkUi = {step: 2, regen: true, rec: newRecovery()}; renderLock(); $("lockBox").scrollIntoView({block: "start", behavior: "smooth"});
+  }, "新しい復旧コードを表示します。メモしたあと、前の復旧コードは使えなくなります。"));
+  lkButton(box, "lkOff", "ロックをオフにする", x => lkForm(x, [["cur", "今のパスコード"]], "ロックをオフにする", async v => {
+    if (!await pinMatches(v.cur)) return "今のパスコードが違います。";
+    await lkDisable(); renderLock(); toast("ロックをオフにしました。データは暗号化しない形で保存しています。");
+  }, "オフにすると、開くときにパスコードが要らなくなり、データは暗号化しない形でこの端末に保存します。", true), "danger");
+  // Face ID・指紋
+  if (LK.info.wraps.bio) {
+    lkButton(bioSlot, "lkBioOff", `${bioName()}で開くのをやめる`, async () => {
+      delete LK.info.wraps.bio; LK.dirty = true; await lkFlush(); renderLock(); toast(`${bioName()}で開くのをやめました。パスコードで開きます。`);
+    });
+  } else bioAvail().then(okb => {
+    if (!okb) return;
+    lkButton(bioSlot, "lkBioOn", `${bioName()}でも開けるようにする`, async x => {
+      x.disabled = true;
+      try { LK.info.wraps.bio = await bioWrap(LK.key, await bioCreate()); LK.dirty = true; await lkFlush(); renderLock(); toast(`${bioName()}でも開けるようにしました。`); }
+      catch (_) { x.disabled = false; toast(`${bioName()}を使えませんでした（この端末・ブラウザが対応していないか、取り消されました）。パスコードで開けます。`); }
+    });
+  });
+}
+function drawLkSetup(box){
+  const u = lkUi, msg = el("div", "msg"); msg.hidden = true;
+  const cancel = () => { lkUi = null; renderLock(); };
+  const row = (noLabel, yesLabel, onYes) => {
+    const no = el("button", "btn ghost small", noLabel), yes = el("button", "btn primary small", yesLabel);
+    no.type = yes.type = "button"; no.addEventListener("click", cancel);
+    yes.addEventListener("click", async () => { yes.disabled = true; try { await onYes(yes); } finally { yes.disabled = false; } });
+    const bt = el("div", "btns"); bt.append(no, yes); box.append(msg, bt); return yes;
+  };
+  const err = t => show(msg, false, t);
+  async function finish(){
+    try { await lkEnable(u.pin, u.rec, u.bio); }
+    catch (_) { err("ロックをオンにできませんでした（データはそのままです）。空き容量を確かめて、もう一度お試しください。"); return; }
+    lkUi = null; renderLock(); toast("ロックをオンにしました。次に開くときからパスコードが必要です。");
+  }
+  if (u.step === 1) {
+    box.append(el("p", "lkState", "1/3 パスコードを決める"),
+      pinField("lkf1", "パスコード（数字4〜8桁）"), pinField("lkf2", "もう一度"), el("p", "hint", "6桁以上がおすすめです。誕生日など、ほかの人がわかる番号は避けてください。"));
+    row("やめる", "次へ", () => {
+      const a = $("lkf1").value, b = $("lkf2").value;
+      if (!pinOk(a)) return err("パスコードは数字4〜8桁にしてください。");
+      if (a !== b) return err("2つのパスコードが同じではありません。");
+      u.pin = a; u.rec = newRecovery(); u.step = 2; renderLock();
+    });
+  } else if (u.step === 2) {
+    box.append(el("p", "lkState", u.regen ? "新しい復旧コード" : "2/3 復旧コードをメモする"),
+      el("p", "hint", "パスコードを忘れたときは、この復旧コードで開けます。表示するのは今だけです。紙やパスワード管理アプリなど、このスマホ以外の場所にメモしてください。"));
+    const code = el("div", "lkCode num", u.rec); code.id = "lkRecCode"; box.appendChild(code);
+    lkButton(box, "lkCopy", "コピーする", () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(u.rec).then(() => toast("コピーしました。メモ帳などに貼り付けて保存してください。"), () => toast("コピーできませんでした。書き写してください。"));
+    }, "ghost small");
+    const l = el("label", "", "確かめのため、復旧コードの最後の4文字を入れてください"), i = el("input");
+    i.id = "lkLast4"; i.autocomplete = "off"; i.autocapitalize = "characters"; i.spellcheck = false; i.maxLength = 4; l.htmlFor = "lkLast4"; l.appendChild(i); box.appendChild(l);
+    const yes = row("やめる", "メモしました", async () => {
+      if (normRec(i.value) !== normRec(u.rec).slice(-4)) return err("最後の4文字が違います。メモした復旧コードを見て入れてください。");
+      if (u.regen) {
+        LK.info.wraps.recov = await wrapSecret(LK.key, normRec(u.rec)); LK.dirty = true; await lkFlush();
+        lkUi = null; renderLock(); toast("復旧コードを作り直しました。前の復旧コードはもう使えません。"); return;
+      }
+      if (await bioAvail()) { u.step = 3; renderLock(); } else await finish();
+    });
+    yes.id = "lkMemo";
+  } else {
+    box.append(el("p", "lkState", `3/3 ${bioName()}`), el("p", "hint", `${bioName()}でも開けるようにしますか？ あとから設定で変えられます。使えないときは、いつでもパスコードで開けます。`));
+    const no = el("button", "btn ghost small", "使わない"), yes = el("button", "btn primary small", "使う");
+    no.type = yes.type = "button"; no.id = "lkBioNo"; yes.id = "lkBioYes";
+    no.addEventListener("click", async () => { no.disabled = yes.disabled = true; u.bio = null; await finish(); });
+    yes.addEventListener("click", async () => {
+      no.disabled = yes.disabled = true;
+      try { u.bio = await bioCreate(); } catch (_) { u.bio = null; no.disabled = yes.disabled = false; return err(`${bioName()}を使えませんでした（この端末・ブラウザが対応していないか、取り消されました）。「使わない」を押すと、パスコードだけでオンにします。`); }
+      await finish();
+    });
+    const bt = el("div", "btns"); bt.append(no, yes); box.append(msg, bt);
+  }
+}
+// ロック画面
+function lkFailGet(){ try { return JSON.parse(localStorage.getItem(LK_FAIL) || "{}") || {}; } catch (_) { return {}; } }
+function lkFailAdd(){
+  const f = lkFailGet(); f.n = (f.n || 0) + 1;
+  // 5回まちがえたら30秒待つ。そのあとも、まちがえるたびに倍にする（最大5分）。データは消さない
+  if (f.n >= 5) f.until = Date.now() + Math.min(300, 30 * 2 ** (f.n - 5)) * 1000;
+  try { localStorage.setItem(LK_FAIL, JSON.stringify(f)); } catch (_) {}
+  return f;
+}
+const lkWait = () => Math.max(0, Math.ceil(((lkFailGet().until || 0) - Date.now()) / 1000));
+function lkErr(text){ if (text) show($("lkErr"), false, text); else $("lkErr").hidden = true; }
+let lkTimer = null;
+function lkTick(){
+  clearInterval(lkTimer);
+  const go = () => {
+    const w = lkWait(); $("lkGo").disabled = $("lkRecGo").disabled = w > 0;
+    if (w > 0) lkErr(`何度かまちがえたので、${w >= 60 ? Math.floor(w / 60) + "分" + (w % 60 ? (w % 60) + "秒" : "") : w + "秒"}待ってからもう一度入れてください。データは消えません。`);
+    else { clearInterval(lkTimer); if (lkFailGet().until && !$("lkErr").hidden && /待って/.test($("lkErr").textContent)) lkErr(""); }
+  };
+  go(); if (lkWait() > 0) lkTimer = setInterval(go, 1000);
+}
+function lkWrong(what){
+  const f = lkFailAdd();
+  if (f.n >= 5) lkTick(); else lkErr(`${what}が違います。${f.n >= 3 ? `あと${5 - f.n}回まちがえると、しばらく待つことになります。` : ""}`);
+}
+function showLock(){
+  $("lockScr").hidden = false; document.body.classList.add("lkShown");
+  const bio = !!(LK.info.wraps && LK.info.wraps.bio);
+  $("lkBio").hidden = !bio; $("lkBio").textContent = bioName() + "で開く";
+  lkTick();
+  if (bio) lkBioTry(); else setTimeout(() => $("lkPin").focus(), 50);
+}
+async function lkOpen(k){
+  let text;
+  try { text = await aesDec(k, JSON.parse(localStorage.getItem(KEY)).enc); } catch (_) { lkErr("データを開けませんでした。"); return false; }
+  LK.key = k; LK.saved = text;
+  try {
+    const b = JSON.parse(localStorage.getItem(BACKUP_KEY) || "null");
+    if (b && b.locked) LK.bk = JSON.parse(await aesDec(k, b.enc));
+    else if (b) { LK.bk = b; LK.bkDirty = true; }   // 暗号化されていない保管データがあれば、暗号化し直す
+  } catch (_) {}
+  let data = null;
+  try { data = JSON.parse(text); if (data && data.version !== VERSION) keepBackup(text, "update"); } catch (_) { keepBackup(text, "broken"); }
+  try { localStorage.removeItem(LK_FAIL); } catch (_) {}
+  lkErr(""); $("lockScr").hidden = true; document.body.classList.remove("lkShown");
+  start(normalize(data || {}));
+  if (LK.bkDirty) lkFlush();
+  return true;
+}
+async function lkBioTry(){
+  try { await lkOpen(await unwrapBy(LK.info.wraps.bio, await hkdf(await bioSecret(LK.info.wraps.bio)))); }
+  catch (_) { $("lkPin").focus(); }
+}
+$("lkBio").addEventListener("click", lkBioTry);
+$("lkForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (lkWait()) return lkTick();
+  const pin = $("lkPin").value; if (!pin) return;
+  $("lkGo").disabled = true;
+  let k = null; try { k = await unwrapSecret(LK.info.wraps.pin, pin); } catch (_) {}
+  $("lkGo").disabled = false; $("lkPin").value = "";
+  if (!k) { lkWrong("パスコード"); $("lkPin").focus(); return; }
+  await lkOpen(k);
+});
+const lkRecMode = on => {
+  $("lkForm").hidden = on; $("lkForgot").hidden = on; $("lkRecForm").hidden = !on;
+  $("lkBio").hidden = on || !(LK.info.wraps && LK.info.wraps.bio); lkErr(""); lkTick();
+  (on ? $("lkRec") : $("lkPin")).focus();
+};
+$("lkForgot").addEventListener("click", () => lkRecMode(true));
+$("lkRecBack").addEventListener("click", () => lkRecMode(false));
+$("lkRecForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (lkWait()) return lkTick();
+  const a = $("lkNew1").value, b = $("lkNew2").value;
+  if (!pinOk(a)) return lkErr("新しいパスコードは数字4〜8桁にしてください。");
+  if (a !== b) return lkErr("2つの新しいパスコードが同じではありません。");
+  $("lkRecGo").disabled = true;
+  let k = null; try { k = await unwrapSecret(LK.info.wraps.recov, normRec($("lkRec").value)); } catch (_) {}
+  $("lkRecGo").disabled = false;
+  if (!k) return lkWrong("復旧コード");
+  LK.info.wraps.pin = await wrapSecret(k, a);
+  if (await lkOpen(k)) { LK.dirty = true; await lkFlush(); toast("新しいパスコードにしました。復旧コードはそのまま使えます。"); }
+});
+// 自動ロック：ほかのアプリに切り替えて、決めた時間がたってから戻ったらロックする（画面とメモリの鍵を捨てるため、開き直す）
+let lkHiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (!LK.on || !LK.key) return;
+  if (document.hidden) { lkHiddenAt = Date.now(); $("lkCover").hidden = false; lkFlush(); return; }
+  if (Date.now() - lkHiddenAt >= lkAuto() * 60000) lockNow(); else $("lkCover").hidden = true;
+});
+window.addEventListener("pagehide", () => { if (LK.on && LK.key) lkFlush(); });
+async function lockNow(){
+  $("lkCover").hidden = false;
+  await lkFlush();
+  LK.key = null; location.reload();
+}
+
 /* ---------- 起動 ---------- */
 function renderAll(){
   $("sampleBar").hidden = !state.sample;
@@ -2915,20 +3352,26 @@ function renderAll(){
   renderFav(); renderAddChips(); renderBankInputs(); maskAdd(); renderTx(); renderPlanCal(); renderBills(); renderFixed(); renderIncomes(); renderHome(); renderLook(); renderBackup(); renderMiss();
   if (!$("setBg").hidden) renderSetLists();
 }
-state = SAMPLE_MODE ? null : load();
-if (SAMPLE_MODE) state = normalize(sampleState());
-const firstVisit = !state;
-if (!state) state = emptyState();
-if (SAMPLE_MODE) {
-  $("sampleBar").classList.add("slim");
-  $("sampleBar").querySelector("span").textContent = "サンプル（架空のデータ）・操作は保存されません";
-  $("sbStart").className = "link"; $("sbStart").textContent = "自分の家計簿へ ›";
-  document.title = "サンプル｜" + document.title;
+function start(loaded){
+  state = loaded;
+  if (SAMPLE_MODE) state = normalize(sampleState());
+  const firstVisit = !state;
+  if (!state) state = emptyState();
+  if (SAMPLE_MODE) {
+    $("sampleBar").classList.add("slim");
+    $("sampleBar").querySelector("span").textContent = "サンプル（架空のデータ）・操作は保存されません";
+    $("sbStart").className = "link"; $("sbStart").textContent = "自分の家計簿へ ›";
+    document.title = "サンプル｜" + document.title;
+  }
+  $("welcome").hidden = !firstVisit;
+  $("date").value = todayIso();
+  setKind("out");
+  renderAll();
+  // サンプルは、このアプリでわかること（使えるお金）から見せる
+  if (SAMPLE_MODE) { showTab("tHome"); showChk("now"); }
+  if (!firstVisit && !state.sample && !hasData() && !S().setupLater) openSetup();
 }
-$("welcome").hidden = !firstVisit;
-$("date").value = todayIso();
-setKind("out");
-renderAll();
-// サンプルは、このアプリでわかること（使えるお金）から見せる
-if (SAMPLE_MODE) { showTab("tHome"); showChk("now"); }
-if (!firstVisit && !state.sample && !hasData() && !S().setupLater) openSetup();
+const loaded = SAMPLE_MODE ? null : load();
+// ロックがオンなら、パスコード（Face ID）で開くまで家計簿は表示しない
+if (loaded === "locked") { state = emptyState(); showLock(); }
+else start(loaded);

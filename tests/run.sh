@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.."
 python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
 SV=$!; sleep 1
-node tests/flows.mjs && node tests/tabs.mjs 390 && node tests/tabs.mjs 1280 && node tests/buy.mjs 390 && node tests/buy.mjs 1280 && node tests/pressed.mjs && node tests/safari.mjs; R=$?
+node tests/flows.mjs && node tests/tabs.mjs 390 && node tests/tabs.mjs 1280 && node tests/buy.mjs 390 && node tests/buy.mjs 1280 && node tests/pressed.mjs && node tests/safari.mjs && node tests/lock.mjs; R=$?
 kill $SV
 [ $R -eq 0 ] && echo "=== すべてのテストに合格 ===" || echo "=== 不合格があります。公開しないでください ==="
 exit $R

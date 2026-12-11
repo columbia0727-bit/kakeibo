@@ -545,3 +545,24 @@ body.pageOpen #setBg.pageOn .stickySave{bottom:0;padding-bottom:calc(12px + env(
 .brand{cursor:pointer;border-radius:10px;min-height:40px;-webkit-tap-highlight-color:transparent}
 .brand:active{opacity:.7}
 #setH,#guideH{cursor:pointer;min-height:40px;display:flex;align-items:center;-webkit-tap-highlight-color:transparent}
+
+/* ロックと暗号化 */
+.lockScr{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-left,0px)) 24px;overflow:auto}
+.lkBox{width:min(380px,100%);display:flex;flex-direction:column;gap:12px;text-align:center}
+.lkIcon{border-radius:16px;align-self:center}
+.lkBox h2{margin:0;font-size:22px}
+.lkForm{display:flex;flex-direction:column;gap:10px;text-align:left}
+.lkForm label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+#lkPin,#lkNew1,#lkNew2{font-size:22px;letter-spacing:.3em;text-align:center}
+.lkBox .btn{min-height:48px}
+body.lkShown{overflow:hidden}
+#expBg{z-index:45}
+.lockBox{display:flex;flex-direction:column;gap:10px}
+.lockBox .btn{min-height:44px}
+.lockBox .field label,.lockBox label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.lkCode{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:19px;font-weight:700;letter-spacing:.06em;text-align:center;background:var(--surface);border:1px dashed var(--accent-text);border-radius:var(--radius-s);padding:12px;word-break:break-all;user-select:all}
+.lkState{font-weight:700;display:flex;align-items:center;gap:8px}
+.lkState::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.lkState.on::before{background:var(--good)}
+.seg:has(> button:nth-child(4)){grid-template-columns:repeat(4,1fr)}
+#impPwBox label{display:flex;flex-direction:column;gap:6px;font-weight:600}

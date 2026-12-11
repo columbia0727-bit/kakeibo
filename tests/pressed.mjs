@@ -49,6 +49,9 @@ await sec("buy", async () => { await p.click("#tHome"); await p.click("#buyOpen"
 await sec("設定", async () => { await p.click("#openSet"); await p.waitForTimeout(200); await clickAll("#setBg", "設定"); await openPickers("#setBg", "設定"); });
 await sec("はじめの設定", async () => { await p.goto(BASE); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.click("#wEmpty"); await p.waitForTimeout(200);
   for (let i = 0; i < 5; i++) { await clickAll("#setupBg", "はじめの設定" + i); await openPickers("#setupBg", "はじめの設定" + i); if (await p.isVisible("#suNext")) await p.click("#suNext"); } });
+await sec("書き出し", async () => { await p.evaluate(() => openExport()); await clickAll("#expBg", "書き出し"); await p.click("#expClose"); });
+await sec("ロック", async () => { await p.evaluate(async () => { await lkEnable("1234", newRecovery(), null); }); await p.evaluate(() => openSettings()); await p.waitForTimeout(200);
+  await clickAll("#lockBox", "ロック"); await p.waitForTimeout(300); await scan("ロック"); });
 console.log("pressed:", found.size ? "NG\n" + [...found].join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (found.size || errs.length) process.exit(1);

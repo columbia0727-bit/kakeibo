@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612111400">
+<link rel="stylesheet" href="style.css?v=202612111530">
 </head>
 <body>
 <div class="wrap">
@@ -484,6 +484,48 @@
 </div>
 
 <!-- すべてのデータを消す（全画面の確認） -->
+<div class="sheetBg" id="expBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="expH">
+    <div class="top"><h2 id="expH" class="sheetTitle">データを書き出す</h2><button class="btn ghost small" id="expClose" type="button">やめる</button></div>
+    <div class="seg" role="group" aria-label="書き出す形">
+      <button type="button" id="expEnc" aria-pressed="false">暗号化する</button>
+      <button type="button" id="expPlain" aria-pressed="true">暗号化しない</button>
+    </div>
+    <div id="expPwBox" class="field" hidden>
+      <label for="expPw">ファイルを開くパスワード<input id="expPw" type="password" autocomplete="new-password"></label>
+      <label for="expPw2">もう一度<input id="expPw2" type="password" autocomplete="new-password"></label>
+      <p class="hint">4文字以上。読み込むときに必要です。忘れるとファイルは開けません（作った人にも開けません）。スマホのパスコードと同じでもかまいません。</p>
+    </div>
+    <p class="hint" id="expPlainHint">このファイルは、だれでも中身を読める形です。送る相手や保存する場所に気をつけてください。</p>
+    <div id="expMsg" class="msg" hidden></div>
+    <button class="btn primary" id="expGo" type="button">書き出す</button>
+  </div>
+</div>
+
+<div class="lockScr" id="lockScr" hidden role="dialog" aria-modal="true" aria-labelledby="lkH">
+  <div class="lkBox">
+    <img src="icons/icon.svg" alt="" width="64" height="64" class="lkIcon">
+    <h2 id="lkH">My家計簿</h2>
+    <form id="lkForm" class="lkForm">
+      <label for="lkPin">パスコードを入れてください<input id="lkPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" enterkeyhint="go"></label>
+      <button class="btn primary" id="lkGo" type="submit">開く</button>
+    </form>
+    <button class="btn ghost" id="lkBio" type="button" hidden>Face ID・指紋で開く</button>
+    <div id="lkErr" class="msg err" role="alert" hidden></div>
+    <button class="link" id="lkForgot" type="button">パスコードを忘れた</button>
+    <form id="lkRecForm" class="lkForm" hidden>
+      <p class="hint">ロックをオンにしたときにメモした復旧コードを入れて、新しいパスコードを決めてください。</p>
+      <label for="lkRec">復旧コード<input id="lkRec" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label>
+      <label for="lkNew1">新しいパスコード（数字4〜8桁）<input id="lkNew1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off"></label>
+      <label for="lkNew2">もう一度<input id="lkNew2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off"></label>
+      <p class="hint">6桁以上がおすすめです。</p>
+      <button class="btn primary" id="lkRecGo" type="submit">復旧コードで開く</button>
+      <button class="btn ghost" id="lkRecBack" type="button">パスコードで開く</button>
+    </form>
+  </div>
+</div>
+<div class="lockScr" id="lkCover" hidden aria-hidden="true"><img src="icons/icon.svg" alt="" width="64" height="64" class="lkIcon"></div>
+
 <div class="wipeBg" id="wipeBg" hidden role="alertdialog" aria-modal="true" aria-labelledby="wipeH">
   <div class="wipeBox">
     <div class="wipeIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v9"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/></svg></div>
@@ -626,7 +668,7 @@
     <div class="setTop">
       <div class="top"><h2 id="setH" class="sheetTitle">設定</h2><button class="btn ghost small" id="setClose" type="button">閉じる</button></div>
       <nav class="setNav" aria-label="設定の項目">
-        <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secView">表示</button><button type="button" data-go="secInc">収入</button><button type="button" data-go="secFx">固定費</button><button type="button" data-go="secApp">ホーム画面</button><button type="button" data-go="secData">データ・引っ越し</button>
+        <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secView">表示</button><button type="button" data-go="secInc">収入</button><button type="button" data-go="secFx">固定費</button><button type="button" data-go="secApp">ホーム画面</button><button type="button" data-go="secLock">ロック</button><button type="button" data-go="secData">データ・引っ越し</button>
       </nav>
     </div>
     <button class="guideLink" id="openGuide" type="button"><b>使い方と大切な注意</b><span>データはどこに保存される？消えるのはどんなとき？別のスマホへの移し方など</span></button>
@@ -668,6 +710,9 @@
     <p class="hint" id="persistHint" hidden></p>
     <div class="saveLine"><p class="hint" id="verHint" style="margin:0"></p><button class="btn ghost small" id="checkUpd" type="button">新しい版を確かめる</button></div>
 
+    <h3 id="secLock">ロックと暗号化</h3>
+    <div id="lockBox" class="lockBox"></div>
+
     <h3 id="secData">データ・引っ越し</h3>
     <p class="hint" id="exportHint">データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。</p>
     <div class="btns">
@@ -677,6 +722,12 @@
     <button class="link left" id="stCheck" type="button">書き出したファイルの中身を確かめる（読み込まずに見るだけ）</button>
     <p class="hint" id="sampleDataNote" hidden>サンプルでは、書き出し・読み込み・データを消す操作はできません（自分の家計簿では、ここからできます）。</p>
     <div id="impAsk" class="delAsk" hidden><p id="impText"></p><div class="btns"><button class="btn ghost small" id="impNo" type="button">やめる</button><button class="btn danger solid small" id="impYes" type="button">置き換える</button></div></div>
+    <form id="impPwBox" class="delAsk soft" hidden>
+      <p>暗号化されたファイルです。書き出したときに決めたパスワードを入れてください。</p>
+      <label for="impPw">パスワード<input id="impPw" type="password" autocomplete="off"></label>
+      <div id="impPwMsg" class="msg" hidden></div>
+      <div class="btns"><button class="btn ghost small" id="impPwNo" type="button">やめる</button><button class="btn primary small" id="impPwGo" type="submit">開く</button></div>
+    </form>
     <div id="dataMsg" class="msg" hidden></div>
     <button class="btn ghost" id="impUndo" type="button" hidden>読み込む前のデータに戻す</button>
     <input type="file" id="stFile" accept="application/json,.json" hidden>
@@ -698,6 +749,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612111400"></script>
+<script src="app.js?v=202612111530"></script>
 </body>
 </html>
