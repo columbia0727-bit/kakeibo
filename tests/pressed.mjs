@@ -50,6 +50,7 @@ await sec("設定", async () => { await p.click("#openSet"); await p.waitForTime
 await sec("はじめの設定", async () => { await p.goto(BASE); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.click("#wEmpty"); await p.waitForTimeout(200);
   for (let i = 0; i < 5; i++) { await clickAll("#setupBg", "はじめの設定" + i); await openPickers("#setupBg", "はじめの設定" + i); if (await p.isVisible("#suNext")) await p.click("#suNext"); } });
 await sec("書き出し", async () => { await p.evaluate(() => openExport()); await clickAll("#expBg", "書き出し"); await p.click("#expClose"); });
+await sec("報告", async () => { await p.goto(BASE + "?sample"); await p.waitForTimeout(300); await p.evaluate(() => { Object.assign(FEEDBACK, {url: "https://forms.example.test/formResponse", kind: "entry.1", text: "entry.2"}); openFeedback("fbBug"); }); await clickAll("#fbBg", "報告"); });
 await sec("ロック", async () => { await p.evaluate(async () => { await lkEnable("1234", newRecovery(), null); }); await p.evaluate(() => openSettings()); await p.waitForTimeout(200);
   await clickAll("#lockBox", "ロック"); await p.waitForTimeout(300); await scan("ロック"); });
 console.log("pressed:", found.size ? "NG\n" + [...found].join("\n") : "すべてOK", errs.length ? errs : "");

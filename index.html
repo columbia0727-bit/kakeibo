@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612111900">
+<link rel="stylesheet" href="style.css?v=202612112000">
 </head>
 <body>
 <div class="wrap">
@@ -131,6 +131,8 @@
         <p class="hint">記録とカードの利用に、今月の固定費（引き落とし日がまだのものも含む）を足した金額です</p>
         <div class="cats" id="cats"></div>
         <button class="link" id="catsMore" type="button" hidden>すべてのカテゴリと明細は「振り返り」で ›</button>
+        <div class="budgets" id="budgets"></div>
+        <button class="link left" id="budgetGo" type="button">＋ カテゴリごとの予算を決める</button>
       </section>
     </div>
     <div class="view" id="pLook" hidden>
@@ -381,6 +383,7 @@
         <h3 id="buyFor" class="buyFor"></h3>
         <div id="buyWhenOk" class="buyWhenOk" hidden></div>
         <div id="buyList" class="buyList"></div>
+        <div id="buyBudget" class="buyBudget" hidden></div>
         <div id="buyBasis" class="buyBasis"></div>
       </div>
     </div>
@@ -518,6 +521,27 @@
     <p class="hint" id="expPlainHint">このファイルは、だれでも中身を読める形です。送る相手や保存する場所に気をつけてください。</p>
     <div id="expMsg" class="msg" hidden></div>
     <button class="btn primary" id="expGo" type="button">書き出す</button>
+  </div>
+</div>
+
+<div class="sheetBg" id="fbBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">
+    <div class="top"><h2 id="fbH" class="sheetTitle">不具合・改善案を送る</h2><button class="btn ghost small" id="fbClose" type="button">やめる</button></div>
+    <div class="seg" role="group" aria-label="送る内容の種類">
+      <button type="button" id="fbBug" aria-pressed="true">不具合</button>
+      <button type="button" id="fbIdea" aria-pressed="false">改善案</button>
+      <button type="button" id="fbOther" aria-pressed="false">その他</button>
+    </div>
+    <label for="fbText">内容<textarea id="fbText" rows="5" maxlength="2000" placeholder="どの画面で、何をしたら、どうなったか"></textarea></label>
+    <label class="ckLine"><input type="checkbox" id="fbDev" checked><span>端末の情報を添える（アプリの版・端末とブラウザ・画面の大きさ）</span></label>
+    <label class="ckLine" id="fbErrRow" hidden><input type="checkbox" id="fbErrCk" checked><span>起きたエラーの内容を添える</span></label>
+    <details class="fold" id="fbPrevBox">
+      <summary>送る内容をすべて見る</summary>
+      <pre class="fbPrev" id="fbPrev"></pre>
+    </details>
+    <p class="hint">家計簿のデータ（金額・記録・口座やカードの名前）は送りません。送るのはこの画面の内容だけで、アプリを作った人が見て直すのに使います。返事はできません。</p>
+    <div id="fbMsg" class="msg" hidden></div>
+    <button class="btn primary" id="fbGo" type="button">送る</button>
   </div>
 </div>
 
@@ -693,6 +717,8 @@
         <div class="gRow"><b>残高を合わせる・今日から再開</b><span>記録を忘れても大丈夫です。「記録する」→「残高を更新する」で今の残高を入れれば、そこから計算し直します。推定との差は支出には数えません。</span></div>
         <div class="gRow"><b>年1回の固定費</b><span>自動車税などは、固定費で「年1回」を選びます。毎月12分の1ずつ「使えるお金」から先に取り分けて計算します。</span></div>
         <div class="gRow"><b>カード明細の取り込み</b><span>カード会社のCSVを読み込めます。登録済みの利用や、前後3日に同じ金額の利用があるものは、最初からチェックを外します。</span></div>
+        <div class="gRow"><b>月の予算</b><span>「設定」→「予算」でカテゴリごとに1か月の上限を入れると、「今月の使い道」に残りが出ます。80%で黄色、超えると赤。記録したときや「これ買って大丈夫？」でも知らせます。</span></div>
+        <div class="gRow" id="gFb" hidden><b>不具合・改善案を送る</b><span>「設定」のいちばん上から、アプリを作った人に知らせられます。送るのは自分で書いた内容（と、選べば端末の情報）だけで、家計簿のデータは送りません。</span></div>
       </section>
       <section class="gCard">
         <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5M10.5 3v6L5 18.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L13.5 9V3"/><path d="M7.5 15h9"/></svg></span>サンプルについて</h3>
@@ -706,10 +732,11 @@
     <div class="setTop">
       <div class="top"><h2 id="setH" class="sheetTitle">設定</h2><button class="btn ghost small" id="setClose" type="button">閉じる</button></div>
       <nav class="setNav" aria-label="設定の項目">
-        <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secView">表示</button><button type="button" data-go="secInc">収入</button><button type="button" data-go="secFx">固定費</button><button type="button" data-go="secApp">ホーム画面</button><button type="button" data-go="secLock">ロック</button><button type="button" data-go="secData">データ</button>
+        <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secBudget">予算</button><button type="button" data-go="secView">表示</button><button type="button" data-go="secInc">収入</button><button type="button" data-go="secFx">固定費</button><button type="button" data-go="secApp">アプリ</button><button type="button" data-go="secLock">ロック</button><button type="button" data-go="secData">データ</button>
       </nav>
     </div>
     <button class="guideLink" id="openGuide" type="button"><b>使い方と大切な注意</b><span>データはどこに保存される？消えるのはどんなとき？別のスマホへの移し方など</span></button>
+    <button class="guideLink sub" id="openFb" type="button" hidden><b>不具合・改善案を送る</b><span>おかしな動き・使いにくいところ・ほしい機能を、アプリを作った人に知らせます</span></button>
     <h3 id="secAcc">口座・お財布</h3>
     <p class="hint">名前を変えると、これまでの記録や残高もその名前に変わります。「貯金用」にした口座は、残高には入りますが「使えるお金」には含めません。</p>
     <div class="listEd" id="stAcc"></div>
@@ -722,6 +749,11 @@
     <div class="listEd" id="stCats"></div>
     <button class="link left" id="stCatAdd" type="button">＋ 追加する</button>
     <div class="stickySave"><button class="btn primary" id="stSave" type="button">設定を保存する</button><div id="stMsg" class="msg" hidden></div></div>
+
+    <h3 id="secBudget">月の予算</h3>
+    <p class="hint">カテゴリごとに1か月に使う上限を入れると、「確認」の「今月の使い道」に残りが出ます。80%を使うと黄色、超えると赤で知らせます。空にすると予算なしです。入れた金額はすぐに保存されます。</p>
+    <div class="budgetEd" id="stBudget"></div>
+    <div id="budgetMsg" class="msg" hidden></div>
 
     <h3 id="secView">カレンダーの表示</h3>
     <p class="hint">「履歴・予定」と「振り返り」のカレンダーの、週のはじまりです。すぐに保存されます。</p>
@@ -787,6 +819,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612111900"></script>
+<script src="app.js?v=202612112000"></script>
 </body>
 </html>

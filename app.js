@@ -20,7 +20,7 @@
 const SAMPLE_MODE = new URLSearchParams(location.search).has("sample");
 function openSamplePage(){ location.href = "./?sample"; }
 const KEY = "kakeibo-v1";
-const VERSION = 5;
+const VERSION = 6;
 const INCOME = "収入", MOVE = "移動", CARD_PAY = "カード払い", CARD_METHOD = "カード", CARD_OTHER = "カード（カテゴリ未設定）";
 const DEFAULT_CATS = ["食費","日用品","交通費","趣味","衣服","交際費","住居","光熱費","通信費","保険","医療費","美容","税金","その他"];
 const $ = id => document.getElementById(id);
@@ -96,7 +96,7 @@ const keysAround = (from, to) => monthsFrom(addMonthKey(monthKey(from), -1), add
 function emptyState(){
   return {version: VERSION, sample: false,
     settings: {accounts: ["メイン銀行", "PayPay", "現金"], savings: [], cats: DEFAULT_CATS.slice(), cards: [], cardInfo: {},
-      save: 0, lastPay: "", lastExport: 0, backupSnooze: 0, createdAt: Date.now()},
+      save: 0, lastPay: "", lastExport: 0, backupSnooze: 0, createdAt: Date.now(), budgets: {}},
     tx: [], cardUses: [], fixed: [], balances: [], incomes: [], plans: []};
 }
 let state = null;
@@ -170,6 +170,10 @@ function normalize(s){
   // カードの確定額は、どの月の請求かを持つ（休日で引き落とし日が月をまたいでも迷わない）
   out.tx.forEach(t => { if (t.cat === CARD_PAY && !t.billKey) t.billKey = monthKey(t.date); });
   st.savings = st.savings.filter(a => st.accounts.includes(a));
+  // version 6：カテゴリごとの月の予算 {カテゴリ: 金額}。0 や数字でないもの、ないカテゴリの分は持たない
+  const bud = st.budgets && typeof st.budgets === "object" && !Array.isArray(st.budgets) ? st.budgets : {};
+  st.budgets = {};
+  Object.keys(bud).forEach(c => { const n = Math.floor(Number(bud[c])); if (n > 0 && st.cats.includes(c)) st.budgets[c] = n; });
   return out;
 }
 function replaceState(target, src){ Object.keys(target).forEach(k => delete target[k]); Object.assign(target, normalize(src)); }
@@ -497,6 +501,34 @@ function monthStats(key){
   return {inc, exp: sum(list, x => x[1]), cats: list, planned};
 }
 
+/* ---------- 予算（カテゴリごとの月の上限） ----------
+   使った額は monthStats と同じ数え方（記録・カードの利用・今月の固定費。「今月の使い道」と同じ）。80%以上で注意、超えたら赤 */
+const BUDGET_WARN = 0.8;
+const budgetOf = c => Number((S().budgets || {})[c]) || 0;
+const hasBudgets = () => S().cats.some(c => budgetOf(c));
+function budgetRows(key, extra){
+  const used = Object.fromEntries(monthStats(key).cats);
+  return S().cats.filter(c => budgetOf(c)).map(c => {
+    const b = budgetOf(c), u = (used[c] || 0) + (extra && extra[c] || 0);
+    return {cat: c, budget: b, used: u, left: b - u, ratio: u / b, level: u > b ? "over" : u >= b * BUDGET_WARN ? "warn" : "ok"};
+  });
+}
+const budgetText = r => r.left >= 0 ? `残り ${fmtYen(r.left)}／予算 ${fmtYen(r.budget)}` : `${fmtYen(-r.left)} 超え／予算 ${fmtYen(r.budget)}`;
+function budgetGauge(r){
+  const g = el("div", "bGauge " + r.level), i = el("i");
+  i.style.width = Math.min(100, r.ratio * 100).toFixed(1) + "%"; g.appendChild(i);
+  g.setAttribute("role", "img"); g.setAttribute("aria-label", `予算の${Math.round(r.ratio * 100)}%`);
+  return g;
+}
+// 記録したあとに出す一言（80%を超えた・予算を超えた）
+function budgetNote(cat, iso){
+  if (!budgetOf(cat)) return "";
+  const r = budgetRows(monthKey(iso)).find(x => x.cat === cat);
+  const m = Number(monthKey(iso).slice(5, 7)) + "月";
+  if (!r || r.level === "ok") return "";
+  return r.level === "over" ? ` ${m}の${cat}は予算を${fmtYen(-r.left)}超えました。` : ` ${m}の${cat}が予算の${Math.floor(r.ratio * 100)}%になりました（残り${fmtYen(r.left)}）。`;
+}
+
 /* ---------- 共通の表示部品 ---------- */
 function chips(box, list, get, set, cls){
   box.innerHTML = "";
@@ -719,6 +751,7 @@ function renderHome(){
     const a = el("span", "dotName"); const dot = el("i", "dot"); dot.style.background = catColor(name); a.append(dot, el("span", "", name));
     const bar = el("div", "bar"), i = el("i"); i.style.width = (n / max * 100).toFixed(1) + "%"; i.style.background = catColor(name); bar.appendChild(i);
     row.append(a, bar, el("span", "num", fmtYen(n)));
+    if (S().cats.includes(name)) { row.classList.add("tap"); row.title = `${name}の予算を決める`; tappable(row, () => openBudget(name)); }
     box.appendChild(row);
   });
   // 6番目以降は「ほか」にまとめて、合計が今月の支出と合うようにする
@@ -729,6 +762,7 @@ function renderHome(){
     box.appendChild(row);
   }
   if (cur.cats.length) { const t = el("div", "cat total"); t.append(el("span", "", "合計（今月の支出）"), el("span", "num", fmtYen(cur.exp))); box.appendChild(t); }
+  renderBudgets(key);
 
   const sb = $("sched"); sb.innerHTML = "";
   if (!f.before.length && !f.after.length) sb.innerHTML = '<span class="empty">予定されている引き落としはありません。固定費やカードの利用を入れると、ここに出ます。</span>';
@@ -842,6 +876,24 @@ function lookDetails(name, key){
   if (name === CARD_OTHER) allCards().forEach(card => { const b = cardBill(card, key); const n = b.confirmed ? Math.max(0, b.amt - b.known) : 0; if (n) items.push([b.date, "請求額のうち、利用を記録していない分", card, n]); });
   return items.sort((a, b) => (b[0] || "9").localeCompare(a[0] || "9"));
 }
+// 「今月の使い道」の下の予算：カテゴリごとに使った割合と残り。タップで予算を直す
+function renderBudgets(key){
+  const bb = $("budgets"); bb.innerHTML = "";
+  const rows = budgetRows(key);
+  $("budgetGo").textContent = rows.length ? "予算を変える ›" : "＋ カテゴリごとの予算を決める";
+  if (!rows.length) return;
+  bb.appendChild(el("h3", "bHead", `今月の予算`));
+  rows.forEach(r => {
+    const row = el("div", "bRow " + r.level); row.dataset.cat = r.cat;
+    const top = el("div", "bTop"), a = el("span", "dotName"), dot = el("i", "dot");
+    dot.style.background = catColor(r.cat); a.append(dot, el("span", "", r.cat));
+    top.append(a, el("span", "bLeft num", budgetText(r)));
+    row.append(top, budgetGauge(r));
+    if (r.level !== "ok") row.appendChild(el("span", "bNote", r.level === "over" ? "予算を超えています" : `予算の${Math.floor(r.ratio * 100)}%を使いました`));
+    tappable(row, () => openBudget(r.cat)); row.title = `${r.cat}の予算を直す`;
+    bb.appendChild(row);
+  });
+}
 function renderLook(){
   const months = lookMonths();
   if (!lookMonth || !months.includes(lookMonth)) lookMonth = months[months.length - 1];
@@ -866,6 +918,8 @@ function renderLook(){
     row.append(a, bar, el("span", "num", fmtYen(n)));
     tappable(row, () => { lookOpen = lookOpen === name ? "" : name; renderLook(); });
     box.appendChild(row);
+    const br = budgetOf(name) ? budgetRows(lookMonth).find(x => x.cat === name) : null;
+    if (br) { const bl = el("div", "lBud " + br.level); bl.append(budgetGauge(br), el("span", "num", budgetText(br))); box.appendChild(bl); }
     if (lookOpen === name) {
       const det = el("div", "ledger det");
       const items = lookDetails(name, lookMonth);
@@ -1251,6 +1305,7 @@ function saveAdd(inBal){
     undo = () => change(st => { st.tx = st.tx.filter(x => x.id !== rec.id); st.settings[PAY_KEY[kind]] = kind === "out" ? prevLast : prevKind; });
   }
   if (inBal) msg += "（記録済みの残高には反映済みとして、残高は変えていません）";
+  if (kind === "out") msg += budgetNote(cat, iso);
   const keep = {amt: $("amt").value, memo: $("memo").value, date: iso};
   $("amt").value = ""; $("memo").value = ""; $("amt").placeholder = "0"; $("saveMsg").hidden = true; $("lastAmt").hidden = true;
   $("date").value = todayIso(); bigOk = 0;
@@ -2343,7 +2398,13 @@ function saveLists(accRows, cardRows, catRows){
     st.settings.cards = cardNames;
     st.settings.cardInfo = {};
     cards.forEach(r => st.settings.cardInfo[r.name] = {close: r.close, lag: r.lag, pay: r.pay, rule: r.rule === "prev" ? "prev" : "next", account: accMap[r.account] || r.account});
-    if (cats) st.settings.cats = cats.map(r => r.name);
+    if (cats) {
+      st.settings.cats = cats.map(r => r.name);
+      // 予算も名前の変更についていき、消したカテゴリの予算はなくす
+      const nb = {};
+      Object.keys(st.settings.budgets || {}).forEach(c => { const to = catMap[c] || c; if (st.settings.cats.includes(to)) nb[to] = st.settings.budgets[c]; });
+      st.settings.budgets = nb;
+    }
   });
   return "";
 }
@@ -2355,7 +2416,7 @@ function openSettings(){
   stCards = cardRowsFromState();
   stCats = S().cats.map(c => ({orig: c, name: c}));
   drawAcc(); cardEditor($("stCards"), stCards, stAccts);
-  drawCats();
+  drawCats(); drawBudgetEd();
   $("stMsg").hidden = true; $("dataMsg").hidden = true; $("impAsk").hidden = true; $("impPwBox").hidden = true; $("impUndo").hidden = true; impData = null;
   $("stCheck").hidden = SAMPLE_MODE; $("sampleDataNote").hidden = !SAMPLE_MODE;
   const bk = bkGet();
@@ -2413,6 +2474,42 @@ const setNavMark = navSpy($("setBg").querySelector(".setNav"), window, () => $("
 function renderWeekStart(){ $("wsSun").setAttribute("aria-pressed", String(weekStart() === 0)); $("wsMon").setAttribute("aria-pressed", String(weekStart() === 1)); }
 $("wsSun").addEventListener("click", () => { change(st => st.settings.weekStart = 0); renderWeekStart(); renderAll(); });
 $("wsMon").addEventListener("click", () => { change(st => st.settings.weekStart = 1); renderWeekStart(); renderAll(); });
+// 月の予算：カテゴリごとに金額を入れる。欄から出たとき・Enter ですぐ保存する（空なら予算なし）
+function drawBudgetEd(){
+  const box = $("stBudget"); box.innerHTML = ""; $("budgetMsg").hidden = true;
+  S().cats.forEach(c => {
+    const lab = el("label", "bEdRow"); lab.dataset.cat = c;
+    const nm = el("span", "dotName"), dot = el("i", "dot"); dot.style.background = catColor(c); nm.append(dot, el("span", "", c));
+    const wrap = el("span", "bEdIn"), inp = el("input", "num");
+    inp.inputMode = "numeric"; inp.autocomplete = "off"; inp.enterKeyHint = "done"; inp.placeholder = "予算なし";
+    inp.setAttribute("aria-label", `${c}の月の予算（円）`);
+    inp.value = budgetOf(c) ? budgetOf(c).toLocaleString("ja-JP") : "";
+    moneyInput(inp);
+    const commit = () => {
+      const n = Number(digits(inp.value)) || 0;
+      if (n === budgetOf(c)) return;
+      if (!change(st => { st.settings.budgets = Object.assign({}, st.settings.budgets); if (n > 0) st.settings.budgets[c] = n; else delete st.settings.budgets[c]; })) { show($("budgetMsg"), false, "端末に保存できませんでした。"); return; }
+      inp.value = n ? n.toLocaleString("ja-JP") : "";
+      renderHome(); renderLook();
+      show($("budgetMsg"), true, n ? `${c}の予算を月${fmtYen(n)}にしました。` : `${c}の予算をなくしました。`);
+    };
+    inp.addEventListener("change", commit);
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); commit(); inp.blur(); } });
+    wrap.append(el("span", "yen", "¥"), inp);
+    lab.append(nm, wrap); box.appendChild(lab);
+  });
+}
+// 「今月の使い道」からカテゴリを押したとき：設定の予算の欄を開いて、そのカテゴリの欄に入れられるようにする
+function openBudget(cat){
+  if (!$("setBg").hidden) return;
+  openSettings();
+  setTimeout(() => {
+    document.querySelector('#setBg .setNav button[data-go="secBudget"]').click();
+    const row = cat && $("stBudget").querySelector(`label[data-cat="${CSS.escape(cat)}"]`);
+    if (row) { row.classList.add("flash"); setTimeout(() => row.querySelector("input").focus({preventScroll: true}), 450); }
+  }, 80);
+}
+$("budgetGo").addEventListener("click", () => openBudget(""));
 $("stSave").addEventListener("click", () => {
   const err = saveLists(stAcc, stCards, stCats);
   if (err) { show($("stMsg"), false, err); return; }
@@ -2927,6 +3024,21 @@ function buyBadge(level){
   const s = svgEl("svg", {viewBox: "0 0 24 24", "aria-hidden": "true"}); s.appendChild(svgEl("path", {d: BUY_ICON[level]})); b.append(s, el("span", "", BUY_LABEL[level]));
   return b;
 }
+// 予算があるカテゴリについて、この金額を使うと予算を超えるかを並べる（カテゴリは選ばなくてよい）
+function renderBuyBudget(amt, date){
+  const bx = $("buyBudget"); bx.innerHTML = "";
+  const key = monthKey(date), rows = budgetRows(key);
+  bx.hidden = !rows.length;
+  if (!rows.length) return;
+  bx.appendChild(el("b", "", `予算（${Number(key.slice(5, 7))}月）で使うなら`));
+  rows.forEach(r => {
+    const after = r.left - amt, lv = r.left < 0 ? "over" : after < 0 ? "over" : (r.used + amt) >= r.budget * BUDGET_WARN ? "warn" : "ok";
+    const t = r.left < 0 ? `すでに予算を${fmtYen(-r.left)}超えています` : after < 0 ? `残り ${fmtYen(r.left)} → 予算を${fmtYen(-after)}超えます` : `残り ${fmtYen(r.left)} → ${fmtYen(after)}`;
+    const line = el("div", "buyBud " + lv); line.dataset.cat = r.cat;
+    line.append(el("span", "k", r.cat), el("span", "v num", t));
+    bx.appendChild(line);
+  });
+}
 function renderBuy(){
   const amt = buyAmt(), run = ++buy.run;
   const res = $("buyRes");
@@ -2970,6 +3082,7 @@ function renderBuy(){
     body.appendChild(rec);
     d.appendChild(body); box.appendChild(d);
   });
+  renderBuyBudget(amt, date);
   // 根拠
   const bs = $("buyBasis"); bs.innerHTML = "";
   bs.appendChild(el("b", "", "もとにしたもの"));
@@ -3129,6 +3242,7 @@ function sampleState(){
   // 「これ買って大丈夫？」で「残高が古い」とならないよう、3日前の夜に残高を確かめたことにする
   const b3 = addDays(today, -3);
   if (b3 > first) s.balances.push({id: newId(), date: b3, at: at(b3, 23.5), vals: estimate(b3, at(b3, 23.5)).vals});
+  s.settings.budgets = {"食費": 30000, "日用品": 5000, "趣味": 8000, "交際費": 10000};
   state = prev;
   return s;
 }
@@ -3497,6 +3611,82 @@ async function lockNow(){
 }
 
 /* ---------- 起動 ---------- */
+/* ---------- 不具合・改善案を送る（Googleフォーム） ----------
+   利用者が内容を見て「送る」を押したときだけ、この画面の内容をフォームに送る。家計簿のデータは入れない。
+   エラーが起きたときも自動では送らず、「報告する」を出すだけ */
+const FEEDBACK = {url: "", kind: "", text: "", device: "", error: ""};   // フォームの formResponse と各欄の entry.番号
+const fbReady = () => !!(FEEDBACK.url && FEEDBACK.kind && FEEDBACK.text);
+const FB_KINDS = {fbBug: "不具合", fbIdea: "改善案", fbOther: "その他"};
+let fbKind = "fbBug", fbLastErr = null, fbErrShown = false, fbSentAt = 0;
+// 起きたエラーを覚えておく（このアプリのファイルで起きたものだけ。場所の URL はアプリの中の場所だけにする）
+function fbNoteError(msg, stack){
+  const origin = location.origin + location.pathname.replace(/[^/]*$/, "");
+  const clip = t => String(t || "").split(origin).join("").split(location.origin).join("").slice(0, 900);
+  fbLastErr = {msg: clip(msg).slice(0, 300), stack: clip(stack).split("\n").slice(0, 5).join("\n"), at: new Date().toISOString().slice(0, 16).replace("T", " ")};
+  if (!fbReady() || fbErrShown || !state) return;
+  fbErrShown = true;   // 1回開いている間に何度も出さない
+  toast("アプリで問題が起きました。よければ内容を知らせてください。", null, ["報告する", () => openFeedback("fbBug")]);
+}
+window.addEventListener("error", e => {
+  if (e.filename && !e.filename.startsWith(location.origin)) return;   // 拡張機能などほかのもののエラーは数えない
+  fbNoteError(e.message, e.error && e.error.stack || `${e.filename || ""}:${e.lineno || ""}:${e.colno || ""}`);
+});
+window.addEventListener("unhandledrejection", e => {
+  const r = e.reason, st = r && r.stack || "";
+  if (st && !st.includes(location.origin)) return;
+  fbNoteError(r && r.message || String(r), st);
+});
+function fbDevice(){
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  return [`アプリの版：${MY_VER || "—"}`, `端末・ブラウザ：${navigator.userAgent}`, `画面：${innerWidth}×${innerHeight}`,
+    `開き方：${standalone ? "ホーム画面から" : "ブラウザで"}`, `ロック：${LK.on ? "オン" : "オフ"}`, SAMPLE_MODE ? "サンプルのページ" : ""].filter(Boolean).join("\n");
+}
+function fbFields(){
+  const text = $("fbText").value.trim();
+  const dev = $("fbDev").checked ? fbDevice() : "";
+  const err = fbLastErr && $("fbErrCk").checked && !$("fbErrRow").hidden ? `${fbLastErr.at}\n${fbLastErr.msg}\n${fbLastErr.stack}`.trim() : "";
+  return {kind: FB_KINDS[fbKind], text, dev, err};
+}
+function renderFb(){
+  Object.keys(FB_KINDS).forEach(id => $(id).setAttribute("aria-pressed", String(id === fbKind)));
+  $("fbErrRow").hidden = !fbLastErr;
+  const f = fbFields();
+  $("fbPrev").textContent = `種類：${f.kind}\n\n内容：\n${f.text || "（まだ書いていません）"}` + (f.dev ? `\n\n端末の情報：\n${f.dev}` : "") + (f.err ? `\n\nエラーの内容：\n${f.err}` : "");
+}
+function openFeedback(kind){
+  if (!fbReady()) return;
+  if (kind) fbKind = kind;
+  $("fbMsg").hidden = true; $("fbGo").disabled = false;
+  renderFb(); openSheet($("fbBg"));
+  setTimeout(() => $("fbText").focus({preventScroll: true}), 60);
+}
+const closeFb = sheet($("fbBg"), $("fbClose"));
+Object.keys(FB_KINDS).forEach(id => $(id).addEventListener("click", () => { fbKind = id; renderFb(); }));
+["fbText", "fbDev", "fbErrCk"].forEach(id => $(id).addEventListener("input", renderFb));
+$("openFb").addEventListener("click", () => openFeedback(""));
+$("fbGo").addEventListener("click", async () => {
+  const f = fbFields();
+  if (!f.text && !f.err) { show($("fbMsg"), false, "内容を書いてください。"); $("fbText").focus(); return; }
+  if (Date.now() - fbSentAt < 30000) { show($("fbMsg"), false, "さきほど送ったばかりです。少し待ってから送ってください。"); return; }
+  if (navigator.onLine === false) { show($("fbMsg"), false, "インターネットにつながっていません。電波のあるところで送ってください。書いた内容はそのまま残っています。"); return; }
+  const body = new URLSearchParams();
+  body.set(FEEDBACK.kind, f.kind); body.set(FEEDBACK.text, f.text || "（エラーの報告）");
+  if (FEEDBACK.device) body.set(FEEDBACK.device, f.dev || "（添えない）");
+  if (FEEDBACK.error) body.set(FEEDBACK.error, f.err || "なし");
+  $("fbGo").disabled = true;
+  try {
+    // Googleフォームは別のサイトなので、結果は読めない（no-cors）。送れたかどうかは通信が終わったかで判断する
+    await fetch(FEEDBACK.url, {method: "POST", mode: "no-cors", body});
+    fbSentAt = Date.now();
+    $("fbText").value = ""; if (f.err) fbLastErr = null;
+    closeFb(true);
+    toast("送りました。ありがとうございます。");
+  } catch (_) {
+    show($("fbMsg"), false, "送れませんでした。電波のよいところで、もう一度お試しください。書いた内容はそのまま残っています。");
+  } finally { $("fbGo").disabled = false; }
+});
+$("openFb").hidden = $("gFb").hidden = !fbReady();
+
 function renderAll(){
   $("sampleBar").hidden = !state.sample;
   $("setupBar").hidden = SAMPLE_MODE || !S().setupLater || state.balances.length > 0;
