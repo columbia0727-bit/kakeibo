@@ -34,7 +34,13 @@ await nav("#fxNav", "予定・修正");
 await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300);
 if (!(await p.locator("#fxNav button").first().evaluate(x => x.classList.contains("on")))) bad.push("予定・修正: 上に戻るとカレンダーに色なし");
 await p.click("#openSet"); await p.waitForTimeout(300);
-await nav("#setBg .setNav", "設定");
+// 設定のトップは項目の一覧。押すとその項目の専用ページが開き、「戻る」でトップに戻る（12/11 項目が多くなり、1ページが長くなったため）
+for (const pg of await p.evaluate(() => [...document.querySelectorAll("#setBg .setItem")].map(b => b.dataset.page))) {
+  await p.click(`.setItem[data-page="${pg}"]`); await p.waitForTimeout(150);
+  if (!(await p.isVisible("#" + pg))) bad.push(`設定 ${pg}: 専用ページが開かない`);
+  await p.click(`#${pg} .setBack`); await p.waitForTimeout(150);
+  if (!(await p.isVisible("#setBg"))) bad.push(`設定 ${pg}: 戻るで設定のトップに戻らない`);
+}
 await p.click("#wsMon"); await check("seg wsMon", "#wsMon"); await p.click("#wsSun"); await check("seg wsSun", "#wsSun");
 await p.click("#setClose");
 // fixed sheet segs & chips
@@ -65,16 +71,25 @@ if (W < 600 && sb > 844) bad.push(`記録ボタンが最初の画面に入らな
 await p.evaluate(() => { if (!$("setBg").hidden) closeSettings(); }); await p.click("#tFixed"); await p.waitForTimeout(150);
 if (await p.evaluate(() => [...document.querySelectorAll("#fxNav button")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("履歴・予定の項目ボタンが画面からはみ出す");
 await p.evaluate(() => openSettings()); await p.waitForTimeout(150);
-if (await p.evaluate(() => [...document.querySelectorAll(".setNav button")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("設定の項目ボタンが画面からはみ出す");
-if (W <= 430 && await p.evaluate(() => new Set([...document.querySelectorAll("#setBg .setNav button")].map(b => Math.round(b.getBoundingClientRect().top))).size > 2)) bad.push("設定の項目ボタンが3行以上になる（2行に収める）");
+if (await p.evaluate(() => [...document.querySelectorAll("#setBg .setItem")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("設定の項目の一覧が画面からはみ出す");
 // 押す所は小さすぎない（高さ40px以上）。文字は12px以上（文字・ボタンを大きくした, 12/10）
+const SMALL = () => [...document.querySelectorAll("button, select, input:not([type=checkbox]):not([type=date])")].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.height < 40 && !e.closest(".cal, p, .hint"); }).map(e => e.id || e.className || e.tagName);
+const TINY = () => [...document.querySelectorAll("body *")].filter(e => e.offsetParent && e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest(".cal, svg") && parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.className || e.tagName);
 await p.evaluate(() => closeSettings(true));
 for (const tab of ["#tAdd", "#tFixed", "#tHome"]) {
   await p.click(tab); await p.waitForTimeout(150);
-  const small = await p.evaluate(() => [...document.querySelectorAll("button, select, input:not([type=checkbox]):not([type=date])")].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.height < 40 && !e.closest(".cal, p, .hint"); }).map(e => e.id || e.className || e.tagName));
+  const small = await p.evaluate(SMALL);
+  const tiny = await p.evaluate(TINY);
   if (small.length) bad.push(`${tab} の押す所が小さい：${small.slice(0, 5).join(", ")}`);
-  const tiny = await p.evaluate(() => [...document.querySelectorAll("body *")].filter(e => e.offsetParent && e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest(".cal, svg") && parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.className || e.tagName));
   if (tiny.length) bad.push(`${tab} に12px未満の文字：${tiny.slice(0, 5).join(", ")}`);
+}
+// 設定のトップと専用ページも同じように確かめる
+for (const pg of ["setBg", "pgAcc", "pgCard", "pgCat", "pgBudget", "pgInc", "pgFx", "pgLock", "pgData"]) {
+  await p.evaluate(pg => { closeSetPages(); if (pg === "setBg") openSettings(); else openSetPage(pg); }, pg); await p.waitForTimeout(150);
+  const small = await p.evaluate(SMALL), tiny = await p.evaluate(TINY);
+  if (small.length) bad.push(`${pg} の押す所が小さい：${small.slice(0, 5).join(", ")}`);
+  if (tiny.length) bad.push(`${pg} に12px未満の文字：${tiny.slice(0, 5).join(", ")}`);
+  await p.evaluate(() => { closeSetPages(); if (!$("setBg").hidden) closeSettings(true); });
 }
 console.log("tabs " + W + "px:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();

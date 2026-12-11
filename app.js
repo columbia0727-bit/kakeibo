@@ -583,7 +583,13 @@ function sheet(bg, closeBtn, onClose, guard){
   closeBtn.addEventListener("click", () => close());
   bg.addEventListener("click", e => { if (e.target === bg) close(); });
   // 全画面のページは、いちばん上に出ているものだけ閉じる（設定の上に使い方を開いているとき、両方閉じないように）
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !bg.hidden && (!bg.classList.contains("page") || bg.classList.contains("pageOn"))) close(); });
+  // Escape 1回で閉じるのは1枚だけ（閉じたあとに下のページが一番上になっても、続けて閉じない）
+  // ページの上に開いている小さな画面（シート）があれば、先にそちらを閉じる
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.kbClosed || bg.hidden) return;
+    if (bg.classList.contains("page") && (!bg.classList.contains("pageOn") || document.querySelector(".sheetBg:not(.page):not([hidden])"))) return;
+    e.kbClosed = true; close();
+  });
   return close;
 }
 // 全画面のページ（設定・使い方）は、ページ全体のスクロールで表示する。
@@ -629,7 +635,7 @@ function line(dateText, title, sub, amt, opts = {}){
 
 /* ---------- タブ ---------- */
 const TABS = [["tAdd","vAdd"],["tFixed","vFixed"],["tHome","vHome"]];
-const SUBS = ["vTxAll","vFxAll","vBillAll"];
+const SUBS = ["vTxAll","vBillAll"];
 function showTab(tid){
   TABS.forEach(([t, v]) => { const on = t === tid; $(t).setAttribute("aria-selected", String(on)); $(v).hidden = !on; });
   SUBS.forEach(v => $(v).hidden = true);
@@ -643,7 +649,7 @@ function openSub(vid){
 }
 TABS.forEach(([t]) => $(t).addEventListener("click", () => showTab(t)));
 document.querySelectorAll(".back").forEach(b => b.addEventListener("click", () => showTab("tFixed")));
-$("openFx").addEventListener("click", () => openSub("vFxAll"));
+$("openFx").addEventListener("click", () => openSetPage("pgFx"));
 $("moreBill").addEventListener("click", () => { renderBillsAll(); openSub("vBillAll"); });
 $("moreTx").addEventListener("click", () => { txShow = 50; renderTxAll(); openSub("vTxAll"); });
 
@@ -1142,7 +1148,7 @@ function navSpy(nav, scroller, offset){
 // 左上のアプリ名を押すと「記録する」の「支出」へ（ほかのアプリのように、タイトルでいちばん最初の画面に戻る）
 tappable($("brand"), () => { showTab("tAdd"); setKind("out"); });
 // 全画面のページ（設定・使い方）は、左上のページ名を押すといちばん上へ戻る
-["setH", "guideH"].forEach(id => tappable($(id), () => window.scrollTo({top: 0, behavior: "smooth"})));
+["setH", "guideH", "secAcc", "secCard", "secCat", "secBudget", "secInc", "secFx", "secLock", "secData"].forEach(id => tappable($(id), () => window.scrollTo({top: 0, behavior: "smooth"})));
 const fxNavMark = navSpy($("fxNav"), window, () => document.querySelector(".tabs").offsetHeight + $("fxNav").offsetHeight + 4);
 
 /* ---------- 記録する ---------- */
@@ -1606,7 +1612,7 @@ $("cuSplitAdd").addEventListener("click", () => {
 });
 $("cuAmt").addEventListener("input", () => { if (cu) { cuRest(); cuFx(); } });
 function openCu(c){
-  if (!c && !S().cards.length) { openSettings(); show($("stMsg"), false, "先にクレジットカードを追加してください。"); return; }
+  if (!c && !S().cards.length) { openSetPage("pgCard"); show($("stMsgCard"), false, "先にクレジットカードを追加してください。"); return; }
   cu = {id: c ? c.id : null, card: c ? c.card : S().cards[0], cat: c ? (c.cat || "") : S().cats[0], fx: c ? (c.fx || "") : "",
     splits: c && Array.isArray(c.splits) ? c.splits.map(x => ({cat: x.cat, amt: yenStr(x.amt), memo: x.memo || ""})) : []};
   $("cuH").textContent = c ? "カードの利用" : "カードの利用を追加";
@@ -2230,7 +2236,7 @@ function csvCount(){
   $("csvGo").disabled = !n; $("csvGo").textContent = n ? `${n}件を取り込む` : "取り込む行がありません";
 }
 const closeCsv = sheet($("csvBg"), $("csvClose"), () => { csv = null; });
-$("openCsv").addEventListener("click", () => { if (!S().cards.length) { openSettings(); show($("stMsg"), false, "先にクレジットカードを追加してください。"); return; } csv = null; $("csvDone").hidden = true; $("csvPick").textContent = "CSVファイルを選ぶ"; $("csvBody").hidden = true; $("csvMsg").hidden = true; openSheet($("csvBg")); });
+$("openCsv").addEventListener("click", () => { if (!S().cards.length) { openSetPage("pgCard"); show($("stMsgCard"), false, "先にクレジットカードを追加してください。"); return; } csv = null; $("csvDone").hidden = true; $("csvPick").textContent = "CSVファイルを選ぶ"; $("csvBody").hidden = true; $("csvMsg").hidden = true; openSheet($("csvBg")); });
 $("csvPick").addEventListener("click", () => $("csvFile").click());
 // 形式がわかるように、見本のCSV（架空のデータ）を落とせるようにする
 $("csvSample").addEventListener("click", () => {
@@ -2411,12 +2417,13 @@ function saveLists(accRows, cardRows, catRows){
 
 /* ---------- 設定 ---------- */
 let stAcc = [], stCards = [], stCats = [];
-function openSettings(){
+// 設定のデータを画面に入れる（設定のトップ・専用ページのどちらから開いても使う）
+function prepSettings(){
   stAcc = accRowsFromState();
   stCards = cardRowsFromState();
   stCats = S().cats.map(c => ({orig: c, name: c}));
   drawAcc(); cardEditor($("stCards"), stCards, stAccts);
-  drawCats(); drawBudgetEd();
+  drawCats();
   $("stMsg").hidden = true; $("dataMsg").hidden = true; $("impAsk").hidden = true; $("impPwBox").hidden = true; $("impUndo").hidden = true; impData = null;
   $("stCheck").hidden = SAMPLE_MODE; $("sampleDataNote").hidden = !SAMPLE_MODE;
   const bk = bkGet();
@@ -2425,28 +2432,57 @@ function openSettings(){
   $("exportHint").textContent = "データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。" +
     (S().lastExport ? `（最後に書き出した日：${md(new Date(S().lastExport).toISOString().slice(0, 10))}）` : "（まだ書き出していません）");
   if (SAMPLE_MODE) ["stImport","stExport","stWipe","stRestore","stSetup","stSample","stSampleHint"].forEach(id => $(id).hidden = true);
-  renderSetLists(); renderWeekStart(); renderPersist(); renderLock();
-  openPage($("setBg")); setTimeout(setNavMark, 50);
-  setSnap = listSnap(); const ua = $("unsavedAsk"); if (ua) ua.remove();
+  renderSetLists(); renderWeekStart(); renderPersist(); renderLock(); drawBudgetEd(); renderSetMenu();
+  setSnap = listSnap(); document.querySelectorAll(".unsavedAsk").forEach(x => x.remove());
 }
+function openSettings(){ prepSettings(); openPage($("setBg")); }
+// 設定のトップの一覧：項目ごとに、いまの中身を短く出す
+function renderSetMenu(){
+  const st = S(), nb = st.cats.filter(c => budgetOf(c)).length;
+  $("siAcc").textContent = st.accounts.join("・") + (st.savings.length ? `（貯金用 ${st.savings.length}）` : "");
+  $("siCard").textContent = st.cards.length ? st.cards.join("・") : "まだありません";
+  $("siCat").textContent = `${st.cats.length}個`;
+  $("siBudget").textContent = nb ? `${nb}カテゴリに予算` : "まだ決めていません";
+  $("siInc").textContent = state.incomes.length || state.plans.length ? `毎月 ${state.incomes.length}件・1回だけ ${state.plans.filter(x => x.date >= todayIso()).length}件` + (st.save ? `・先取り貯金 ${fmtYen(st.save)}` : "") : "まだありません";
+  $("siFx").textContent = state.fixed.length ? `${state.fixed.length}件` : "まだありません";
+  $("siLock").textContent = LK.on ? "オン" : "オフ";
+  $("siData").textContent = "書き出し・読み込み・別の端末へ移す" + (st.lastExport ? `（最後に書き出した日 ${md(new Date(st.lastExport).toISOString().slice(0, 10))}）` : "");
+}
+// 設定の専用ページ：設定のトップからも、ほかの画面からも開ける。「戻る」で開く前の画面に戻る
+const SET_PAGES = ["pgAcc", "pgCard", "pgCat", "pgBudget", "pgInc", "pgFx", "pgLock", "pgData"];
+const SAVE_OF = {pgAcc: ["stSaveAcc", "stMsgAcc"], pgCard: ["stSaveCard", "stMsgCard"], pgCat: ["stSave", "stMsg"]};
+function openSetPage(id){
+  if ($(id).hidden || !$(id).classList.contains("pageOn")) prepSettings();
+  Object.values(SAVE_OF).forEach(([, m]) => $(m).hidden = true);
+  openPage($(id));
+}
+const SET_CLOSE = {};
+SET_PAGES.forEach(id => {
+  SET_CLOSE[id] = sheet($(id), $(id).querySelector(".setBack"), () => { closePage($(id)); if (!$("setBg").hidden) renderSetMenu(); }, SAVE_OF[id] ? () => unsavedGuard(id) : null);
+});
+function closeSetPages(){ SET_PAGES.forEach(id => { if (!$(id).hidden) SET_CLOSE[id](true); }); }
+// 設定のトップの一覧と、ほかの画面の「◯◯を変える ›」から専用ページへ
+document.querySelectorAll("[data-page]").forEach(b => b.addEventListener("click", () => { if (!$("choiceBg").hidden) closeChoice(true); openSetPage(b.dataset.page); }));
 // 口座・カード・カテゴリの一覧を変えて保存せずに閉じようとしたら、捨ててよいか聞く
 const listSnap = () => JSON.stringify([clean(stAcc), stAcc.map(r => !!r.saving), cardRowsKey(stCards), clean(stCats)]);
 const cardRowsKey = rows => rows.map(r => [String(r.name || "").trim(), r.close, r.lag, r.pay, r.rule, r.account]);
 let setSnap = "";
-const closeSettings = sheet($("setBg"), $("setClose"), () => closePage($("setBg")), () => {
+const closeSettings = sheet($("setBg"), $("setClose"), () => closePage($("setBg")));
+// 口座・カード・カテゴリの専用ページで、変えて保存せずに戻ろうとしたら、捨ててよいか聞く
+function unsavedGuard(id){
   if (!setSnap || listSnap() === setSnap) return true;
-  const btn = $("stSave");
-  if (btn.nextElementSibling && btn.nextElementSibling.id === "unsavedAsk") return false;
-  const ask = el("div", "delAsk"); ask.id = "unsavedAsk";
-  ask.append(el("p", "", "口座・カード・カテゴリの変更をまだ保存していません。"));
-  const no = el("button", "btn ghost small", "保存しないで閉じる"), yes = el("button", "btn primary small", "保存して閉じる");
+  const btn = $(SAVE_OF[id][0]);
+  if (btn.parentElement.querySelector(".unsavedAsk")) return false;
+  const ask = el("div", "delAsk unsavedAsk"); ask.id = "unsavedAsk";
+  ask.append(el("p", "", "変更をまだ保存していません。"));
+  const no = el("button", "btn ghost small", "保存しないで戻る"), yes = el("button", "btn primary small", "保存して戻る");
   no.type = yes.type = "button";
-  no.addEventListener("click", () => { ask.remove(); closeSettings(true); });
-  yes.addEventListener("click", () => { ask.remove(); $("stSave").click(); if ($("stMsg").classList.contains("ok")) closeSettings(true); });
+  no.addEventListener("click", () => { ask.remove(); prepSettings(); SET_CLOSE[id](true); });
+  yes.addEventListener("click", () => { ask.remove(); btn.click(); if ($(SAVE_OF[id][1]).classList.contains("ok")) SET_CLOSE[id](true); });
   const bt = el("div", "btns"); bt.append(no, yes); ask.appendChild(bt);
   btn.after(ask); yes.focus();
   return false;
-});
+}
 $("openSet").addEventListener("click", openSettings);
 const stAccts = () => clean(stAcc).map(r => r.name);
 const drawAcc = () => listEditor($("stAcc"), stAcc, "口座・お財布", () => cardEditor($("stCards"), stCards, stAccts), {saving: true, usage: n => usageOf("acc", n), detail: accDelDetail});
@@ -2470,7 +2506,6 @@ const drawCats = () => listEditor($("stCats"), stCats, "カテゴリ", null, {us
 $("stAccAdd").addEventListener("click", () => { stAcc.push({orig: null, name: "", saving: false}); drawAcc(); [...$("stAcc").querySelectorAll("input")].pop().focus(); });
 $("stCardAdd").addEventListener("click", () => { stCards.push(newCardRow(stAccts())); cardEditor($("stCards"), stCards, stAccts); [...$("stCards").querySelectorAll(".cardRow input")].pop().focus(); });
 $("stCatAdd").addEventListener("click", () => { stCats.push({orig: null, name: ""}); drawCats(); [...$("stCats").querySelectorAll("input")].pop().focus(); });
-const setNavMark = navSpy($("setBg").querySelector(".setNav"), window, () => $("setBg").querySelector(".setTop").offsetHeight - 10);
 function renderWeekStart(){ $("wsSun").setAttribute("aria-pressed", String(weekStart() === 0)); $("wsMon").setAttribute("aria-pressed", String(weekStart() === 1)); }
 $("wsSun").addEventListener("click", () => { change(st => st.settings.weekStart = 0); renderWeekStart(); renderAll(); });
 $("wsMon").addEventListener("click", () => { change(st => st.settings.weekStart = 1); renderWeekStart(); renderAll(); });
@@ -2501,21 +2536,20 @@ function drawBudgetEd(){
 }
 // 「今月の使い道」からカテゴリを押したとき：設定の予算の欄を開いて、そのカテゴリの欄に入れられるようにする
 function openBudget(cat){
-  if (!$("setBg").hidden) return;
-  openSettings();
+  openSetPage("pgBudget");
   setTimeout(() => {
-    document.querySelector('#setBg .setNav button[data-go="secBudget"]').click();
     const row = cat && $("stBudget").querySelector(`label[data-cat="${CSS.escape(cat)}"]`);
     if (row) { row.classList.add("flash"); setTimeout(() => row.querySelector("input").focus({preventScroll: true}), 450); }
   }, 80);
 }
 $("budgetGo").addEventListener("click", () => openBudget(""));
-$("stSave").addEventListener("click", () => {
+Object.values(SAVE_OF).forEach(([b, m]) => $(b).addEventListener("click", () => {
+  document.querySelectorAll(".unsavedAsk").forEach(x => x.remove());
   const err = saveLists(stAcc, stCards, stCats);
-  if (err) { show($("stMsg"), false, err); return; }
-  renderAll(); openSettings();
-  show($("stMsg"), true, "設定を保存しました。");
-});
+  if (err) { show($(m), false, err); return; }
+  renderAll(); prepSettings();
+  show($(m), true, "保存しました。");
+}));
 
 /* ---------- 書き出し・読み込み ---------- */
 // 書き出しは、毎回「暗号化する／しない」を選んでもらう（ロックがオンなら「暗号化する」を最初から選ぶ）
@@ -2634,7 +2668,7 @@ $("impYes").addEventListener("click", () => {
   catch (_) { $("impAsk").hidden = true; dataMsg(false, "端末の空きが足りず、今のデータを保管できなかったので読み込みをやめました。"); return; }
   const data = impData; impData = null; $("impAsk").hidden = true;
   if (!change(st => replaceState(st, data))) { dataMsg(false, "端末に保存できなかったので、読み込みをやめました（今のデータはそのままです）。"); return; }
-  $("welcome").hidden = true; renderAll(); openSettings();
+  $("welcome").hidden = true; renderAll(); prepSettings();
   dataMsg(true, `読み込みました：${dataSummary(state)}。`); $("impUndo").hidden = false;
 });
 $("impUndo").addEventListener("click", () => { $("impUndo").hidden = true; restoreBackup(); });
@@ -2657,7 +2691,7 @@ function restoreBackup(){
     change(st => replaceState(st, data));
     // 戻す前のデータも残しておく（もう一度押せば戻せる）
     bkSet({at: Date.now(), why: "restore", raw: now});
-    renderAll(); openSettings(); toast("保管していたデータに戻しました。戻す前のデータも保管してあります。");
+    renderAll(); prepSettings(); toast("保管していたデータに戻しました。戻す前のデータも保管してあります。");
   } catch (_) { toast("戻せませんでした。"); }
 }
 $("stSample").addEventListener("click", openSamplePage);
@@ -2668,10 +2702,9 @@ $("stRestore").addEventListener("click", () => askFirst($("stRestore"),
 $("stSetup").addEventListener("click", () => askFirst($("stSetup"),
   "口座・今の残高・毎月の収入・カードを、順番に入れ直す画面を開きます。これまでの記録は消えません（残高を入れると、今日の残高として記録します）。",
   "はじめの設定を開く", () => { closeSettings(true); openSetup(); }));
-const renderSetLists = () => { renderIncomes($("stIncomes")); renderFixed($("stFixed")); };
+const renderSetLists = () => renderIncomes($("stIncomes"));
 $("stAddInc").addEventListener("click", () => openInc(null, "monthly"));
 $("stAddPlan").addEventListener("click", () => openInc(null, "once"));
-$("stAddFx").addEventListener("click", () => openFx(null));
 // すべてのデータを消す：全画面で確認し、「消す」と入力するまで消せない
 $("stWipe").addEventListener("click", () => {
   $("wipeInput").value = ""; $("wipeYes").disabled = true; $("wipeBg").hidden = false; $("wipeExport").focus();
@@ -2696,7 +2729,7 @@ function renderA2hs(){
   $("a2hsBar").hidden = SAMPLE_MODE || state.sample || !hasData() || !iosRisk() || (S().a2hsSnooze || 0) > Date.now();
 }
 $("a2hsLater").addEventListener("click", () => { change(st => st.settings.a2hsSnooze = Date.now() + 7 * DAY); renderA2hs(); renderBackup(); });
-$("a2hsHow").addEventListener("click", () => { openSettings(); setTimeout(() => document.querySelector('#setBg .setNav button[data-go="secApp"]').click(), 80); });
+$("a2hsHow").addEventListener("click", () => { openSettings(); setTimeout(() => $("secApp").scrollIntoView({block: "start"}), 80); });
 function renderBackup(){
   renderA2hs();
   const st = S(), now = Date.now();
@@ -2792,7 +2825,7 @@ function renderSetup(){
     }
     [["毎月の固定費（家賃・サブスクなど）", "「履歴・予定」から追加すると、引き落とし日に自動で残高から引かれます。", () => { closeSetup(); showTab("tFixed"); openFx(null); }],
      ["ホーム画面に追加", "アイコンから開けて、電波がなくても使えます。追加のしかたは「設定」にあります。", null],
-     ["ときどき書き出す", "データはこの端末の中だけにあります。「設定」→「書き出す」で保存できます。", null]]
+     ["ときどき書き出す", "データはこの端末の中だけにあります。「設定」→「データ・引っ越し」→「書き出す」で保存できます。", null]]
       .forEach(([t, d, fn]) => {
         const li = el("li"); li.append(el("b", "", t), el("span", "", d));
         if (fn) { const b = el("button", "link left", "固定費を追加する →"); b.type = "button"; b.addEventListener("click", fn); li.appendChild(b); }
@@ -3698,7 +3731,7 @@ function renderAll(){
   $("sampleBar").hidden = !state.sample;
   $("setupBar").hidden = SAMPLE_MODE || !S().setupLater || state.balances.length > 0;
   renderFav(); renderAddChips(); renderBankInputs(); maskAdd(); renderTx(); renderPlanCal(); renderBills(); renderFixed(); renderIncomes(); renderHome(); renderLook(); renderBackup(); renderMiss(); renderResume();
-  if (!$("setBg").hidden) renderSetLists();
+  renderSetLists(); if (!$("setBg").hidden) renderSetMenu();
 }
 function start(loaded){
   state = loaded;

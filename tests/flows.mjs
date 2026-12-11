@@ -51,11 +51,15 @@ ok(await ev(() => state.fixed.length === 1 && state.fixed[0].day === 31 && state
 
 // 5. 設定：全画面・確認してから・× の確認・週のはじまり
 await p.click("#openSet"); await p.waitForTimeout(200);
-await p.click("#stSetup"); ok(await p.isHidden("#setupBg") && await p.locator("#setBg .delAsk:visible").count() === 1, "はじめの設定のやり直しは確認してから");
 await p.click("#wsMon"); ok(await ev(() => document.querySelector("#pCal .wd").textContent === "月"), "週のはじまり");
+await p.click('.setItem[data-page="pgData"]'); await p.waitForTimeout(150);
+await p.click("#stSetup"); ok(await p.isHidden("#setupBg") && await p.locator("#pgData .delAsk:visible").count() === 1, "はじめの設定のやり直しは確認してから");
+await p.click("#stWipe"); ok(await p.isDisabled("#wipeYes"), "すべて消すは「消す」と入力するまで押せない"); await p.click("#wipeNo");
+await p.click("#pgData .setBack"); await p.waitForTimeout(100);
+await p.click('.setItem[data-page="pgAcc"]'); await p.waitForTimeout(150);
 await p.locator("#stAcc .edRow").first().locator("button[aria-label$='を消す']").click();
 ok(await p.locator("#stAcc .delAsk").count() === 1, "使っている口座を消すときは確認");
-await p.click("#stWipe"); ok(await p.isDisabled("#wipeYes"), "すべて消すは「消す」と入力するまで押せない"); await p.click("#wipeNo");
+await ev(() => { prepSettings(); closeSetPages(); });
 await p.click("#setClose");
 
 // 6. サンプルは別ページで、自分のデータに触れない
@@ -227,9 +231,9 @@ if (await upd.count()) { const want = await ev(() => state.incomes[0].amt - 3000
 // CSV：マイナスの行も理由つきで見える
 ok(await ev(() => { csv = {rows: [["2026-12-01", "店A", "500"], ["2026-12-02", "返品", "-300"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "クレジットカード", on: []}; renderCsv(false); return /返品/.test($("csvPreview").textContent) && /取り込みません/.test($("csvPreview").textContent); }), "CSV：取り込まない行も理由つきで出す");
 ok(await ev(() => !!$("csvSample")), "CSVの見本がある");
-// 設定：項目ボタンがスマホ幅でも全部見える・ホーム画面の案内は Android まで書いてある
+// 設定：項目の一覧がスマホ幅でも全部見える・ホーム画面の案内は Android まで書いてある
 await ev(() => { csv = null; openSettings(); }); await p.waitForTimeout(200);
-ok(await ev(() => [...document.querySelectorAll(".setNav button")].every(b => b.getBoundingClientRect().right <= innerWidth)), "設定の項目ボタンが全部画面に入る");
+ok(await ev(() => [...document.querySelectorAll("#setBg .setItem")].length === 8 && [...document.querySelectorAll("#setBg .setItem")].every(b => b.getBoundingClientRect().right <= innerWidth && b.getBoundingClientRect().height >= 44)), "設定の項目の一覧が全部画面に入る");
 ok(await ev(() => /Android：Chrome/.test($("installHint").textContent) && /消えにくく/.test($("installHint").textContent)), "ホーム画面の案内は最後まで・理由つき");
 
 // 15. iPhone実機テストの指摘：残高の欄・記録する画面の金額を隠す・未来の日付の移動
@@ -340,7 +344,7 @@ await ev(() => { Storage.prototype.setItem = window._set; }); await p.click("#cl
 // 読み込み：先に確認、置き換える前のデータに戻せる
 const fileData = {version: 4, settings: {accounts: ["銀行X"], cats: ["食費"], cards: [], cardInfo: {}}, tx: [{id: "f1", date: "2026-01-05", memo: "x", cat: "食費", amt: 100, pay: "銀行X", at: 1}], cardUses: [], fixed: [], balances: [], incomes: [], plans: []};
 const buf = Buffer.from(JSON.stringify(fileData));
-await ev(() => openSettings()); const nBefore = await ev(() => state.tx.length);
+await ev(() => openSetPage("pgData")); const nBefore = await ev(() => state.tx.length);
 await ev(() => { fileMode = "check"; }); await p.setInputFiles("#stFile", {name: "kakeibo-x.json", mimeType: "application/json", buffer: buf});
 await p.waitForFunction(() => /ファイルの中身/.test($("dataMsg").textContent), null, {timeout: 3000}).catch(() => {});
 ok(/ファイルの中身：記録 1件/.test(await p.textContent("#dataMsg")) && await ev(() => state.tx.length) === nBefore, "書き出したファイルの中身を、読み込まずに確かめられる");
@@ -350,20 +354,37 @@ await p.click("#impYes");
 ok(await ev(() => state.tx.length === 1 && state.settings.accounts[0] === "銀行X") && await p.isVisible("#impUndo") && await p.isVisible("#dataMsg"), "読み込んだら結果をボタンの近くに出す");
 await p.click("#impUndo");
 ok(await ev(() => state.tx.length) === nBefore, "読み込む前のデータに戻せる");
-await ev(() => openSettings()); await ev(() => { fileMode = "import"; });
+await ev(() => openSetPage("pgData")); await ev(() => { fileMode = "import"; });
 await p.setInputFiles("#stFile", {name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}")});
 await p.waitForTimeout(300);
 ok(await p.isVisible("#dataMsg") && /読めませんでした/.test(await p.textContent("#dataMsg")) && !/JSON/.test(await p.textContent("#dataMsg")), "読めないファイルは近くに、わかる言葉で知らせる");
 // 口座を消すときの説明
+await ev(() => { closeSetPages(); openSetPage("pgAcc"); }); await p.waitForTimeout(100);
 await p.locator("#stAcc .edRow").first().locator("button[aria-label$='を消す']").click();
 ok(/今の残高/.test(await p.textContent("#stAcc")) && /合計/.test(await p.textContent("#stAcc")), "残高のある口座を消すときは、合計から外れることを説明する");
 await p.locator("#stAcc .delAsk button:has-text('やめる')").click();
 // 保存していない変更
 await p.locator("#stAcc input").first().fill("名前を変えた");
-await p.click("#setClose");
-ok(await p.isVisible("#setBg") && await p.isVisible("#unsavedAsk"), "保存していない変更があれば、閉じる前に聞く");
-await p.click("#unsavedAsk button:has-text('保存しないで閉じる')");
-ok(await p.isHidden("#setBg") && await ev(() => !state.settings.accounts.includes("名前を変えた")), "保存しないで閉じられる");
+await p.click("#pgAcc .setBack");
+ok(await p.isVisible("#pgAcc") && await p.isVisible("#unsavedAsk"), "保存していない変更があれば、戻る前に聞く");
+await p.click("#unsavedAsk button:has-text('保存しないで戻る')");
+ok(await p.isHidden("#pgAcc") && await ev(() => !state.settings.accounts.includes("名前を変えた")), "保存しないで戻れる");
+await ev(() => openSetPage("pgAcc")); await p.locator("#stAcc input").first().fill("名前を変えた"); await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+await p.click("#unsavedAsk button:has-text('保存して戻る')"); await p.waitForTimeout(100);
+ok(await p.isHidden("#pgAcc") && await ev(() => state.settings.accounts[0] === "名前を変えた"), "保存して戻れる");
+// 専用ページは設定以外からも開ける（固定費・収入の「すべて見る」、残高・カード・カテゴリ選び）
+await ev(() => { closeSetPages(); if (!$("setBg").hidden) closeSettings(true); showTab("tFixed"); });
+for (const [btn, pg] of [["#openFx", "pgFx"], ['#incSec [data-page="pgInc"]', "pgInc"], ['#billSec [data-page="pgCard"]', "pgCard"]]) {
+  await p.click(btn); await p.waitForTimeout(120);
+  ok(await p.isVisible("#" + pg) && await p.isHidden("#setBg"), `${btn} から専用ページ ${pg} を開く`);
+  await p.click(`#${pg} .setBack`); await p.waitForTimeout(120);
+  ok(await p.isVisible("#vFixed"), `${pg} の「戻る」で元の画面に戻る`);
+}
+await ev(() => showTab("tAdd")); await p.click('#bankSec [data-page="pgAcc"]'); await p.waitForTimeout(120);
+ok(await p.isVisible("#pgAcc"), "今の残高から口座のページを開く"); await p.click("#pgAcc .setBack");
+await p.click("#pcCat"); await p.click('#catWrap [data-page="pgCat"]'); await p.waitForTimeout(120);
+ok(await p.isVisible("#pgCat") && await p.isHidden("#choiceBg"), "カテゴリを選ぶ画面からカテゴリのページを開く"); await p.click("#pgCat .setBack");
+ok(await ev(() => /固定費を追加/.test($("pgFx").textContent) && !document.getElementById("vFxAll")), "固定費の一覧は1つのページだけ（設定と履歴・予定で同じ）");
 // 今月の収支の表示
 ok(/ここまで/.test(await ev(() => $("bal").closest(".tile").textContent)), "今月の収支は「ここまで」の分と書く");
 // 検索：金額・ひらがな・カテゴリ未設定
@@ -373,7 +394,7 @@ await p.fill("#txQ", "こんびに"); ok(/コンビニ/.test(await p.textContent
 await p.fill("#txQ", "1234"); ok(/コンビニ/.test(await p.textContent("#ledgerAll")), "金額でも探せる");
 await p.fill("#txQ", "1,234"); ok(/コンビニ/.test(await p.textContent("#ledgerAll")), "カンマつきの金額でも探せる");
 // サンプルでは書き出し・読み込みができないことを書く
-await p.goto(BASE + "?sample"); await p.waitForTimeout(300); await ev(() => openSettings());
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300); await ev(() => openSetPage("pgData"));
 ok(await p.isVisible("#sampleDataNote") && await p.isHidden("#stCheck"), "サンプルでは書き出し・読み込みができないと説明する");
 // CSV取り込みの取り消し
 ok(await ev(() => {
@@ -425,8 +446,17 @@ await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
 await p.click("#tFixed"); await p.click("#tAdd"); await p.click("#kindIn"); await p.click("#tHome"); await p.click("#brand");
 ok(await ev(() => !$("vAdd").hidden && kind === "out" && $("kindOut").getAttribute("aria-pressed") === "true"), "アプリ名を押すと「記録する」の「支出」");
 await p.click("#openSet"); await p.waitForTimeout(200);
-ok(await ev(() => getComputedStyle($("setBg")).position === "static" && document.documentElement.scrollHeight > innerHeight * 2), "設定はページ全体でスクロールする");
-await p.evaluate(() => scrollTo(0, 1500)); await p.waitForTimeout(100);
+ok(await ev(() => getComputedStyle($("setBg")).position === "static" && document.documentElement.scrollHeight > innerHeight), "設定はページ全体でスクロールする");
+await ev(() => openSetPage("pgFx")); await p.waitForTimeout(150);
+ok(await ev(() => getComputedStyle($("pgFx")).position === "static" && getComputedStyle($("setBg")).display === "none"), "専用ページもページ全体でスクロールする");
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+ok(await ev(() => $("pgFx").hidden && getComputedStyle($("setBg")).display === "block"), "専用ページを閉じると設定のトップに戻る");
+// 専用ページの上に出した画面（書き出し）を Escape で閉じても、下のページまで閉じない
+await ev(() => { openSetPage("pgData"); openExport(); }); await p.waitForTimeout(100);
+await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+ok(await ev(() => $("expBg").hidden && !$("pgData").hidden && $("pgData").classList.contains("pageOn")), "Escape 1回で閉じるのは上の1枚だけ");
+await ev(() => closeSetPages()); await p.waitForTimeout(100);
+await p.evaluate(() => scrollTo(0, 600)); await p.waitForTimeout(100);
 ok(await ev(() => $("setH").getBoundingClientRect().top >= -1), "スクロールしても設定の見出しは上に残る");
 await p.click("#setH"); await p.waitForTimeout(900); ok(await ev(() => scrollY) === 0, "「設定」を押すと最上部へ");
 await p.click("#openGuide"); await p.waitForTimeout(200);

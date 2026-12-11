@@ -23,7 +23,7 @@ const plainSeed = () => {
 const summary = ev => ev(() => [state.tx.length, state.tx.reduce((a, t) => a + t.amt, 0)].join("/"));
 const stored = ev => ev(() => (localStorage.getItem("kakeibo-v1") || "") + (localStorage.getItem("kakeibo-backup") || ""));
 async function unlock(p, pin){ await p.fill("#lkPin", pin); await p.click("#lkGo"); await p.waitForTimeout(900); }
-async function openLockSec(p){ await p.click("#openSet"); await p.waitForTimeout(200); await p.click('#setBg .setNav button[data-go="secLock"]'); await p.waitForTimeout(200); }
+async function openLockSec(p){ await p.click("#openSet"); await p.waitForTimeout(200); await p.click('.setItem[data-page="pgLock"]'); await p.waitForTimeout(200); }
 
 // --- オンにする ---
 let {ctx, p, ev} = await newPage();
@@ -105,7 +105,7 @@ ok(await p.isHidden("#lockScr"), "4. 復旧で決めた新しいパスコード�
 await openLockSec(p);
 ok(await ev(() => $("lockBox").querySelector('.seg button[aria-pressed="true"]').textContent) === "5分", "自動ロックの既定は5分");
 await p.click('#lockBox .seg button[data-min="0"]'); await p.waitForTimeout(500);
-await p.click("#setClose");
+await p.click("#pgLock .setBack"); await p.click("#setClose");
 const vis = h => ev(h => { Object.defineProperty(document, "hidden", {configurable: true, get: () => h}); document.dispatchEvent(new Event("visibilitychange")); }, h);
 await vis(true);
 ok(await p.isVisible("#lkCover"), "ほかのアプリに切り替えると、中身を隠す");
@@ -116,7 +116,7 @@ ok(await ev(() => LK.info.autoLock === 0), "自動ロックの時間を保存す
 
 // --- 9. 暗号化した書き出し ---
 await openLockSec(p);
-await p.click('#setBg .setNav button[data-go="secData"]'); await p.click("#stExport"); await p.waitForTimeout(200);
+await p.evaluate(() => closeSetPages()); await p.click('.setItem[data-page="pgData"]'); await p.waitForTimeout(150); await p.click("#stExport"); await p.waitForTimeout(200);
 ok(await p.isVisible("#expBg") && await p.getAttribute("#expEnc", "aria-pressed") === "true", "ロック中の書き出しは「暗号化する」を最初から選ぶ");
 await p.fill("#expPw", "pass-1"); await p.fill("#expPw2", "pass-2"); await p.click("#expGo");
 ok(/同じではありません/.test(await p.textContent("#expMsg")), "書き出しのパスワード2つが違うと止める");
@@ -128,7 +128,7 @@ await p.waitForTimeout(300);
 ok(await p.isHidden("#expBg") && /暗号化/.test(await p.textContent("#dataMsg")), "書き出したことを知らせる");
 
 // --- 8. オフにする ---
-await p.click('#setBg .setNav button[data-go="secLock"]'); await p.waitForTimeout(200);
+await p.evaluate(() => closeSetPages()); await p.click('.setItem[data-page="pgLock"]'); await p.waitForTimeout(200);
 await p.click("#lkOff"); await p.fill("#lkf_cur", "246810"); await p.click('#lockBox .lkAsk button[type=submit]'); await p.waitForTimeout(1500);
 const raw8 = await ev(() => localStorage.getItem("kakeibo-v1"));
 ok(!(await ev(() => LK.on)) && raw8.includes("すぐ閉じる") && JSON.parse(raw8).version && await summary(ev) === after6, "8. オフにすると平文に戻り、件数・合計が同じ");
@@ -141,7 +141,7 @@ await ctx.close();
 ({ctx, p, ev} = await newPage());
 await p.goto(BASE); await ev(plainSeed); await p.reload(); await p.waitForTimeout(300);
 await ev(async () => { await lkEnable("1234", newRecovery(), null); localStorage.setItem("kakeibo-lockfail", JSON.stringify({n: 2})); });
-await p.click("#openSet"); await p.waitForTimeout(200);
+await p.click("#openSet"); await p.waitForTimeout(200); await p.click('.setItem[data-page="pgData"]'); await p.waitForTimeout(150);
 await p.click("#stWipe"); ok(/ロック（パスコード・復旧コード・Face ID）の設定も解除されます/.test(await p.textContent("#wipeBg")), "消す前の確認に、ロックも解除されると書く");
 await p.fill("#wipeInput", "消す"); await p.click("#wipeYes"); await p.waitForTimeout(500);
 ok(await ev(() => !LK.on && !/"locked"/.test(localStorage.getItem("kakeibo-v1") || "") && localStorage.getItem("kakeibo-backup") === null && localStorage.getItem("kakeibo-lockfail") === null && state.tx.length === 0), "すべてのデータを消すと、ロックと保管データも消える");
@@ -152,7 +152,7 @@ await ctx.close();
 // --- 9. 別の端末（ロックなし）で読み込む ---
 ({ctx, p, ev} = await newPage());
 await p.goto(BASE); await ev(() => { const st = emptyState(); st.settings.lastExport = Date.now(); st.settings.setupLater = 1; localStorage.setItem("kakeibo-v1", JSON.stringify(st)); }); await p.reload(); await p.waitForTimeout(300);
-await p.click("#openSet"); await p.waitForTimeout(200);
+await p.click("#openSet"); await p.waitForTimeout(200); await p.click('.setItem[data-page="pgData"]'); await p.waitForTimeout(150);
 await p.click("#stExport"); await p.waitForTimeout(100);
 ok(await p.getAttribute("#expPlain", "aria-pressed") === "true" && await p.isVisible("#expPlainHint"), "ロックなしの書き出しは「暗号化しない」を最初に選び、だれでも読めると書く");
 await p.click("#expClose");
@@ -169,7 +169,7 @@ await ctx.close();
 // --- 10. サンプル ---
 ({ctx, p, ev} = await newPage());
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
-await p.click("#openSet"); await p.waitForTimeout(200);
+await openLockSec(p);
 ok(await p.isHidden("#lockScr") && /サンプルではロックは使えません/.test(await p.textContent("#lockBox")) && await p.locator("#lkOnBtn").count() === 0, "10. サンプルではロックの画面・設定が出ない");
 ok(await ev(() => localStorage.getItem("kakeibo-v1") === null), "10. サンプルは自分のデータに触れない");
 await ctx.close();

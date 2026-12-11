@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612112030">
+<link rel="stylesheet" href="style.css?v=202612112100">
 </head>
 <body>
 <div class="wrap">
@@ -212,6 +212,7 @@
       </div>
       <div id="bankMsg" class="msg" hidden></div>
       <button class="btn ghost" id="bankGap" type="button" hidden></button>
+      <button class="link left" data-page="pgAcc" type="button">口座・お財布を追加・変更する ›</button>
     </section>
   </div>
 
@@ -234,7 +235,7 @@
       <div class="ledger" id="ledger"></div>
     </section>
     <section aria-labelledby="incH" id="incSec">
-      <h2 id="incH">収入の予定</h2>
+      <div class="secHead"><h2 id="incH">収入の予定</h2><button class="link" data-page="pgInc" type="button">すべて見る</button></div>
       <p class="hint">登録しておくと、次の収入日と金額が自動で決まり、「使えるお金」の計算に使います</p>
       <div class="ledger" id="incomes"></div>
       <div class="btns">
@@ -257,6 +258,7 @@
         <button class="btn ghost small" id="openCsv" type="button">明細CSVを取り込む</button>
       </div>
       <div id="csvDone" class="msg" hidden></div>
+      <button class="link left" data-page="pgCard" type="button">カードの追加・締め日と引き落とし日の変更 ›</button>
     </section>
     <section aria-labelledby="fxLinkH" id="fxSec">
       <div class="secHead"><h2 id="fxLinkH">毎月の固定費</h2><button class="link" id="openFx" type="button">すべて見る</button></div>
@@ -284,15 +286,6 @@
       <h2 id="billAllH">カードの請求の一覧</h2>
       <p class="hint">タップすると確定額を入れたり直したりできます</p>
       <div class="ledger" id="billsAll"></div>
-    </section>
-  </div>
-  <div class="view" id="vFxAll" hidden>
-    <div class="mnav"><button class="btn ghost small back" type="button">‹ 戻る</button></div>
-    <section aria-labelledby="fxH">
-      <h2 id="fxH">毎月の固定費</h2>
-      <p class="hint">タップすると修正・削除できます</p>
-      <div id="fixed"></div>
-      <button class="btn primary small" id="addFx" type="button">＋ 固定費を追加する</button>
     </section>
   </div>
 
@@ -348,7 +341,7 @@
 <div class="sheetBg" id="choiceBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="choiceH">
     <div class="top"><h2 id="choiceH" class="sheetTitle">選ぶ</h2><button class="btn ghost small" id="choiceClose" type="button">閉じる</button></div>
-    <div id="catWrap" class="field"><div class="chips big" id="catChips"></div></div>
+    <div id="catWrap" class="field"><div class="chips big" id="catChips"></div><button class="link left" data-page="pgCat" type="button">カテゴリの一覧を変える ›</button></div>
     <div id="payField" class="field"><div class="chips big" id="payChips"></div></div>
     <div id="toWrap" class="field"><div class="chips big" id="toChips"></div><span class="hint">PayPayへのチャージ、ATMでの引き出し、貯金口座への移動など。合計の残高は変わりません。</span></div>
   </div>
@@ -689,7 +682,7 @@
       </section>
       <section class="gCard">
         <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>ロック（パスコード・Face ID）</h3>
-        <p>「設定」→「ロック」でオンにすると、開くたびにパスコード（または Face ID・指紋）が必要になり、データは暗号化して保存します。使うかどうかは自由です。</p>
+        <p>「設定」→「ロックと暗号化」でオンにすると、開くたびにパスコード（または Face ID・指紋）が必要になり、データは暗号化して保存します。使うかどうかは自由です。</p>
         <div class="gRow"><b>復旧コード</b><span>オンにするときに1回だけ表示されます。パスコードを忘れて決め直すときに必要なので、スマホ以外の場所にメモしてください。</span></div>
         <div class="gRow"><b>パスコードを忘れたら</b><span>ロック画面の「パスコードを忘れた」から、復旧コードを入れて新しいパスコードを決めます。</span></div>
         <p class="gWarn"><b>パスコードと復旧コードの両方がわからないと、データは二度と開けません</b>（作った人にも開けません）。そのときは、ホーム画面のアイコンを削除して追加し直すと（ブラウザなら、このサイトのデータを消すと）、最初から使い直せます。書き出したファイルがあれば、読み込んで戻せます。</p>
@@ -704,9 +697,9 @@
       <section class="gCard">
         <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13l-3.5-3.5M20 15H7l3.5 3.5"/></svg></span>別のスマホやPCへ移すには（機種変更など）</h3>
         <ol class="gSteps">
-          <li><span>今の端末で「設定」→「<b>書き出す</b>」を押します。</span></li>
+          <li><span>今の端末で「設定」→「データ・引っ越し」→「<b>書き出す</b>」を押します。</span></li>
           <li><span>出てきた共有の画面で、新しい端末へ送ります（iPhone 同士なら AirDrop、ほかは自分あてのメール・LINE・Googleドライブなど）。</span></li>
-          <li><span>新しい端末でこのアプリを開き、「設定」→「<b>読み込む</b>」で受け取ったファイルを選びます。</span></li>
+          <li><span>新しい端末でこのアプリを開き、「設定」→「データ・引っ越し」→「<b>読み込む</b>」で受け取ったファイルを選びます。</span></li>
         </ol>
         <p class="gTip">読み込むと、新しい端末のデータはファイルの内容に置き換わります。2つの端末で別々に記録すると合わせられないので、使う端末は1つに決めてください。</p>
       </section>
@@ -717,7 +710,7 @@
         <div class="gRow"><b>残高を合わせる・今日から再開</b><span>記録を忘れても大丈夫です。「記録する」→「残高を更新する」で今の残高を入れれば、そこから計算し直します。推定との差は支出には数えません。</span></div>
         <div class="gRow"><b>年1回の固定費</b><span>自動車税などは、固定費で「年1回」を選びます。毎月12分の1ずつ「使えるお金」から先に取り分けて計算します。</span></div>
         <div class="gRow"><b>カード明細の取り込み</b><span>カード会社のCSVを読み込めます。登録済みの利用や、前後3日に同じ金額の利用があるものは、最初からチェックを外します。</span></div>
-        <div class="gRow"><b>月の予算</b><span>「設定」→「予算」でカテゴリごとに1か月の上限を入れると、「今月の使い道」に残りが出ます。80%で黄色、超えると赤。記録したときや「これ買って大丈夫？」でも知らせます。</span></div>
+        <div class="gRow"><b>月の予算</b><span>「設定」→「月の予算」でカテゴリごとに1か月の上限を入れると、「今月の使い道」に残りが出ます。80%で黄色、超えると赤。記録したときや「これ買って大丈夫？」でも知らせます。</span></div>
         <div class="gRow" id="gFb" hidden><b>不具合・改善案を送る</b><span>「設定」のいちばん上から、アプリを作った人に知らせられます。送るのは自分で書いた内容（と、選べば端末の情報）だけで、家計簿のデータは送りません。</span></div>
       </section>
       <section class="gCard">
@@ -729,31 +722,19 @@
 </div>
 <div class="sheetBg page" id="setBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setH">
-    <div class="setTop">
-      <div class="top"><h2 id="setH" class="sheetTitle">設定</h2><button class="btn ghost small" id="setClose" type="button">閉じる</button></div>
-      <nav class="setNav" aria-label="設定の項目">
-        <button type="button" data-go="secAcc">口座</button><button type="button" data-go="secCard">カード</button><button type="button" data-go="secCat">カテゴリ</button><button type="button" data-go="secBudget">予算</button><button type="button" data-go="secView">表示</button><button type="button" data-go="secInc">収入</button><button type="button" data-go="secFx">固定費</button><button type="button" data-go="secApp">アプリ</button><button type="button" data-go="secLock">ロック</button><button type="button" data-go="secData">データ</button>
-      </nav>
-    </div>
+    <div class="setTop"><div class="top"><h2 id="setH" class="sheetTitle">設定</h2><button class="btn ghost small" id="setClose" type="button">閉じる</button></div></div>
     <button class="guideLink" id="openGuide" type="button"><b>使い方と大切な注意</b><span>データはどこに保存される？消えるのはどんなとき？別のスマホへの移し方など</span></button>
     <button class="guideLink sub" id="openFb" type="button" hidden><b>不具合・改善案を送る</b><span>おかしな動き・使いにくいところ・ほしい機能を、アプリを作った人に知らせます</span></button>
-    <h3 id="secAcc">口座・お財布</h3>
-    <p class="hint">名前を変えると、これまでの記録や残高もその名前に変わります。「貯金用」にした口座は、残高には入りますが「使えるお金」には含めません。</p>
-    <div class="listEd" id="stAcc"></div>
-    <button class="link left" id="stAccAdd" type="button">＋ 追加する</button>
-    <h3 id="secCard">クレジットカード</h3>
-    <p class="hint">締め日までの利用が、その翌月（または翌々月）の引き落とし日に請求されます。引き落とし日が土日・祝日・年末年始のときは、カードごとに「次の平日」か「前の平日」を選べます。</p>
-    <div class="cardEd" id="stCards"></div>
-    <button class="link left" id="stCardAdd" type="button">＋ カードを追加する</button>
-    <h3 id="secCat">支出のカテゴリ</h3>
-    <div class="listEd" id="stCats"></div>
-    <button class="link left" id="stCatAdd" type="button">＋ 追加する</button>
-    <div class="stickySave"><button class="btn primary" id="stSave" type="button">設定を保存する</button><div id="stMsg" class="msg" hidden></div></div>
-
-    <h3 id="secBudget">月の予算</h3>
-    <p class="hint">カテゴリごとに1か月に使う上限を入れると、「確認」の「今月の使い道」に残りが出ます。80%を使うと黄色、超えると赤で知らせます。空にすると予算なしです。入れた金額はすぐに保存されます。</p>
-    <div class="budgetEd" id="stBudget"></div>
-    <div id="budgetMsg" class="msg" hidden></div>
+    <nav class="setMenu" aria-label="設定の項目">
+      <button type="button" class="setItem" data-page="pgAcc"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg></span><span class="siTx"><b>口座・お財布</b><small id="siAcc"></small></span></button>
+      <button type="button" class="setItem" data-page="pgCard"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 9.5h19M6 15h4"/></svg></span><span class="siTx"><b>クレジットカード</b><small id="siCard"></small></span></button>
+      <button type="button" class="setItem" data-page="pgCat"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span><span class="siTx"><b>支出のカテゴリ</b><small id="siCat"></small></span></button>
+      <button type="button" class="setItem" data-page="pgBudget"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg></span><span class="siTx"><b>月の予算</b><small id="siBudget"></small></span></button>
+      <button type="button" class="setItem" data-page="pgInc"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="siTx"><b>収入の予定</b><small id="siInc"></small></span></button>
+      <button type="button" class="setItem" data-page="pgFx"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span class="siTx"><b>毎月の固定費</b><small id="siFx"></small></span></button>
+      <button type="button" class="setItem" data-page="pgLock"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span><span class="siTx"><b>ロックと暗号化</b><small id="siLock"></small></span></button>
+      <button type="button" class="setItem" data-page="pgData"><span class="siIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 16.5v2.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2.5"/></svg></span><span class="siTx"><b>データ・引っ越し</b><small id="siData"></small></span></button>
+    </nav>
 
     <h3 id="secView">カレンダーの表示</h3>
     <p class="hint">「履歴・予定」と「振り返り」のカレンダーの、週のはじまりです。すぐに保存されます。</p>
@@ -762,17 +743,6 @@
       <button type="button" id="wsMon" aria-pressed="false">月曜はじまり</button>
     </div>
 
-    <h3 id="secInc">収入の予定</h3>
-    <p class="hint">タップすると直せます。ここでの変更はすぐに保存されます。</p>
-    <div class="ledger" id="stIncomes"></div>
-    <div class="btns">
-      <button class="btn ghost small" id="stAddInc" type="button">＋ 毎月の収入</button>
-      <button class="btn ghost small" id="stAddPlan" type="button">＋ 1回だけの収入</button>
-    </div>
-    <h3 id="secFx">毎月の固定費</h3>
-    <p class="hint">タップすると直せます。ここでの変更はすぐに保存されます。</p>
-    <div id="stFixed"></div>
-    <button class="btn ghost small" id="stAddFx" type="button">＋ 固定費を追加する</button>
 
     <h3 id="secApp">ホーム画面に追加</h3>
     <p class="hint" id="installHint">ホーム画面に追加すると、アプリのようにアイコンから開けて、電波がないところでも使えます。iPhone の Safari では、しばらく開かないとサイトのデータが消されることがありますが、ホーム画面に追加すると消えにくくなります。<br>・iPhone：Safari の共有ボタン（<span class="shareIco" role="img" aria-label="共有ボタンのマーク"></span>）→「ホーム画面に追加」<br>・Android：Chrome の右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</p>
@@ -780,10 +750,74 @@
     <p class="hint" id="persistHint" hidden></p>
     <div class="saveLine"><p class="hint" id="verHint" style="margin:0"></p><button class="btn ghost small" id="checkUpd" type="button">新しい版を確かめる</button></div>
 
-    <h3 id="secLock">ロックと暗号化</h3>
+  </div>
+</div>
+<div class="sheetBg fullPage page setPage" id="pgAcc" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="secAcc">
+    <div class="setTop"><div class="top"><button class="btn ghost small setBack" type="button">‹ 戻る</button><h2 id="secAcc" class="sheetTitle">口座・お財布</h2></div></div>
+    <p class="hint">名前を変えると、これまでの記録や残高もその名前に変わります。「貯金用」にした口座は、残高には入りますが「使えるお金」には含めません。</p>
+    <div class="listEd" id="stAcc"></div>
+    <button class="link left" id="stAccAdd" type="button">＋ 追加する</button>
+    <div class="stickySave"><button class="btn primary" id="stSaveAcc" type="button">保存する</button><div id="stMsgAcc" class="msg" hidden></div></div>
+  </div>
+</div>
+<div class="sheetBg fullPage page setPage" id="pgCard" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="secCard">
+    <div class="setTop"><div class="top"><button class="btn ghost small setBack" type="button">‹ 戻る</button><h2 id="secCard" class="sheetTitle">クレジットカード</h2></div></div>
+    <p class="hint">締め日までの利用が、その翌月（または翌々月）の引き落とし日に請求されます。引き落とし日が土日・祝日・年末年始のときは、カードごとに「次の平日」か「前の平日」を選べます。</p>
+    <div class="cardEd" id="stCards"></div>
+    <button class="link left" id="stCardAdd" type="button">＋ カードを追加する</button>
+    <div class="stickySave"><button class="btn primary" id="stSaveCard" type="button">保存する</button><div id="stMsgCard" class="msg" hidden></div></div>
+  </div>
+</div>
+<div class="sheetBg fullPage page setPage" id="pgCat" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="secCat">
+    <div class="setTop"><div class="top"><button class="btn ghost small setBack" type="button">‹ 戻る</button><h2 id="secCat" class="sheetTitle">支出のカテゴリ</h2></div></div>
+    <p class="hint">名前を変えると、これまでの記録もその名前に変わります。消すときは、いくつの記録で使っているかを確かめてから消せます。</p>
+    <div class="listEd" id="stCats"></div>
+    <button class="link left" id="stCatAdd" type="button">＋ 追加する</button>
+    <div class="stickySave"><button class="btn primary" id="stSave" type="button">保存する</button><div id="stMsg" class="msg" hidden></div></div>
+
+  </div>
+</div>
+<div class="sheetBg fullPage page setPage" id="pgBudget" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="secBudget">
+    <div class="setTop"><div class="top"><button class="btn ghost small setBack" type="button">‹ 戻る</button><h2 id="secBudget" class="sheetTitle">月の予算</h2></div></div>
+    <p class="hint">カテゴリごとに1か月に使う上限を入れると、「確認」の「今月の使い道」に残りが出ます。80%を使うと黄色、超えると赤で知らせます。空にすると予算なしです。入れた金額はすぐに保存されます。</p>
+    <div class="budgetEd" id="stBudget"></div>
+    <div id="budgetMsg" class="msg" hidden></div>
+
+  </div>
+</div>
+<div class="sheetBg fullPage page setPage" id="pgInc" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="secInc">
+    <div class="setTop"><div class="top"><button class="btn ghost small setBack" type="button">‹ 戻る</button><h2 id="secInc" class="sheetTitle">収入の予定</h2></div></div>
+    <p class="hint">タップすると直せます。ここでの変更はすぐに保存されます。</p>
+    <div class="ledger" id="stIncomes"></div>
+    <div class="btns">
+      <button class="btn ghost small" id="stAddInc" type="button">＋ 毎月の収入</button>
+      <button class="btn ghost small" id="stAddPlan" type="button">＋ 1回だけの収入</button>
+    </div>
+  </div>
+</div>
+<div class="sheetBg fullPage page setPage" id="pgFx" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="secFx">
+    <div class="setTop"><div class="top"><button class="btn ghost small setBack" type="button">‹ 戻る</button><h2 id="secFx" class="sheetTitle">毎月の固定費</h2></div></div>
+    <p class="hint">家賃やサブスクなど。タップすると修正・削除できます。ここでの変更はすぐに保存されます。</p>
+    <div id="fixed"></div>
+    <button class="btn primary small" id="addFx" type="button">＋ 固定費を追加する</button>
+  </div>
+</div>
+<div class="sheetBg fullPage page setPage" id="pgLock" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="secLock">
+    <div class="setTop"><div class="top"><button class="btn ghost small setBack" type="button">‹ 戻る</button><h2 id="secLock" class="sheetTitle">ロックと暗号化</h2></div></div>
     <div id="lockBox" class="lockBox"></div>
 
-    <h3 id="secData">データ・引っ越し</h3>
+  </div>
+</div>
+<div class="sheetBg fullPage page setPage" id="pgData" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="secData">
+    <div class="setTop"><div class="top"><button class="btn ghost small setBack" type="button">‹ 戻る</button><h2 id="secData" class="sheetTitle">データ・引っ越し</h2></div></div>
     <p class="hint" id="exportHint">データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。</p>
     <div class="btns">
       <button class="btn ghost" id="stExport" type="button">書き出す</button>
@@ -806,7 +840,7 @@
       <ol class="steps">
         <li>今の端末で「書き出す」を押します。スマホなら共有の画面が出るので、iPhone同士なら AirDrop、ほかは自分あてのメールや LINE、Googleドライブなどで新しい端末へ送ります。PCならファイルがダウンロードされます。</li>
         <li>新しい端末でファイルを受け取ります（iPhone は「ファイル」アプリに保存されます）。</li>
-        <li>新しい端末でこのアプリを開き、「設定」→「読み込む」を押して、受け取ったファイルを選びます。</li>
+        <li>新しい端末でこのアプリを開き、このページの「読み込む」を押して、受け取ったファイルを選びます。</li>
         <li>新しい端末のデータは、読み込んだファイルの内容に置き換わります。両方で記録を続けると別々になるので、使う端末は1つに決めてください。</li>
       </ol>
       <p class="hint">同じGoogleアカウントでも、ブラウザの同期ではこのアプリのデータは移りません。くわしくは上の「使い方と大切な注意」をご覧ください。</p>
@@ -819,6 +853,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612112030"></script>
+<script src="app.js?v=202612112100"></script>
 </body>
 </html>

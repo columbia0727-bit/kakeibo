@@ -37,15 +37,15 @@ ok(await p.isHidden("#budgets") || await ev(() => !$("budgets").children.length)
 ok(/予算を決める/.test(await p.textContent("#budgetGo")), "予算を決めるボタン");
 // 2. 設定で予算を入れる（「今月の使い道」のカテゴリを押すとその欄が開く）
 await p.locator("#cats .cat.tap", {hasText: "食費"}).click(); await p.waitForTimeout(700);
-ok(await p.isVisible("#setBg") && await ev(() => document.activeElement && document.activeElement.closest("label") && document.activeElement.closest("label").dataset.cat) === "食費", "カテゴリを押すと設定の予算の欄が開き、そのカテゴリに入れられる");
-ok(await p.locator('#setBg .setNav button[data-go="secBudget"]').evaluate(x => x.classList.contains("on")), "設定の項目ボタン「予算」に色が付く");
+ok(await p.isVisible("#pgBudget") && await ev(() => document.activeElement && document.activeElement.closest("label") && document.activeElement.closest("label").dataset.cat) === "食費", "カテゴリを押すと予算のページが開き、そのカテゴリに入れられる");
 await p.locator('#stBudget label[data-cat="食費"] input').fill("25000"); await p.keyboard.press("Enter"); await p.waitForTimeout(100);
 await p.locator('#stBudget label[data-cat="日用品"] input').fill("10000"); await p.locator('#stBudget label[data-cat="日用品"] input').blur(); await p.waitForTimeout(100);
 await p.locator('#stBudget label[data-cat="住居"] input').fill("50000"); await p.locator('#stBudget label[data-cat="住居"] input').blur(); await p.waitForTimeout(100);
 ok(await ev(() => JSON.stringify(S().budgets)) === JSON.stringify({"食費": 25000, "日用品": 10000, "住居": 50000}), "予算をすぐに保存する：" + await ev(() => JSON.stringify(S().budgets)));
 ok(/住居の予算を月¥50,000/.test(await p.textContent("#budgetMsg")), "保存したことを知らせる");
 ok(await ev(() => JSON.parse(localStorage.getItem("kakeibo-v1")).settings.budgets["食費"]) === 25000, "端末に保存される");
-await ev(() => closeSettings(true));
+await p.click("#pgBudget .setBack"); await p.waitForTimeout(100);
+ok(await p.isVisible("#vHome"), "予算のページの「戻る」で元の画面に戻る");
 // 3. 「今月の使い道」の予算：食費 80%（注意）、日用品 10%、住居 超え
 const rows = await ev(() => [...document.querySelectorAll("#budgets .bRow")].map(r => [r.dataset.cat, r.className.replace("bRow ", ""), r.querySelector(".bLeft").textContent]));
 ok(JSON.stringify(rows) === JSON.stringify([["食費", "warn", "残り ¥5,000／予算 ¥25,000"], ["日用品", "ok", "残り ¥9,000／予算 ¥10,000"], ["住居", "over", "¥10,000 超え／予算 ¥50,000"]]), "使った額はカードの利用・今月の固定費も入れて数える：" + JSON.stringify(rows));
@@ -80,10 +80,11 @@ await p.click("#cNow"); await p.click("#hideFree"); await p.waitForTimeout(100);
 ok(!/[0-9],[0-9]{3}/.test(await p.textContent("#budgets")), "金額を隠すと予算の金額も伏せる");
 await p.click("#hideFree");
 // 8. カテゴリの名前を変えると予算もついていく。消すと予算もなくなる
-await p.click("#openSet"); await p.waitForTimeout(150);
+await ev(() => openSetPage("pgCat")); await p.waitForTimeout(150);
 await ev(() => { const r = stCats.find(x => x.name === "食費"); r.name = "食料品"; stCats = stCats.filter(x => x.name !== "住居" || (x.orig === "住居" && false)); drawCats(); });
 await p.click("#stSave"); await p.waitForTimeout(150);
 ok(await ev(() => JSON.stringify(Object.entries(S().budgets).sort())) === JSON.stringify([["日用品", 10000], ["食料品", 25000]]), "名前の変更に予算がついていき、消したカテゴリの予算はなくなる：" + await ev(() => JSON.stringify(S().budgets)));
+await ev(() => { closeSetPages(); openSetPage("pgBudget"); }); await p.waitForTimeout(100);
 ok(await p.locator('#stBudget label[data-cat="食料品"] input').inputValue() === "25,000", "予算の欄も新しい名前で出る");
 // 9. 空にすると予算なし
 await p.locator('#stBudget label[data-cat="日用品"] input').fill(""); await p.locator('#stBudget label[data-cat="日用品"] input').blur(); await p.waitForTimeout(100);
