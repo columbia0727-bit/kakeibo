@@ -1574,7 +1574,8 @@ function picker(host, o){
       const q = el("div", "pickQuick");
       q.append(cell("月初（1日）", v === "1", () => set("1")), cell("月末", v === "31", () => set("31")));
       const g = el("div", "pickGrid days");
-      for (let d = 1; d <= 30; d++) g.appendChild(cell(String(d), String(d) === v, () => set(String(d))));
+      // 1日は上の「月初（1日）」だけに色を付ける（同じ日に2つ色が付かないように）
+      for (let d = 1; d <= 30; d++) g.appendChild(cell(String(d), d > 1 && String(d) === v, () => set(String(d))));
       panel.append(q, g);
       panel.appendChild(el("span", "hint", "29〜31日がない月は、その月の最後の日になります。"));
       return;
@@ -2574,11 +2575,11 @@ const closeBuy = sheet($("buyBg"), $("buyClose"), () => { buy.run++; clearTimeou
 function buyWhen(which, iso){
   const t = todayIso();
   buy.date = which === "today" ? t : which === "tomorrow" ? addDays(t, 1) : (iso && iso >= t ? iso : buy.date);
-  $("buyToday").setAttribute("aria-pressed", String(buy.date === t));
-  $("buyTomorrow").setAttribute("aria-pressed", String(buy.date === addDays(t, 1)));
-  $("buyPick").setAttribute("aria-pressed", String(buy.date > addDays(t, 1) || which === "pick"));
+  // 色が付くのは押したボタン1つだけ（「日付を選ぶ」を押したら、日付を決める前でも「今日」「明日」の色は消す）
+  buy.mode = which;
+  [["buyToday", "today"], ["buyTomorrow", "tomorrow"], ["buyPick", "pick"]].forEach(([id, m]) => $(id).setAttribute("aria-pressed", String(buy.mode === m)));
   $("buyDate").min = t;
-  $("buyDateRow").hidden = which !== "pick" && buy.date <= addDays(t, 1);
+  $("buyDateRow").hidden = which !== "pick";
   if (buy.date) $("buyDate").value = buy.date;
 }
 // 金額は打ち終わってから試算する（キーボードの「完了（✓）」・Enter・欄の外を押したとき）。打っている途中は前の結果を薄くする
@@ -2714,7 +2715,7 @@ $("buyBigYes").addEventListener("click", () => { buy.bigOk = buyAmt(); renderBuy
 $("buyBigNo").addEventListener("click", () => { $("buyBig").hidden = true; $("buyAmt").focus(); $("buyAmt").select(); });
 $("buyToday").addEventListener("click", () => { buyWhen("today"); renderBuy(); });
 $("buyTomorrow").addEventListener("click", () => { buyWhen("tomorrow"); renderBuy(); });
-$("buyPick").addEventListener("click", () => { buyWhen("pick"); $("buyDate").showPicker && $("buyDate").showPicker(); });
+$("buyPick").addEventListener("click", () => { buyWhen("pick"); try { $("buyDate").showPicker(); } catch (_) {} });
 $("buyDate").addEventListener("change", () => { const v = $("buyDate").value; if (v && v < todayIso()) { $("buyDate").value = buy.date; return; } buyWhen("pick", v); renderBuy(); });
 moneyInput($("buyLInp"));
 $("buyLOk").addEventListener("click", () => { buy.Ledit = true; buy.L = Number(digits($("buyLInp").value)) || 0; $("buyLEdit").hidden = true; renderBuy(); });

@@ -129,6 +129,8 @@ await p.fill("#buyAmt", "１２３"); await p.press("#buyAmt", "Enter"); await p
 await p.fill("#buyAmt", "1200000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(600); ok(await p.isVisible("#buyBig") && await p.isHidden("#buyRes"), "100万円以上は確かめる");
 await p.click("#buyBigYes"); ok(await p.isVisible("#buyRes"), "確かめたら試算する");
 ok(await ev(() => $("buyDate").min === "2026-12-11"), "過去の日付は選べない");
+for (const id of ["buyToday", "buyPick", "buyTomorrow", "buyPick"]) { await p.click("#" + id); ok(await ev(() => document.querySelectorAll("#buyBg .seg button[aria-pressed=true]").length) === 1 && await p.getAttribute("#" + id, "aria-pressed") === "true", `「${id}」を押すと、色が付くのはそのボタンだけ`); }
+ok(await p.isVisible("#buyDateRow"), "「日付を選ぶ」で日付の欄が出る");
 await p.click("#buyClose");
 // 金額を隠す（7章 24）
 await load({hide: true}); await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "8000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(2000);
