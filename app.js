@@ -452,8 +452,28 @@ function sheet(bg, closeBtn, onClose, guard){
   const close = force => { if (force !== true && guard && !guard()) return; bg.hidden = true; document.body.classList.remove("locked"); if (onClose) onClose(); };
   closeBtn.addEventListener("click", () => close());
   bg.addEventListener("click", e => { if (e.target === bg) close(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !bg.hidden) close(); });
+  // 全画面のページは、いちばん上に出ているものだけ閉じる（設定の上に使い方を開いているとき、両方閉じないように）
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !bg.hidden && (!bg.classList.contains("page") || bg.classList.contains("pageOn"))) close(); });
   return close;
+}
+// 全画面のページ（設定・使い方）は、ページ全体のスクロールで表示する。
+// iPhone で画面のいちばん上（時計のあたり）を押すと上に戻る動きは、ページ全体のスクロールにしか効かないため
+const pageStack = [];
+function openPage(bg){
+  // もう開いているページをもう一度開くときは、積み直さない（閉じる1回で元に戻れるように）
+  const had = pageStack.findIndex(x => x.bg === bg);
+  pageStack.push(had >= 0 ? pageStack.splice(had, 1)[0] : {bg, y: window.scrollY});
+  document.querySelectorAll(".page.pageOn").forEach(x => x.classList.remove("pageOn"));
+  bg.hidden = false; bg.classList.add("pageOn"); document.body.classList.add("pageOpen"); document.body.classList.remove("locked");
+  window.scrollTo(0, 0);
+}
+function closePage(bg){
+  const i = pageStack.findIndex(x => x.bg === bg); if (i < 0) return;
+  const {y} = pageStack.splice(i, 1)[0];
+  bg.classList.remove("pageOn");
+  const top = pageStack[pageStack.length - 1];
+  if (top) top.bg.classList.add("pageOn"); else document.body.classList.remove("pageOpen");
+  window.scrollTo(0, y);
 }
 function openSheet(bg){ bg.hidden = false; document.body.classList.add("locked"); const s = bg.querySelector(".sheet"); if (s) s.scrollTop = 0; }
 // カテゴリの色：設定のカテゴリの順に、見分けやすい12色を割り当てる（「カード（カテゴリ未設定）」は灰色）
@@ -893,6 +913,10 @@ function navSpy(nav, scroller, offset){
   (win ? window : scroller).addEventListener("scroll", mark, {passive: true});
   return mark;
 }
+// 左上のアプリ名を押すと「記録する」の「支出」へ（ほかのアプリのように、タイトルでいちばん最初の画面に戻る）
+tappable($("brand"), () => { showTab("tAdd"); setKind("out"); });
+// 全画面のページ（設定・使い方）は、左上のページ名を押すといちばん上へ戻る
+["setH", "guideH"].forEach(id => tappable($(id), () => window.scrollTo({top: 0, behavior: "smooth"})));
 const fxNavMark = navSpy($("fxNav"), window, () => document.querySelector(".tabs").offsetHeight + $("fxNav").offsetHeight + 4);
 
 /* ---------- 記録する ---------- */
@@ -2117,14 +2141,14 @@ function openSettings(){
     (S().lastExport ? `（最後に書き出した日：${md(new Date(S().lastExport).toISOString().slice(0, 10))}）` : "（まだ書き出していません）");
   if (SAMPLE_MODE) ["stImport","stExport","stWipe","stRestore","stSetup","stSample","stSampleHint"].forEach(id => $(id).hidden = true);
   renderSetLists(); renderWeekStart();
-  openSheet($("setBg")); setTimeout(setNavMark, 50);
+  openPage($("setBg")); setTimeout(setNavMark, 50);
   setSnap = listSnap(); const ua = $("unsavedAsk"); if (ua) ua.remove();
 }
 // 口座・カード・カテゴリの一覧を変えて保存せずに閉じようとしたら、捨ててよいか聞く
 const listSnap = () => JSON.stringify([clean(stAcc), stAcc.map(r => !!r.saving), cardRowsKey(stCards), clean(stCats)]);
 const cardRowsKey = rows => rows.map(r => [String(r.name || "").trim(), r.close, r.lag, r.pay, r.rule, r.account]);
 let setSnap = "";
-const closeSettings = sheet($("setBg"), $("setClose"), null, () => {
+const closeSettings = sheet($("setBg"), $("setClose"), () => closePage($("setBg")), () => {
   if (!setSnap || listSnap() === setSnap) return true;
   const btn = $("stSave");
   if (btn.nextElementSibling && btn.nextElementSibling.id === "unsavedAsk") return false;
@@ -2161,7 +2185,7 @@ const drawCats = () => listEditor($("stCats"), stCats, "カテゴリ", null, {us
 $("stAccAdd").addEventListener("click", () => { stAcc.push({orig: null, name: "", saving: false}); drawAcc(); [...$("stAcc").querySelectorAll("input")].pop().focus(); });
 $("stCardAdd").addEventListener("click", () => { stCards.push(newCardRow(stAccts())); cardEditor($("stCards"), stCards, stAccts); [...$("stCards").querySelectorAll(".cardRow input")].pop().focus(); });
 $("stCatAdd").addEventListener("click", () => { stCats.push({orig: null, name: ""}); drawCats(); [...$("stCats").querySelectorAll("input")].pop().focus(); });
-const setNavMark = navSpy($("setBg").querySelector(".setNav"), $("setBg").querySelector(".sheet"), () => $("setBg").querySelector(".setTop").offsetHeight - 10);
+const setNavMark = navSpy($("setBg").querySelector(".setNav"), window, () => $("setBg").querySelector(".setTop").offsetHeight - 10);
 function renderWeekStart(){ $("wsSun").setAttribute("aria-pressed", String(weekStart() === 0)); $("wsMon").setAttribute("aria-pressed", String(weekStart() === 1)); }
 $("wsSun").addEventListener("click", () => { change(st => st.settings.weekStart = 0); renderWeekStart(); renderAll(); });
 $("wsMon").addEventListener("click", () => { change(st => st.settings.weekStart = 1); renderWeekStart(); renderAll(); });
@@ -2845,8 +2869,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) chec
 setTimeout(() => checkUpdate(false), 4000);
 
 /* ---------- 使い方と大切な注意のページ（設定から開く） ---------- */
-const closeGuide = sheet($("guideBg"), $("guideClose"), () => { if (!$("setBg").hidden) document.body.classList.add("locked"); });
-$("openGuide").addEventListener("click", () => openSheet($("guideBg")));
+const closeGuide = sheet($("guideBg"), $("guideClose"), () => closePage($("guideBg")));
+$("openGuide").addEventListener("click", () => openPage($("guideBg")));
 
 /* ---------- データを消されにくくする ----------
    ブラウザに「このサイトのデータは自動で消さないで」とお願いする（対応していない・断られたときは何もしない） */

@@ -335,6 +335,7 @@ await p.click("#impUndo");
 ok(await ev(() => state.tx.length) === nBefore, "読み込む前のデータに戻せる");
 await ev(() => openSettings()); await ev(() => { fileMode = "import"; });
 await p.setInputFiles("#stFile", {name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}")});
+await p.waitForTimeout(300);
 ok(await p.isVisible("#dataMsg") && /読めませんでした/.test(await p.textContent("#dataMsg")) && !/JSON/.test(await p.textContent("#dataMsg")), "読めないファイルは近くに、わかる言葉で知らせる");
 // 口座を消すときの説明
 await p.locator("#stAcc .edRow").first().locator("button[aria-label$='を消す']").click();
@@ -401,6 +402,22 @@ ok(await ev(() => {
 // 今月の振り返りは、まだ引き落とされていない固定費が入っていることを書く（使えるお金の画面と同じ数え方）
 await ev(() => { showTab("tHome"); showChk("look"); });
 ok(await ev(() => !$("lNote").hidden && $("lNote").textContent.includes(fmtYen(monthStats(monthKey(todayIso())).planned))), "今月の振り返りに、これからの固定費が入っていると書く");
+
+// 左上のアプリ名で「記録する」の「支出」へ。設定・使い方はページ全体のスクロール（iPhone の上を押して最上部へが効く）、ページ名を押すと最上部へ（12/11）
+await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
+await p.click("#tFixed"); await p.click("#tAdd"); await p.click("#kindIn"); await p.click("#tHome"); await p.click("#brand");
+ok(await ev(() => !$("vAdd").hidden && kind === "out" && $("kindOut").getAttribute("aria-pressed") === "true"), "アプリ名を押すと「記録する」の「支出」");
+await p.click("#openSet"); await p.waitForTimeout(200);
+ok(await ev(() => getComputedStyle($("setBg")).position === "static" && document.documentElement.scrollHeight > innerHeight * 2), "設定はページ全体でスクロールする");
+await p.evaluate(() => scrollTo(0, 1500)); await p.waitForTimeout(100);
+ok(await ev(() => $("setH").getBoundingClientRect().top >= -1), "スクロールしても設定の見出しは上に残る");
+await p.click("#setH"); await p.waitForTimeout(900); ok(await ev(() => scrollY) === 0, "「設定」を押すと最上部へ");
+await p.click("#openGuide"); await p.waitForTimeout(200);
+ok(await ev(() => getComputedStyle($("guideBg")).position === "static" && getComputedStyle($("setBg")).display === "none"), "使い方もページ全体でスクロールする");
+await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+ok(await ev(() => $("guideBg").hidden && getComputedStyle($("setBg")).display === "block"), "使い方を閉じると設定に戻る（設定まで閉じない）");
+await p.click("#setClose"); await p.waitForTimeout(200);
+ok(await ev(() => !document.body.classList.contains("pageOpen") && getComputedStyle(document.querySelector(".wrap")).display !== "none"), "設定を閉じると元の画面");
 
 console.log("flows:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();

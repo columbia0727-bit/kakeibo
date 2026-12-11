@@ -537,3 +537,11 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 .buyHead{position:sticky;top:-10px;z-index:3;background:var(--surface);display:flex;flex-direction:column;gap:10px;padding:10px 0 8px;margin-top:-10px;border-bottom:1px solid var(--line)}
 .buySum{margin:0;font-size:14px;font-weight:700;color:var(--ink)}
 #buyRes.stale{opacity:.45}
+/* 全画面のページ（設定・使い方）：ページ全体のスクロールで見せる（iPhone の「上を押して最上部へ」が効くように） */
+body.pageOpen .wrap,body.pageOpen .page:not(.pageOn){display:none!important}
+body.pageOpen .page.pageOn{position:static;display:block;animation:none;min-height:100vh;min-height:100dvh}
+body.pageOpen .page.pageOn > .sheet{height:auto;min-height:100vh;min-height:100dvh;max-height:none;overflow:visible}
+body.pageOpen #setBg.pageOn .stickySave{bottom:0;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.brand{cursor:pointer;border-radius:10px;min-height:40px;-webkit-tap-highlight-color:transparent}
+.brand:active{opacity:.7}
+#setH,#guideH{cursor:pointer;min-height:40px;display:flex;align-items:center;-webkit-tap-highlight-color:transparent}

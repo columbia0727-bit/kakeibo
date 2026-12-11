@@ -17,12 +17,12 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612111200">
+<link rel="stylesheet" href="style.css?v=202612111230">
 </head>
 <body>
 <div class="wrap">
   <header class="appbar">
-    <div class="brand">
+    <div class="brand" id="brand" aria-label="My家計簿（記録する画面へ）">
       <img src="icons/icon.svg" alt="" width="28" height="28">
       <h1>My家計簿</h1>
     </div>
@@ -566,7 +566,7 @@
 </div>
 
 <!-- 設定 -->
-<div class="sheetBg fullPage" id="guideBg" hidden>
+<div class="sheetBg fullPage page" id="guideBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="guideH">
     <div class="setTop"><div class="top"><button class="btn ghost small" id="guideClose" type="button">‹ 戻る</button><h2 id="guideH" class="sheetTitle">使い方と大切な注意</h2></div></div>
     <div class="guide">
@@ -616,7 +616,7 @@
     </div>
   </div>
 </div>
-<div class="sheetBg" id="setBg" hidden>
+<div class="sheetBg page" id="setBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setH">
     <div class="setTop">
       <div class="top"><h2 id="setH" class="sheetTitle">設定</h2><button class="btn ghost small" id="setClose" type="button">閉じる</button></div>
@@ -692,6 +692,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612111200"></script>
+<script src="app.js?v=202612111230"></script>
 </body>
 </html>
