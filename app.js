@@ -335,14 +335,15 @@ function missedIncomes(){
     return !hit;
   });
 }
-function freeMoney(){
+// until：「これ買って大丈夫？」で、カードの引き落としなどが先の日になるとき、見込みの期間をそこまで延ばす（ホームの表示では使わない）
+function freeMoney(until){
   const today = todayIso(), est = estimate(today, Date.now());
   const st = S(), save = Number(st.save) || 0;
   const coming = incomeEvents(addDays(today, 1), addDays(today, 400));
   const valid = coming.length > 0;
   const nextEv = coming[0] || null;
   const next = valid ? nextEv.date : addDays(today, 30);
-  const afterEnd = addMonth(next);
+  const afterEnd = until && until > addMonth(next) ? until : addMonth(next);
   // 貯金用の口座から払うものは、使えるお金から引かない
   const all = schedule(today, addDays(afterEnd, -1));
   const items = all.filter(i => !i.acct || !isSaving(i.acct));
@@ -372,7 +373,8 @@ function freeMoney(){
   const free = est.usable - sum(before, i => i.amt) - saveLeft;
   const days = Math.max(1, daysBetween(today, next));
   const afterInc = coming.filter(e => e.date >= next && e.date < afterEnd);
-  const afterFree = free + sum(afterInc, e => e.amt) - sum(after, i => i.amt) - save;
+  // 先取り貯金は1か月に1回（見込みの期間を延ばしたときは、その月数分）
+  const afterFree = free + sum(afterInc, e => e.amt) - sum(after, i => i.amt) - save * Math.max(1, Math.round(daysBetween(next, afterEnd) / 30.4));
   return {valid, today, next, nextEv, afterEnd, shorts, days, free, saveLeft, moved, perDay: Math.floor(free / days), before, after, afterInc, afterFree,
     afterPerDay: Math.floor(afterFree / Math.max(1, daysBetween(next, afterEnd))), est};
 }
@@ -2140,7 +2142,7 @@ function openSettings(){
   $("exportHint").textContent = "データはこのブラウザの中だけにあります。機種変更やブラウザの履歴削除で消えることがあるので、ときどき書き出して保存してください。" +
     (S().lastExport ? `（最後に書き出した日：${md(new Date(S().lastExport).toISOString().slice(0, 10))}）` : "（まだ書き出していません）");
   if (SAMPLE_MODE) ["stImport","stExport","stWipe","stRestore","stSetup","stSample","stSampleHint"].forEach(id => $(id).hidden = true);
-  renderSetLists(); renderWeekStart();
+  renderSetLists(); renderWeekStart(); renderPersist();
   openPage($("setBg")); setTimeout(setNavMark, 50);
   setSnap = listSnap(); const ua = $("unsavedAsk"); if (ua) ua.remove();
 }
@@ -2305,17 +2307,28 @@ $("wipeYes").addEventListener("click", () => {
 
 /* 書き出しのおすすめ：データを入れはじめて14日、または前回の書き出しから30日たったら知らせる */
 const DAY = 86400000;
+// iPhone・iPad の Safari で、ホーム画面に追加せずに開いているか（7日ほど開かないとデータが消されることがある）
+const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const iosRisk = () => isIOS() && !standalone();
+function renderA2hs(){
+  $("a2hsBar").hidden = SAMPLE_MODE || state.sample || !hasData() || !iosRisk() || (S().a2hsSnooze || 0) > Date.now();
+}
+$("a2hsLater").addEventListener("click", () => { change(st => st.settings.a2hsSnooze = Date.now() + 7 * DAY); renderA2hs(); renderBackup(); });
+$("a2hsHow").addEventListener("click", () => { openSettings(); setTimeout(() => document.querySelector('#setBg .setNav button[data-go="secApp"]').click(), 80); });
 function renderBackup(){
+  renderA2hs();
   const st = S(), now = Date.now();
   if (saveFailed) return;   // 保存できなかったお知らせを、書き出しのお知らせで消さない
   if (state.sample || !hasData() || st.backupSnooze > now) { $("backupBar").hidden = true; return; }
   const since = st.lastExport || st.createdAt || now;
   const days = Math.floor((now - since) / DAY);
-  const need = st.lastExport ? days >= 30 : days >= 14;
-  $("backupBar").hidden = !need;
-  if (need) $("backupText").textContent = st.lastExport
+  // iPhone の Safari（ホーム画面に追加していない）は、データを消されることがあるので7日ごとに知らせる
+  const risk = iosRisk(), need = st.lastExport ? days >= (risk ? 7 : 30) : days >= (risk ? 7 : 14);
+  // ホーム画面に追加のお知らせが出ているときは、1つずつ出す
+  $("backupBar").hidden = !need || !$("a2hsBar").hidden;
+  if (need) $("backupText").textContent = (st.lastExport
     ? `最後の書き出しから${days}日たちました。データはこの端末の中だけにあるので、書き出して保存しておくと安心です。`
-    : "データはこの端末の中だけにあります。機種変更などで消えないように、一度書き出して保存しておきましょう。";
+    : "データはこの端末の中だけにあります。機種変更などで消えないように、一度書き出して保存しておきましょう。") + (risk ? "（iPhone の Safari では、しばらく開かないとデータが消えることがあります）" : "");
 }
 $("backupNow").addEventListener("click", () => exportData());
 $("backupLater").addEventListener("click", () => { change(st => st.settings.backupSnooze = Date.now() + 7 * DAY); renderBackup(); });
@@ -2506,16 +2519,16 @@ $("favMore").addEventListener("click", () => { favAll = !favAll; renderFav(); ma
 /* ---------- サンプルデータ（すべて架空の金額） ---------- */
 /* ---------- これ買って大丈夫？（買う前の試算。何も保存しない） ---------- */
 // 仕様書：docs/specs/buy-check.md
-const STALE_DAYS = 14, BIG_ONE = 30000;
+const STALE_DAYS = 14, BIG_ONE = 30000, EXTEND_DAYS = 92;
 // 試算：state の深い写しに仮の記録を1件足して freeMoney() を計算する。終わったら必ず元に戻す（保存はしない）
-function simulate(buy, skipIncome){
+function simulate(buy, skipIncome, until){
   const saved = state, copy = structuredClone(state);
   if (buy) {
     if (isCard(buy.method)) copy.cardUses.push({id: "sim", card: buy.method, amt: buy.amt, date: buy.date, cat: CARD_OTHER, memo: "", at: Date.now()});
     else copy.tx.push({id: "sim", date: buy.date, memo: "", cat: "その他", amt: buy.amt, pay: buy.method, at: Date.now()});
   }
   SIMULATING = true; SIM_SKIP_INCOME = skipIncome || null; state = copy;
-  try { return freeMoney(); }
+  try { return freeMoney(until); }
   finally { state = saved; SIMULATING = false; SIM_SKIP_INCOME = null; }
 }
 // ふだんの1日の支出：直近90日（始めたばかりなら最初の記録の日から）の支出の記録とカードの利用。
@@ -2543,8 +2556,17 @@ function shortMap(f){
 const buyBillDate = (method, date) => isCard(method) ? cardPayDate(method, billKeyOfUse(method, date)) : date;
 // 判定：上から順に見て、最初に当てはまったもの。level は ok（足りる見込み）・warn（注意）・unknown（わからない）・short（足りない）
 function judgeBuy(method, amt, date, base, live){
-  const f0 = base, f1 = simulate({method, amt, date}), today = f0.today, card = isCard(method);
-  const payDate = buyBillDate(method, date);
+  const card = isCard(method), payDate = buyBillDate(method, date), today = base.today;
+  // カードの引き落とし（口座なら買う日）が見込みの期間より先でも、3か月先までなら、その後の収入日まで期間を延ばして判定する
+  const target = card ? payDate : date;
+  let f0 = base, until = null;
+  if (target >= base.afterEnd && daysBetween(today, target) <= EXTEND_DAYS) {
+    const ni = incomeEvents(addDays(target, 1), addDays(target, 62))[0];
+    until = ni ? ni.date : addMonth(target);
+    base._ext = base._ext || {};
+    f0 = base._ext[until] || (base._ext[until] = simulate(null, null, until));
+  }
+  const f1 = simulate({method, amt, date}, null, until);
   const out = (level, reason, extra) => Object.assign({level, reason, method, date, payDate, card, f0, f1}, extra || {});
   // 足りない
   if (!card) {
@@ -2558,7 +2580,8 @@ function judgeBuy(method, amt, date, base, live){
     return out("short", `${md(d)} ${item ? item.name : "引き落とし"}で${acct}が ${fmtYen(s1[worse])} 足りなくなります` + (s0[worse] ? `（買う前は ${fmtYen(s0[worse])}）` : ""));
   }
   if (f1.free < 0) return out("short", `次の収入（${md(f1.next)}）まで ${fmtYen(-f1.free)} 足りません` + (f0.free < 0 ? `（買う前から ${fmtYen(-f0.free)} 足りません）` : ""));
-  if (f1.valid && f1.afterFree < 0) return out("short", `${md(f1.next)}からの1か月で ${fmtYen(-f1.afterFree)} 足りません` + (card ? `（${md(payDate)}の引き落としを含む）` : ""));
+  const span = `${md(f1.next)}〜${md(addDays(f1.afterEnd, -1))}`;
+  if (f1.valid && f1.afterFree < 0) return out("short", `${span}で ${fmtYen(-f1.afterFree)} 足りません` + (card ? `（${md(payDate)}の引き落としを含む）` : ""));
   // わからない
   if (!f1.valid) return out("unknown", "収入の予定を入れると判定できます", {fix: "income"});
   if (date >= f1.afterEnd || payDate >= f1.afterEnd) return out("unknown", card ? `引き落としは ${md(payDate)} で、見込みの期間（${md(addDays(f1.afterEnd, -1))}まで）より先です` : `${md(date)}は、見込みの期間（${md(addDays(f1.afterEnd, -1))}まで）より先です`);
@@ -2569,7 +2592,7 @@ function judgeBuy(method, amt, date, base, live){
   const L = live.L, M = L ? L * 3 : 3000, D2 = daysBetween(f1.next, f1.afterEnd);
   const left1 = f1.free - L * f1.days, left2 = f1.afterFree - L * (f1.days + D2);
   if (left1 < M) return out("warn", left1 < 0 ? `ふだんの使い方だと、次の収入（${md(f1.next)}）まで ${fmtYen(-left1)} 足りなくなりそうです` : `次の収入（${md(f1.next)}）まで、ふだんの支出を引くと残りが ${fmtYen(left1)} です`);
-  if (left2 < M) return out("warn", `${md(f1.next)}からの1か月が苦しくなりそうです` + (card && payDate >= f1.next ? `（${md(payDate)}に引き落とし）` : ""));
+  if (left2 < M) return out("warn", `${span}が苦しくなりそうです` + (card && payDate >= f1.next ? `（${md(payDate)}に引き落とし）` : ""));
   if (date > today && incomeEvents(date, date).length) {
     const g = simulate({method, amt, date}, date), sk = shortMap(g);
     if (g.free < 0 || Object.keys(sk).some(k => sk[k] > (s0[k] || 0)) || g.shorts.some(i => i.txId === "sim"))
@@ -2577,7 +2600,7 @@ function judgeBuy(method, amt, date, base, live){
   }
   const k0 = Object.keys(s0)[0];
   if (k0) { const [acct, d] = k0.split("|"); return out("warn", `買う前から ${md(d)} に${acct}が ${fmtYen(s0[k0])} 足りません`); }
-  if (card && payDate >= f1.next) return out("ok", `${md(payDate)}に${cardInfo(method).account}から引き落とし（次の収入のあと）。${md(f1.next)}からの1か月の見込みは ${fmtYen(f1.afterFree)}`);
+  if (card && payDate >= f1.next) return out("ok", `${md(payDate)}に${cardInfo(method).account}から引き落とし（次の収入のあと）。${span}の見込みは ${fmtYen(f1.afterFree)}`);
   return out("ok", card ? `${md(payDate)}に${cardInfo(method).account}から引き落とし。買ったあとの使えるお金 ${fmtYen(f1.free)}` : `買ったあとの使えるお金 ${fmtYen(f1.free)}（1日 ${fmtYen(f1.perDay)}）`);
 }
 const BUY_ORDER = {ok: 0, warn: 1, unknown: 2, short: 3};
@@ -2640,7 +2663,7 @@ function renderBuy(){
     const row = (k, v) => { const x = el("div", "buyLine"); x.append(el("span", "k", k), el("span", "v", v)); body.appendChild(x); };
     row("次の収入まで使えるお金", `${fmtYen(r.f0.free)} → ${fmtYen(r.f1.free)}（1日 ${fmtYen(r.f0.perDay)} → ${fmtYen(r.f1.perDay)}）`);
     row("お金が出ていく日", r.card ? `${md(r.payDate)}に${cardInfo(r.method).account}から（カードの引き落とし）` : `${dateText(r.date)}に${r.method}から`);
-    if (r.f1.valid) row(`${md(r.f1.next)}からの1か月の見込み`, `${fmtYen(r.f0.afterFree)} → ${fmtYen(r.f1.afterFree)}`);
+    if (r.f1.valid) row(`${md(r.f1.next)}〜${md(addDays(r.f1.afterEnd, -1))}の見込み（ほかに使わなかった場合）`, `${fmtYen(r.f0.afterFree)} → ${fmtYen(r.f1.afterFree)}`);
     if (!r.card) {
       const v0 = r.f0.est.vals[r.method] || 0;
       row(`${r.method}の残高`, r.date === r.f0.today ? `${fmtYen(v0)} → ${fmtYen(r.f1.est.vals[r.method] || 0)}` : `今 ${fmtYen(v0)}（${md(r.date)}に ${fmtYen(amt)} 出ていく予定として計算）`);
@@ -2844,6 +2867,15 @@ $("installBtn").addEventListener("click", async () => {
 });
 window.addEventListener("appinstalled", () => { $("installBtn").hidden = true; $("installHint").textContent = "ホーム画面に追加しました。次からはアイコンから開けます。"; });
 if (standalone()) $("installHint").textContent = "ホーム画面から開いています。電波がないところでも使えます。";
+// ブラウザがデータを消されにくくする設定（保存の永続化）を許可しているかを、設定に出す
+function renderPersist(){
+  if (SAMPLE_MODE || !navigator.storage || !navigator.storage.persisted) return;
+  navigator.storage.persisted().then(p => {
+    $("persistHint").hidden = false;
+    $("persistHint").textContent = p ? "このブラウザでは、データを消されにくくする設定になっています（それでも機種変更などに備えて、ときどき書き出してください）。"
+      : "このブラウザでは、データを消されにくくする設定が使えていません。" + (isIOS() ? "ホーム画面に追加して、アイコンから開いて使ってください。" : "ときどき書き出して保存してください。");
+  }).catch(() => {});
+}
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }

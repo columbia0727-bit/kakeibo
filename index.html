@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612111230">
+<link rel="stylesheet" href="style.css?v=202612111400">
 </head>
 <body>
 <div class="wrap">
@@ -55,6 +55,11 @@
   <div class="banner" id="backupBar" hidden>
     <span id="backupText"></span>
     <div class="btns"><button class="btn small ghost" id="backupLater" type="button">あとで</button><button class="btn small primary" id="backupNow" type="button">書き出す</button></div>
+  </div>
+
+  <div class="banner" id="a2hsBar" hidden>
+    <span>iPhone の Safari は、7日ほど開かないとこのサイトのデータを消すことがあります。ホーム画面に追加して、アイコンから開くと消えにくくなります。</span>
+    <div class="btns"><button class="btn small ghost" id="a2hsLater" type="button">あとで</button><button class="btn small primary" id="a2hsHow" type="button">追加のしかた</button></div>
   </div>
 
   <div class="banner info" id="updBar" hidden>
@@ -660,6 +665,7 @@
     <h3 id="secApp">ホーム画面に追加</h3>
     <p class="hint" id="installHint">ホーム画面に追加すると、アプリのようにアイコンから開けて、電波がないところでも使えます。iPhone の Safari では、しばらく開かないとサイトのデータが消されることがありますが、ホーム画面に追加すると消えにくくなります。<br>・iPhone：Safari の共有ボタン（<span class="shareIco" role="img" aria-label="共有ボタンのマーク"></span>）→「ホーム画面に追加」<br>・Android：Chrome の右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</p>
     <button class="btn ghost" id="installBtn" type="button" hidden>ホーム画面に追加する</button>
+    <p class="hint" id="persistHint" hidden></p>
     <div class="saveLine"><p class="hint" id="verHint" style="margin:0"></p><button class="btn ghost small" id="checkUpd" type="button">新しい版を確かめる</button></div>
 
     <h3 id="secData">データ・引っ越し</h3>
@@ -692,6 +698,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612111230"></script>
+<script src="app.js?v=202612111400"></script>
 </body>
 </html>

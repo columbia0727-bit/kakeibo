@@ -44,8 +44,12 @@ r = await judge("銀行", 90000); ok(r.level === "warn" && /残りが ¥1,000/.t
 r = await judge("銀行", 80000); ok(r.level === "ok", "生活費を引いても残る → 足りる見込み：" + r.reason);
 r = await judge("銀行", 88001); ok(r.level === "warn", "余裕の幅の境目（残り ¥2,999）→ 注意");
 r = await judge("銀行", 88000); ok(r.level === "ok", "余裕の幅の境目（残り ¥3,000）→ 足りる見込み");
-r = await judge("カードA", 50000); ok(r.level === "unknown" && /1\/27/.test(r.reason), "引き落としが見込みの期間より先 → わからない：" + r.reason);
-r = await judge("銀行", 1000, "2027-01-25"); ok(r.level === "unknown", "口座払いでも見込みの期間より先 → わからない");
+r = await judge("カードA", 50000); ok(r.level === "ok" && /1\/27に銀行から引き落とし/.test(r.reason) && /12\/25〜2\/24/.test(r.reason), "月末締め・翌月27日払いも、次の収入日（2/25）まで期間を延ばして判定する：" + r.reason);
+ok(r.f0 - r.f1 === 50000, "延ばした期間の見込みからカードの分が引かれる");
+r = await judge("カードA", 400000); ok(r.level === "short" && /1\/27/.test(r.reason), "延ばした期間で足りなければ足りない：" + r.reason);
+r = await judge("カードA", 50000, "2027-02-15"); ok(r.level === "unknown" && /3\/29/.test(r.reason), "引き落としが3か月より先 → わからない：" + r.reason);
+r = await judge("銀行", 1000, "2027-04-01"); ok(r.level === "unknown", "口座払いでも3か月より先 → わからない");
+r = await judge("銀行", 1000, "2027-01-26"); ok(r.level === "ok", "口座払いで期間より少し先なら、期間を延ばして判定する");
 r = await judge("カードB", 10000); ok(r.level === "ok" && /1\/12に銀行から引き落とし（次の収入のあと）/.test(r.reason), "カードは引き落とし日から書く：" + r.reason);
 ok(r.f0 - r.f1 === 10000, "カードの分は次の期間の見込みから引かれる");
 // いつなら買える：収入日の当日は入金を確かめてから（注意）、翌日に足りる見込み
@@ -65,7 +69,9 @@ await p.fill("#buyAmt", "120000"); await p.press("#buyAmt", "Enter"); await p.wa
 ok(/12\/26（土）以降なら足りる見込み/.test(await p.textContent('#buyList details[data-method="銀行"] .buyEarly')), "いつなら買える：収入日の翌日が出る");
 await p.fill("#buyAmt", "400000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(3500);
 ok(/見つかりません/.test(await p.textContent('#buyList details[data-method="銀行"] .buyEarly')), "いつなら買える：見つからないときの文");
-ok(!(await p.isHidden("#buyWhenOk")) && /見つかりません/.test(await p.textContent("#buyWhenOk")), "足りる見込みが1つもないとき、一覧の上に出す");
+ok(!(await p.isHidden("#buyWhenOk")) && /1\/1（金）以降なら足りる見込みです（カードAで払う場合）/.test(await p.textContent("#buyWhenOk")), "足りる見込みが今はないとき、いちばん早い日を一覧の上に出す");
+await p.fill("#buyAmt", "900000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(4000);
+ok(!(await p.isHidden("#buyWhenOk")) && /見つかりません/.test(await p.textContent("#buyWhenOk")), "どれも見つからないときは一覧の上に出す");
 // カードの締め日
 await p.fill("#buyAmt", "1000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(800);
 ok(/12\/16（あと5日）以降に使うと、引き落としは 2\/10 になります/.test(await p.textContent('#buyList details[data-method="カードB"]')), "15日締めの締め日カウンター");
