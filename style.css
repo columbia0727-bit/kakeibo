@@ -391,7 +391,7 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 .lastAmt{align-self:flex-end;margin-top:-4px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-text);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .lastAmt[hidden]{display:none}
 /* チェックを入れたときだけ */
-.ckLine{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--ink);background:var(--accent-soft);border-radius:var(--radius-s);padding:10px 12px;cursor:pointer}
+.ckLine{display:flex;flex-direction:row;gap:8px;align-items:flex-start;font-size:14px;color:var(--ink);background:var(--accent-soft);border-radius:var(--radius-s);padding:10px 12px;cursor:pointer}
 .ckLine[hidden]{display:none}
 .ckLine input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent);flex:none}
 .toast .tBtns{flex:none;display:flex;gap:6px}

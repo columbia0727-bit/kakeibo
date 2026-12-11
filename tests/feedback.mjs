@@ -8,6 +8,7 @@ p.on("pageerror", e => { if (!/わざと/.test(e.message)) errs.push(e.message);
 const ok = (c, label) => { if (!c) bad.push(label); };
 const ev = (f, a) => p.evaluate(f, a);
 const sent = [];
+let real = 0; await p.route("https://docs.google.com/**", route => { real++; route.abort(); });   // 本物のフォームには絶対に送らない
 await p.route("https://forms.example.test/**", route => { sent.push(route.request().postData() || ""); route.fulfill({status: 200, body: "ok"}); });
 await p.goto(BASE);
 await ev(() => {
@@ -17,7 +18,9 @@ await ev(() => {
   localStorage.setItem("kakeibo-v1", JSON.stringify(s));
 });
 await p.reload(); await p.waitForTimeout(250);
-// 1. フォームが決まっていなければ、入口を出さない
+// 1. 公開版のフォームが入っている。フォームが決まっていなければ、入口を出さない
+ok(await ev(() => fbReady() && /\/formResponse$/.test(FEEDBACK.url) && FEEDBACK.kinds.fbBug === "不具合・エラー"), "本番のフォームが設定されている");
+await ev(() => { window.__fb = Object.assign({}, FEEDBACK); FEEDBACK.url = ""; $("openFb").hidden = !fbReady(); });
 await p.click("#openSet"); await p.waitForTimeout(150);
 ok(await p.isHidden("#openFb"), "フォームが未設定なら「不具合・改善案を送る」を出さない");
 await ev(() => closeSettings(true));
@@ -49,7 +52,8 @@ ok(sent.length === 1 && /少し待って/.test(await p.textContent("#fbMsg")), "
 await ev(() => { fbSentAt = 0; });
 // 4. 端末の情報を外すと送らない
 await p.uncheck("#fbDev"); await p.click("#fbGo"); await p.waitForTimeout(300);
-ok(new URLSearchParams(sent[1] || "").get("entry.3") === "（添えない）" && new URLSearchParams(sent[1] || "").get("entry.1") === "その他", "端末の情報を外せる");
+ok(new URLSearchParams(sent[1] || "").get("entry.3") === "（添えない）", "端末の情報を外せる");
+ok(new URLSearchParams(sent[1] || "").get("entry.1") === "__other_option__" && new URLSearchParams(sent[1] || "").get("entry.1.other_option_response") === "その他", "「その他」はフォームの自由記入の選択肢で送る：" + sent[1]);
 // 5. 送れなかったら、書いた内容を残して知らせる
 await ev(() => { fbSentAt = 0; });
 await p.unroute("https://forms.example.test/**"); await p.route("https://forms.example.test/**", route => route.abort());
@@ -67,7 +71,17 @@ ok(await p.isVisible("#fbBg") && await p.isVisible("#fbErrRow") && await p.getAt
 ok(/わざと起こしたエラー/.test(await p.textContent("#fbPrev")) && !/127\.0\.0\.1/.test(await p.textContent("#fbPrev")), "エラーの内容を見せる（サイトの住所は入れない）");
 await ev(() => { fbSentAt = 0; }); await p.fill("#fbText", ""); await p.click("#fbGo"); await p.waitForTimeout(300);
 ok(/わざと起こしたエラー/.test(new URLSearchParams(sent[sent.length - 1] || "").get("entry.4") || "") && new URLSearchParams(sent[sent.length - 1] || "").get("entry.2") === "（エラーの報告）", "内容が空でもエラーの報告は送れる");
-// 7. 保存データは変わらない（送るだけ）
+ok(new URLSearchParams(sent[sent.length - 1] || "").get("entry.1") === "不具合・エラー", "不具合はフォームの選択肢の文字で送る");
+// 7. エラーの欄がないフォームでは、内容の後ろにエラーを付ける
+await ev(() => { FEEDBACK.error = ""; fbSentAt = 0; fbNoteError("二回目のわざと", "app.js:1:1"); });
+await ev(() => openFeedback("fbBug")); await p.fill("#fbText", "落ちました"); await p.click("#fbGo"); await p.waitForTimeout(300);
+const last = new URLSearchParams(sent[sent.length - 1] || "");
+ok(/^落ちました\n\n【エラーの内容】\n.*二回目のわざと/s.test(last.get("entry.2") || "") && !last.has("entry.4"), "エラーの欄がなければ内容の後ろに付ける：" + last.get("entry.2"));
+// チェックの行は、チェックと文が横に並ぶ（label の縦並びが効いて、チェックだけ上の行に出ていた, 12/11）。全画面の .ckLine を確かめる
+ok(await ev(() => [...document.querySelectorAll(".ckLine")].length >= 3 && [...document.querySelectorAll(".ckLine")].every(x => getComputedStyle(x).flexDirection === "row")), "チェックの行はチェックと文が横に並ぶ（全画面）");
+await ev(() => openFeedback("fbIdea")); 
+ok(await ev(() => { const r = $("fbDev").getBoundingClientRect(), t = $("fbDev").nextElementSibling.getBoundingClientRect(); return t.left > r.right && Math.abs(t.top - r.top) < 12; }), "端末の情報のチェックと文が同じ行にある");
+ok(real === 0, "本物のフォームには送っていない");
 console.log("feedback:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);

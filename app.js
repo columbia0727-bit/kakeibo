@@ -3614,7 +3614,9 @@ async function lockNow(){
 /* ---------- 不具合・改善案を送る（Googleフォーム） ----------
    利用者が内容を見て「送る」を押したときだけ、この画面の内容をフォームに送る。家計簿のデータは入れない。
    エラーが起きたときも自動では送らず、「報告する」を出すだけ */
-const FEEDBACK = {url: "", kind: "", text: "", device: "", error: ""};   // フォームの formResponse と各欄の entry.番号
+// フォームの formResponse と各欄の entry.番号。kinds はフォームの「内容の種類」の選択肢の文字（other は「その他:」の自由記入）。
+// error の欄がないフォームでは、エラーの内容を「内容」の後ろに付けて送る
+const FEEDBACK = {url: "https://docs.google.com/forms/d/e/1FAIpQLSc-N8ugQTuurq0QwCUjIZq_1sFwv7bN0gW01ISn-WlAYDI5VQ/formResponse", kind: "entry.61083132", text: "entry.404559942", device: "entry.1853622942", error: "", kinds: {fbBug: "不具合・エラー", fbIdea: "改善案", fbOther: {other: "その他"}}};
 const fbReady = () => !!(FEEDBACK.url && FEEDBACK.kind && FEEDBACK.text);
 const FB_KINDS = {fbBug: "不具合", fbIdea: "改善案", fbOther: "その他"};
 let fbKind = "fbBug", fbLastErr = null, fbErrShown = false, fbSentAt = 0;
@@ -3645,7 +3647,8 @@ function fbFields(){
   const text = $("fbText").value.trim();
   const dev = $("fbDev").checked ? fbDevice() : "";
   const err = fbLastErr && $("fbErrCk").checked && !$("fbErrRow").hidden ? `${fbLastErr.at}\n${fbLastErr.msg}\n${fbLastErr.stack}`.trim() : "";
-  return {kind: FB_KINDS[fbKind], text, dev, err};
+  const kv = (FEEDBACK.kinds || {})[fbKind];
+  return {kind: kv && typeof kv === "object" ? kv.other : kv || FB_KINDS[fbKind], text, dev, err};
 }
 function renderFb(){
   Object.keys(FB_KINDS).forEach(id => $(id).setAttribute("aria-pressed", String(id === fbKind)));
@@ -3670,7 +3673,11 @@ $("fbGo").addEventListener("click", async () => {
   if (Date.now() - fbSentAt < 30000) { show($("fbMsg"), false, "さきほど送ったばかりです。少し待ってから送ってください。"); return; }
   if (navigator.onLine === false) { show($("fbMsg"), false, "インターネットにつながっていません。電波のあるところで送ってください。書いた内容はそのまま残っています。"); return; }
   const body = new URLSearchParams();
-  body.set(FEEDBACK.kind, f.kind); body.set(FEEDBACK.text, f.text || "（エラーの報告）");
+  const kv = (FEEDBACK.kinds || {})[fbKind] || f.kind;
+  if (kv && typeof kv === "object") { body.set(FEEDBACK.kind, "__other_option__"); body.set(FEEDBACK.kind + ".other_option_response", kv.other); }
+  else body.set(FEEDBACK.kind, kv);
+  const text = f.text || "（エラーの報告）";
+  body.set(FEEDBACK.text, FEEDBACK.error || !f.err ? text : `${text}\n\n【エラーの内容】\n${f.err}`);
   if (FEEDBACK.device) body.set(FEEDBACK.device, f.dev || "（添えない）");
   if (FEEDBACK.error) body.set(FEEDBACK.error, f.err || "なし");
   $("fbGo").disabled = true;
