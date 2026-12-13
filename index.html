@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612112245">
+<link rel="stylesheet" href="style.css?v=202612140230">
 </head>
 <body>
 <div class="wrap">
@@ -63,7 +63,7 @@
   </div>
 
   <div class="banner" id="a2hsBar" hidden>
-    <span>iPhone の Safari は、7日ほど開かないとこのサイトのデータを消すことがあります。ホーム画面に追加して、アイコンから開くと消えにくくなります。</span>
+    <span>iPhone のブラウザ（Safari・Chrome など）は、7日ほど開かないとこのサイトのデータを消すことがあります。ホーム画面に追加して、アイコンから開くと消えにくくなります。</span>
     <div class="btns"><button class="btn small ghost" id="a2hsLater" type="button">あとで</button><button class="btn small primary" id="a2hsHow" type="button">追加のしかた</button></div>
   </div>
 
@@ -563,6 +563,21 @@
     </form>
   </div>
 </div>
+<!-- 開く前の確認：保存できない開き方・アプリの中のブラウザ（app.js の gateCheck） -->
+<div class="lockScr gateScr" id="gateScr" hidden role="dialog" aria-modal="true" aria-labelledby="gateH">
+  <div class="lkBox">
+    <img src="icons/icon.svg" alt="" width="64" height="64" class="lkIcon">
+    <h2 id="gateH"></h2>
+    <p class="gateLead" id="gateLead"></p>
+    <div class="lkWarn gateHow" id="gateHow"></div>
+    <a class="btn primary" id="gateExt" href="./" hidden>ブラウザで開く</a>
+    <button class="btn primary" id="gateCopy" type="button" hidden>このページのアドレスをコピー</button>
+    <div class="msg ok" id="gateCopied" role="status" hidden>コピーしました。Safari（Android は Chrome）のアドレス欄に貼り付けて開いてください。</div>
+    <button class="btn primary" id="gateRetry" type="button" hidden>もう一度確かめる</button>
+    <button class="btn ghost" id="gateStay" type="button" hidden>このまま使う</button>
+    <a class="link" id="gateSample" href="./?sample">サンプル（架空のデータ）を見る</a>
+  </div>
+</div>
 <div class="lockScr" id="lkCover" hidden aria-hidden="true"><img src="icons/icon.svg" alt="" width="64" height="64" class="lkIcon"></div>
 
 <div class="wipeBg" id="wipeBg" hidden role="alertdialog" aria-modal="true" aria-labelledby="wipeH">
@@ -693,8 +708,9 @@
       <section class="gCard">
         <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg></span>ホーム画面に追加するには</h3>
         <div class="gRow"><b>iPhone</b><span>Safari でこのページを開き、下の共有ボタン（<span class="shareIco" role="img" aria-label="共有ボタンのマーク"></span>）→「ホーム画面に追加」</span></div>
+        <div class="gRow"><b>iPhone の Chrome</b><span>アドレス欄の右の共有ボタン（<span class="shareIco" role="img" aria-label="共有ボタンのマーク"></span>）→「ホーム画面に追加」（iOS 16.4 以降）</span></div>
         <div class="gRow"><b>Android</b><span>Chrome でこのページを開き、右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</span></div>
-        <p class="gWarn">iPhone では、<b>Safari で使っていたデータと、ホーム画面のアイコンから開いたデータは別々</b>です。Safari で使い始めてからホーム画面に追加したときは、Safari で「書き出す」→ アイコンから開いて「読み込む」で移してください。</p>
+        <p class="gWarn">iPhone では、<b>Safari・Chrome で使っていたデータと、ホーム画面のアイコンから開いたデータは別々</b>です。ブラウザで使い始めてからホーム画面に追加したときは、ブラウザで「書き出す」→ アイコンから開いて「読み込む」で移してください。</p>
       </section>
       <section class="gCard">
         <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13l-3.5-3.5M20 15H7l3.5 3.5"/></svg></span>別のスマホやPCへ移すには（機種変更など）</h3>
@@ -742,7 +758,7 @@
 
 
     <h3 id="secApp">ホーム画面に追加</h3>
-    <p class="hint" id="installHint">ホーム画面に追加すると、アプリのようにアイコンから開けて、電波がないところでも使えます。iPhone の Safari では、しばらく開かないとサイトのデータが消されることがありますが、ホーム画面に追加すると消えにくくなります。<br>・iPhone：Safari の共有ボタン（<span class="shareIco" role="img" aria-label="共有ボタンのマーク"></span>）→「ホーム画面に追加」<br>・Android：Chrome の右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</p>
+    <p class="hint" id="installHint">ホーム画面に追加すると、アプリのようにアイコンから開けて、電波がないところでも使えます。iPhone のブラウザ（Safari・Chrome など）では、しばらく開かないとサイトのデータが消されることがありますが、ホーム画面に追加すると消えにくくなります。<br>・iPhone：Safari の共有ボタン（<span class="shareIco" role="img" aria-label="共有ボタンのマーク"></span>）→「ホーム画面に追加」<br>・iPhone の Chrome：アドレス欄の右の共有ボタン →「ホーム画面に追加」<br>・Android：Chrome の右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</p>
     <button class="btn ghost" id="installBtn" type="button" hidden>ホーム画面に追加する</button>
     <p class="hint" id="persistHint" hidden></p>
     <div class="saveLine"><p class="hint" id="verHint" style="margin:0"></p><button class="btn ghost small" id="checkUpd" type="button">新しい版を確かめる</button></div>
@@ -864,6 +880,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612112245"></script>
+<script src="app.js?v=202612140230"></script>
 </body>
 </html>

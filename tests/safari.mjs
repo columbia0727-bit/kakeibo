@@ -26,7 +26,7 @@ ok(await p.isVisible("#setBg") && await p.evaluate(() => { const r = $("secApp")
 ok(await p.isVisible("#persistHint"), "設定に、データを消されにくくする設定の状態を出す");
 await p.close();
 p = await run(IOS, {age: 10, exp: 8, snooze: true});
-ok(await p.isHidden("#a2hsBar") && await p.isVisible("#backupBar") && /iPhone の Safari/.test(await p.textContent("#backupText")), "iPhone の Safari は書き出しのお知らせを7日ごとに");
+ok(await p.isHidden("#a2hsBar") && await p.isVisible("#backupBar") && /iPhone のブラウザ/.test(await p.textContent("#backupText")), "iPhone の Safari は書き出しのお知らせを7日ごとに");
 await p.close();
 p = await run("", {age: 10, exp: 8});
 ok(await p.isHidden("#a2hsBar") && await p.isHidden("#backupBar"), "iPhone 以外は今までどおり（30日ごと）");

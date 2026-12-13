@@ -14,6 +14,8 @@
 - 不具合・改善案は Googleフォームに送る（`FEEDBACK` に formResponse と entry 番号）。送るのは利用者が内容を見て「送る」を押したときだけ。家計簿のデータは入れない。エラーのときも自動では送らず「報告する」を出すだけ（docs/specs/feedback.md）。
 - 「これ買って大丈夫？」の試算（`simulate()`）は state の写しで計算し、試算中（`SIMULATING`）は `change()` が保存しない。試算の結果は「使えるお金」と同じ `freeMoney()` で出す（計算を2か所に書かない）。仕様は docs/specs/buy-check.md。
 
+- 開く前の確認（docs/specs/open-check.md）：起動は `gateCheck()` → `boot()`。保存できず読めるデータもないときは `#gateScr` で止める（入力させない）。アプリの中のブラウザは `inAppName()` で見分け、X の iPhone 版はリンクの `?from=x` で聞く。iPhone 向けの文言は Safari だけでなく Chrome も含める（iPhone の Chrome も7日で消える対象）。
+
 ## 仕様書
 - 大きな機能は docs/specs/ に仕様書を置き、作ったら「実装済み」と決めたことを書き足す（あとから見て経緯がわかるように）。
 
@@ -21,7 +23,7 @@
 - 実在の銀行名・実際の金額・メールアドレス・スプレッドシートのIDなどは入れない。既定の口座は「メイン銀行, PayPay, 現金」。
 
 ## 直したら、言われなくても必ずテストする
-- 公開（main に push）する前に `sh tests/run.sh` を実行し、すべて合格してから公開する（flows・tabs・buy・pressed・safari・lock・move・resume・yearly・budget・feedback）。
+- 公開（main に push）する前に `sh tests/run.sh` を実行し、すべて合格してから公開する（flows・tabs・buy・pressed・safari・lock・move・resume・yearly・budget・feedback・gate）。
 - 不具合を1つ直したら、同じ仕組み・同じ部品を使っている所を全画面で探して一緒に直す（例：選択ボタン、項目ボタン、「＋新しく作る」）。見つけた種類の確認は tests/ に足して、二度と起きないようにする。
 - スマホ幅（390px）と PC 幅（1280px）の両方で見た目も確かめる。
 

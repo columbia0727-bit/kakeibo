@@ -553,6 +553,14 @@ body.pageOpen .setPage.pageOn .stickySave{bottom:0;padding-bottom:calc(12px + en
 #lkPin,#lkNew1,#lkNew2{font-size:22px;letter-spacing:.3em;text-align:center}
 .lkBox .btn{min-height:48px}
 body.lkShown{overflow:hidden}
+/* 開く前の確認（保存できない・アプリの中のブラウザ）：縦に長くても上が切れないように */
+.gateScr{align-items:flex-start}
+.gateScr .lkBox{margin:auto 0}
+.gateLead{margin:0;font-size:15px;line-height:1.7;text-align:left}
+.gateHow ol,.gateHow ul{margin:6px 0 0;padding-left:1.3em}
+.gateHow li{margin:4px 0}
+.gateScr a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.gateScr .link{align-self:center;min-height:44px;display:inline-flex;align-items:center}
 #expBg{z-index:45}
 .lockBox{display:flex;flex-direction:column;gap:10px}
 .lockBox .btn{min-height:44px}

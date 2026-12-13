@@ -2756,7 +2756,7 @@ function renderBackup(){
   $("backupBar").hidden = !need || !$("a2hsBar").hidden;
   if (need) $("backupText").textContent = (st.lastExport
     ? `最後の書き出しから${days}日たちました。データはこの端末の中だけにあるので、書き出して保存しておくと安心です。`
-    : "データはこの端末の中だけにあります。機種変更などで消えないように、一度書き出して保存しておきましょう。") + (risk ? "（iPhone の Safari では、しばらく開かないとデータが消えることがあります）" : "");
+    : "データはこの端末の中だけにあります。機種変更などで消えないように、一度書き出して保存しておきましょう。") + (risk ? "（iPhone のブラウザでは、しばらく開かないとデータが消えることがあります）" : "");
 }
 $("backupNow").addEventListener("click", () => openExport());
 $("backupLater").addEventListener("click", () => { change(st => st.settings.backupSnooze = Date.now() + 7 * DAY); renderBackup(); });
@@ -3767,7 +3767,106 @@ function start(loaded){
   if (SAMPLE_MODE) { showTab("tHome"); showChk("now"); }
   if (!firstVisit && !state.sample && !hasData() && !S().setupLater) openSetup();
 }
-const loaded = SAMPLE_MODE ? null : load();
-// ロックがオンなら、パスコード（Face ID）で開くまで家計簿は表示しない
-if (loaded === "locked") { state = emptyState(); showLock(); }
-else start(loaded);
+/* ---------- 開く前の確認 ----------
+   ① このブラウザに保存できるかを、始める前に試す（「すべての Cookie をブロック」・古いプライベートモード・空きがない など）。
+      保存できず、読めるデータもないときは、入力させる前に理由と直し方を出して止める（入れた内容が消えるのを防ぐ）。
+   ② LINE・Instagram・X などアプリの中のブラウザで開いたときは、ホーム画面に追加できず消えやすいので、Safari・Chrome で開くように案内する。
+      X の iPhone 版は中のブラウザが Safari と同じ名乗りで見分けられないため、X に載せるリンクには ?from=x を付けてもらい、それで見分ける */
+function storageOk(){
+  try {
+    const k = "kakeibo-probe";
+    localStorage.setItem(k, "1");
+    const ok = localStorage.getItem(k) === "1";
+    localStorage.removeItem(k);
+    return ok;
+  } catch (_) { return false; }
+}
+const IN_APPS = [["LINE", /\bLine\//i], ["Instagram", /\bInstagram/i], ["Threads", /\bBarcelona/i], ["Facebook", /\bFBAN|\bFBAV|\bFB_IAB|\bFBIOS/i],
+  ["X", /\bTwitter/i], ["TikTok", /musical_ly|Bytedance|\bTikTok/i], ["Google アプリ", /\bGSA\//], ["Yahoo! JAPAN アプリ", /\bYJApp/i]];
+function inAppName(ua){
+  ua = ua || navigator.userAgent;
+  const hit = IN_APPS.find(([, re]) => re.test(ua));
+  if (hit) return hit[0];
+  if (/Android/.test(ua) && /; wv\)/.test(ua)) return "アプリ";   // Android のアプリの中のブラウザ（WebView）
+  return "";
+}
+// X に載せたリンク（?from=x）から開いたか。1回だけ使い、アドレスからは消す（Safari で開き直したときに出さない）
+const FROM = (new URLSearchParams(location.search).get("from") || "").toLowerCase();
+if (FROM) {
+  try { const u = new URL(location.href); u.searchParams.delete("from"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (_) {}
+}
+const plainUrl = () => location.origin + location.pathname;
+function showGate(kind, app, onStay){
+  const isLine = app === "LINE", ios = isIOS();
+  const how = [];
+  if (kind === "inapp") {
+    $("gateH").textContent = app === "X?" ? "X のアプリから開きましたか？" : (app === "アプリ" ? "アプリの中のブラウザ" : `${app} の中`) + "で開いています";
+    $("gateLead").textContent = (app === "X?" ? "X のアプリの中のブラウザ（画面の下に Safari のマークがある画面）で開いているときは、" : "アプリの中のブラウザでは、")
+      + "ホーム画面に追加できず、入れたデータも消えやすくなります。" + (ios ? "Safari" : "Chrome") + " で開いて使ってください。";
+    if (isLine) how.push("下の「ブラウザで開く」を押してください。");
+    else if (app === "X?") how.push(ios ? "画面の右下にある Safari のマーク（コンパス）を押すと、Safari で開けます。" : "右上のメニュー（点が3つ）から「ブラウザで開く」を選んでください。", "すでに Safari・Chrome で開いているなら、「このまま使う」を押してください。");
+    else how.push(`右上や右下の「…」・共有のマークから「${ios ? "Safari で開く" : "ブラウザで開く"}」を選んでください。`, "見つからないときは、下のボタンでアドレスをコピーして、" + (ios ? "Safari" : "Chrome") + " に貼り付けて開いてください。");
+    how.push("ここですでに記録しているなら、「このまま使う」→ 設定 →「データ・引っ越し」で書き出して、開き直したほうで読み込むと移せます。");
+    $("gateExt").hidden = !isLine;
+    if (isLine) $("gateExt").href = plainUrl() + "?openExternalBrowser=1";
+    $("gateCopy").hidden = isLine || app === "X?";
+    $("gateRetry").hidden = true;
+    $("gateStay").hidden = !onStay;
+    $("gateStay").textContent = app === "X?" ? "このまま使う" : "このまま使う（おすすめしません）";
+  } else {
+    $("gateH").textContent = "この開き方では保存できません";
+    $("gateLead").textContent = "このブラウザは、サイトにデータを保存できない設定になっています。このまま使うと、入れた内容は閉じたときに消えてしまうので、先に設定を直してください。";
+    how.push(ios ? "iPhone：「設定」→「アプリ」→「Safari」で「すべての Cookie をブロック」をオフにする（iOS 17 以前は「設定」→「Safari」）。"
+      : "Chrome：右上のメニュー（点が3つ）→「設定」→「サイトの設定」→「Cookie とサイトデータ」で、サイトがデータを保存できるようにする。",
+      "プライベートブラウズ（シークレットモード）なら、ふつうのタブで開き直す。",
+      "端末の空き容量が少ないなら、空きを作る。");
+    $("gateExt").hidden = true; $("gateCopy").hidden = true; $("gateStay").hidden = true;
+    $("gateRetry").hidden = false;
+  }
+  const box = $("gateHow"); box.textContent = "";
+  const ol = document.createElement(kind === "inapp" ? "ul" : "ol");
+  how.forEach(t => { const li = document.createElement("li"); li.textContent = t; ol.appendChild(li); });
+  const b = document.createElement("b"); b.textContent = kind === "inapp" ? "開きかた" : "直しかた";
+  box.append(b, ol);
+  $("gateCopied").hidden = true;
+  $("gateScr").hidden = false; document.body.classList.add("lkShown");
+  $("gateStay").onclick = () => {
+    $("gateScr").hidden = true; document.body.classList.remove("lkShown");
+    try { sessionStorage.setItem("kakeibo-gate", "stay"); } catch (_) {}
+    onStay();
+  };
+}
+$("gateRetry").addEventListener("click", () => location.reload());
+$("gateCopy").addEventListener("click", async () => {
+  const url = plainUrl();
+  try { await navigator.clipboard.writeText(url); }
+  catch (_) {
+    const t = document.createElement("textarea"); t.value = url; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (_) {} t.remove();
+  }
+  $("gateCopied").hidden = false;
+});
+function boot(){
+  const loaded = load();
+  // ロックがオンなら、パスコード（Face ID）で開くまで家計簿は表示しない
+  if (loaded === "locked") { state = emptyState(); showLock(); }
+  else start(loaded);
+  // 読めるデータはあるが、保存できなくなっている（空きがない など）：見られるようにしたまま、保存できないことを知らせる
+  if (loaded && !storageOk()) { saveFailed = true; alertBar("この端末に保存できなくなっています。新しい記録は保存されません。空き容量を確かめ、データは「書き出す」で残してください。"); }
+}
+function gateCheck(){
+  if (SAMPLE_MODE) { start(null); return; }
+  const stayed = (() => { try { return sessionStorage.getItem("kakeibo-gate") === "stay"; } catch (_) { return false; } })();
+  const app = standalone() ? "" : inAppName() || (FROM === "x" ? "X?" : "");
+  let hasSaved = false;
+  try { hasSaved = !!localStorage.getItem(KEY); } catch (_) {}
+  if (!storageOk() && !hasSaved) {
+    // 保存できない。アプリの中のブラウザが原因のことが多いので、そのときは開き直す案内を先に出す
+    state = emptyState();
+    if (app) showGate("inapp", app, null); else showGate("nostore");
+    return;
+  }
+  if (app && !stayed) { state = emptyState(); showGate("inapp", app, boot); return; }
+  boot();
+}
+gateCheck();
