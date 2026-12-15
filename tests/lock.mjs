@@ -194,10 +194,28 @@ if (bioReady) {
   await p.reload(); await p.waitForTimeout(2500);
   ok(await ev(() => LK.on && !!LK.key) && await p.isHidden("#lockScr") && await summary(ev) === before, "13. 開くと Face ID で自動で開ける");
   await openLockSec(p);
+  await p.click("#lkChg");
+  await p.fill("#lkf_n1", "2468"); await p.fill("#lkf_n2", "2468");
+  const originalWrap = await ev(() => JSON.stringify(JSON.parse(localStorage.getItem(KEY)).wraps.pin));
+  await ev(() => {
+    navigator.credentials.get = async () => { throw new DOMException("Cancelled", "NotAllowedError"); };
+  });
+  await p.click("#lkChgBio");
+  await p.locator("#lockBox .lkAsk .msg").waitFor({state: "visible"});
+  ok(await ev(() => JSON.stringify(JSON.parse(localStorage.getItem(KEY)).wraps.pin)) === originalWrap,
+    "13. Face ID を取り消しても保存したパスコードは変わらない");
+  await ev(() => { delete navigator.credentials.get; });
+  await p.click("#lkChgBio");
+  await p.locator("#lkChgBio").waitFor({state: "detached"});
+  ok(await summary(ev) === before, "13. Face ID でパスコードを変えてもデータが変わらない");
   ok(await p.isVisible("#lkBioOff"), "13. 設定で Face ID をやめられる");
   await p.click("#lkBioOff"); await p.waitForTimeout(800);
   await p.reload(); await p.waitForTimeout(800);
   ok(await p.isVisible("#lockScr") && await p.isHidden("#lkBio"), "13. やめたあとはパスコードで開く");
+  await unlock(p, "1357");
+  ok(await p.isVisible("#lockScr"), "13. Face ID で変更すると古いパスコードでは開かない");
+  await unlock(p, "2468");
+  ok(await p.isHidden("#lockScr") && await summary(ev) === before, "13. 新しいパスコードで開き、データが残る");
 }
 await ctx.close();
 
