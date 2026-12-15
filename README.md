@@ -3,9 +3,12 @@
 </p>
 
 <p align="center">
-  <a href="https://columbia0727-bit.github.io/kakeibo/"><img src="https://img.shields.io/badge/%E2%96%B6%20%E3%82%A2%E3%83%97%E3%83%AA%E3%82%92%E9%96%8B%E3%81%8F-F5B400?style=for-the-badge&labelColor=14181B" alt="アプリを開く"></a>
-  <a href="https://columbia0727-bit.github.io/kakeibo/?sample"><img src="https://img.shields.io/badge/%E3%82%B5%E3%83%B3%E3%83%97%E3%83%AB%E3%81%A7%E8%A9%A6%E3%81%99-FFF3C4?style=for-the-badge&labelColor=14181B" alt="サンプルで試す"></a>
+  <a href="https://columbia0727-bit.github.io/kakeibo/"><img src="docs/btn-open.png" alt="アプリを開く（登録不要・無料ですぐ使える）" width="300"></a>
+  &nbsp;
+  <a href="https://columbia0727-bit.github.io/kakeibo/?sample"><img src="docs/btn-sample.png" alt="サンプルで試す（架空のデータで全部の機能を見る）" width="300"></a>
 </p>
+
+<p align="center"><b>↑ 押すとすぐに使えます。</b>スマホでもPCでも、ブラウザだけで動きます。</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/%E7%99%BB%E9%8C%B2-%E4%B8%8D%E8%A6%81-2E9E5B" alt="登録不要">
@@ -160,6 +163,12 @@ flowchart LR
 > - 共用のPCやブラウザで使うと、同じブラウザを使う人に記録が見えます。自分専用の端末で使ってください。
 
 ## 🚀 使い方
+
+<p align="center">
+  <a href="https://columbia0727-bit.github.io/kakeibo/"><img src="docs/btn-open.png" alt="アプリを開く（登録不要・無料ですぐ使える）" width="300"></a>
+  &nbsp;
+  <a href="https://columbia0727-bit.github.io/kakeibo/?sample"><img src="docs/btn-sample.png" alt="サンプルで試す（架空のデータで全部の機能を見る）" width="300"></a>
+</p>
 
 1. **アプリを開き**、「自分の家計簿を始める」を押す
 2. **案内にそって**、口座・お財布、今の残高、毎月の収入、クレジットカード（締め日・引き落とし日）を入れる
