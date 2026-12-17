@@ -49,7 +49,7 @@ await p.click("#setClose");
 await p.click("#tFixed"); await p.click("#addFx2"); await p.waitForTimeout(200);
 for (const id of ["fPrev", "fNext", "fKeep"]) { await p.click("#" + id); await check("seg " + id, "#" + id); }
 const chipOn = async (box, v) => { await p.locator(`${box} button[data-v="${v}"]`).click(); const ok = await p.locator(`${box} button[data-v="${v}"]`).getAttribute("aria-pressed"); if (ok !== "true") bad.push(`chip ${box} ${v}`); };
-await chipOn("#fMethods", "PayPay"); await chipOn("#fMethods", "ブラックカード"); await chipOn("#fMethods", "金庫の現金"); await chipOn("#fCats", "美術品");
+await chipOn("#fMethods", "PayPay"); await chipOn("#fMethods", "ブラックカード"); await chipOn("#fMethods", "金庫の現金"); await chipOn("#fCats", "投資");
 await p.click("#fxClose");
 await p.click("#addInc"); for (const id of ["iOnce", "iMonthly"]) { await p.click("#" + id); await check("seg " + id, "#" + id); } await chipOn("#iAccts", "PayPay"); await p.click("#incClose");
 // 記録する：［カテゴリ］などを押すと候補が下から出て、選ぶと閉じて表示が変わる
@@ -85,7 +85,7 @@ for (const tab of ["#tAdd", "#tFixed", "#tHome"]) {
   if (small.length) bad.push(`${tab} の押す所が小さい：${small.slice(0, 5).join(", ")}`);
   if (tiny.length) bad.push(`${tab} に12px未満の文字：${tiny.slice(0, 5).join(", ")}`);
 }
-// 大きな金額（サンプルは大富豪で億単位）でも、文字が枠や画面からはみ出さない（12/17 振り返りの予算の行がはみ出した）
+// 大きな金額（サンプルはIT投資家社長で億単位）でも、文字が枠や画面からはみ出さない（12/17 振り返りの予算の行がはみ出した）
 const OUT = () => [...document.querySelectorAll("body *")].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest(".cal, svg") && getComputedStyle(e).textOverflow !== "ellipsis").filter(e => {
   const rg = document.createRange(); rg.selectNodeContents(e);   // 要素の箱ではなく、文字そのものの右端で比べる（nowrap で箱から出る文字も拾う）
   const r = rg.getBoundingClientRect(), box = e.closest("section"), lim = Math.min(innerWidth, box ? box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight) : innerWidth);
