@@ -154,7 +154,7 @@ const s0 = await snap();
 await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "30000"); await p.press("#buyAmt", "Enter");
 const t0 = Date.now(); await p.waitForSelector("#buyRes:not([hidden])"); ok(Date.now() - t0 < 1500, "結果の一覧がすぐ出る");
 await p.waitForTimeout(1500); await p.locator("#buyList summary").first().click();
-ok(await ev(() => document.querySelectorAll("#buyList details").length) === 6, "サンプルでは口座4つ（貯金用は除く）＋カード2枚");
+ok(await ev(() => document.querySelectorAll("#buyList details").length) === 5, "サンプルでは口座3つ（貯金用は除く）＋カード2枚");
 const small = await ev(() => [...document.querySelectorAll("#buyBg button, #buyBg input, #buyBg summary")].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.height < 40; }).map(e => e.id || e.className || e.tagName));
 ok(!small.length, "押す所は高さ40px以上：" + small.slice(0, 5));
 const tiny = await ev(() => [...document.querySelectorAll("#buyBg *")].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest("svg") && parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.className || e.tagName));

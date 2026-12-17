@@ -40,7 +40,7 @@ for (const o of ["#pcCat","#pcPay"]) await sec("choice"+o, async () => { await p
 await sec("固定費", async () => { await p.click("#tFixed"); await p.click("#addFx2"); await clickAll("#fxBg", "固定費"); await openPickers("#fxBg", "固定費"); });
 await sec("収入", async () => { await p.click("#tFixed"); await p.click("#addInc"); await clickAll("#incBg", "収入"); await openPickers("#incBg", "収入"); await p.click("#iOnce"); await clickAll("#incBg", "収入1回"); });
 await sec("予定カレンダー", async () => { await p.click("#tFixed"); for (let i = 3; i < 12; i += 4) { await p.locator("#pCal button").nth(i).click(); await scan("予定カレンダー"); } });
-await sec("修正", async () => { await p.click("#tFixed"); await p.evaluate(() => openEdit(state.tx.find(t => t.cat === "食費"))); await clickAll("#editBg", "修正"); });
+await sec("修正", async () => { await p.click("#tFixed"); await p.evaluate(() => openEdit(state.tx.find(t => t.cat === "美食"))); await clickAll("#editBg", "修正"); });
 await sec("修正移動", async () => { await p.click("#tFixed"); await p.evaluate(() => openEdit(state.tx.find(t => t.cat === "移動"))); await clickAll("#editBg", "修正移動"); });
 await sec("カード利用", async () => { await p.click("#tFixed"); await p.evaluate(() => openCu(state.cardUses[0])); await clickAll("#cuBg", "カード利用"); await openPickers("#cuBg", "カード利用"); });
 await sec("振り返り", async () => { await p.click("#tHome"); await p.click("#cLook"); await clickAll("#pLook", "振り返り"); for (let i = 3; i < 12; i += 4) { await p.locator("#pLook .cal button").nth(i).click(); await scan("振り返りカレンダー"); } await p.click("#cNow"); });

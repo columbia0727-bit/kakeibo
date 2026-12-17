@@ -6,6 +6,7 @@
 ## 利用者のデータを守る
 - localStorage のキー `kakeibo-v1` は変えない。データの形を変えるときは `normalize()` で古い形から移し、`VERSION` を上げる（`load()` が元データを `kakeibo-backup` に保管する）。
 - サンプルは別ページ `?sample`（`SAMPLE_MODE`）。自分のデータには読み書きしない。
+- サンプルの中身（`sampleState()`）は「大富豪の家計簿」（12/17 利用者の希望、発表を楽しくするため）。口座はプライベートバンク・資産運用口座・PayPay・金庫の現金、カードはブラックカード・プラチナカード、カテゴリも専用。tests の一部はこの名前を使うので、変えたら tests も合わせる。億単位の金額でも文字がはみ出さないこと（tests/tabs.mjs の「はみ出す」確認）。
 - 消す・置き換えるなど取り返しのつかない操作は、必ず説明と確認を挟む（押しただけで実行しない）。
 
 - ロックと暗号化（docs/specs/lock.md）：ロックがオンのとき `kakeibo-v1` は `{locked:1, wraps, autoLock, enc}`（中身は暗号文）。保存は `change()` → `persist()` → `lkFlush()`（非同期・順番に1つずつ）。`kakeibo-backup` は `bkGet()/bkSet()` を通して読み書きする（直接 localStorage を触ると暗号化されない）。ロック中・開く前は `change()` が保存しない。

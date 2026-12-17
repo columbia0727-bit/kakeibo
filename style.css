@@ -617,7 +617,7 @@ body.lkShown{overflow:hidden}
 .bGauge i{display:block;height:100%;background:var(--good);border-radius:4px}
 .bGauge.warn i{background:var(--accent)}
 .bGauge.over i{background:var(--bad)}
-.lBud{display:grid;grid-template-columns:minmax(0,1fr) 14em;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);padding-left:14px;margin-top:-4px}
+.lBud{display:grid;grid-template-columns:minmax(3em,1fr) auto;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);padding-left:14px;margin-top:-4px}
 .lBud .bGauge{height:5px}
 .lBud > span{text-align:right;white-space:nowrap}
 .lBud.warn span{color:var(--warn-ink)}

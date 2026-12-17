@@ -93,27 +93,27 @@ ok(await p.locator(".minusWarn").count() === 1, "マイナスを入れたら知�
 ok(await ev(() => getComputedStyle(document.querySelector("#catChips button[aria-pressed=true]")).backgroundColor) === await ev(() => getComputedStyle($("save")).backgroundColor), "選んでいるカテゴリは緑");
 ok(await ev(() => {
   const t = todayIso(), key = monthKey(t), d = Number(t.slice(8));
-  state.incomes = [{id: "g", name: "給料", amt: 200000, day: d, rule: "keep", account: "メイン銀行", from: "", to: ""}, {id: "s", name: "副業", amt: 20000, day: d, rule: "keep", account: "メイン銀行", from: "", to: ""}];
+  state.incomes = [{id: "g", name: "給料", amt: 200000, day: d, rule: "keep", account: "プライベートバンク", from: "", to: ""}, {id: "s", name: "副業", amt: 20000, day: d, rule: "keep", account: "プライベートバンク", from: "", to: ""}];
   state.plans = []; state.tx = state.tx.filter(x => x.cat !== "収入");
-  state.tx.push({id: "z", date: t, memo: "副業", cat: "収入", amt: 20000, pay: "メイン銀行", at: Date.now()});
+  state.tx.push({id: "z", date: t, memo: "副業", cat: "収入", amt: 20000, pay: "プライベートバンク", at: Date.now()});
   const m = missedIncomes(); return m.length === 1 && m[0].name === "給料";
 }), "同じ口座の別の入金では、給料の確認が消えない");
 ok(await ev(() => {
-  csv = {rows: [["2026-12-01", "店B", "500"], ["2026-12-01", "店A", "500"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "クレジットカード"};
-  state.cardUses.push({id: "q", date: "2026-12-01", card: "クレジットカード", amt: 500, cat: "食費", memo: "店A", at: 1});
+  csv = {rows: [["2026-12-01", "店B", "500"], ["2026-12-01", "店A", "500"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "ブラックカード"};
+  state.cardUses.push({id: "q", date: "2026-12-01", card: "ブラックカード", amt: 500, cat: "食費", memo: "店A", at: 1});
   const it = csvItems(); return it[0].maybe && !it[0].dup && it[1].dup;
 }), "CSV：内容が違えば要確認、同じなら登録済み");
 ok(await ev(() => {
   // 手で 12/10 に記録した ¥1,980 と、明細の 12/12 の ¥1,980（2日ずれ）。12/15 の ¥1,980（5日ずれ）と ¥2,000 は別の利用
-  csv = {rows: [["2026-12-12", "書店", "1980"], ["2026-12-15", "書店", "1980"], ["2026-12-11", "店C", "2000"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "クレジットカード"};
-  state.cardUses.push({id: "n1", date: "2026-12-10", card: "クレジットカード", amt: 1980, cat: "趣味", memo: "本", at: 1});
+  csv = {rows: [["2026-12-12", "書店", "1980"], ["2026-12-15", "書店", "1980"], ["2026-12-11", "店C", "2000"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "ブラックカード"};
+  state.cardUses.push({id: "n1", date: "2026-12-10", card: "ブラックカード", amt: 1980, cat: "趣味", memo: "本", at: 1});
   const it = csvItems(); state.cardUses = state.cardUses.filter(c => c.id !== "n1");
   return it[0].near && /12\/10に同じ金額の「本」が登録済み（2日ずれ）/.test(it[0].maybe) && !it[1].maybe && !it[2].maybe;
 }), "CSV：前後3日以内で同じ金額の利用は要確認（1つの記録は1行だけに当てる）");
 ok(await ev(() => {
   // 同じ日の一致を、近い日の行に先に取られない
-  csv = {rows: [["2026-12-09", "店D", "700"], ["2026-12-10", "店D", "700"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "クレジットカード"};
-  state.cardUses.push({id: "n2", date: "2026-12-10", card: "クレジットカード", amt: 700, cat: "食費", memo: "店D", at: 1});
+  csv = {rows: [["2026-12-09", "店D", "700"], ["2026-12-10", "店D", "700"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "ブラックカード"};
+  state.cardUses.push({id: "n2", date: "2026-12-10", card: "ブラックカード", amt: 700, cat: "食費", memo: "店D", at: 1});
   const it = csvItems(); state.cardUses = state.cardUses.filter(c => c.id !== "n2");
   return !it[0].maybe && it[1].dup;
 }), "CSV：同じ日の一致を優先する");
@@ -126,16 +126,16 @@ await p.click("#tAdd"); await p.click("#bankOpen"); ok(await p.isVisible("#bankI
 // 合計は足りていても、引き落とし口座が0円なら不足を出す
 ok(await ev(() => {
   const t = todayIso(), tm = addDays(t, 1);
-  state.fixed.push({id: "t1", cat: "その他", name: "テスト引き落とし", amt: 5000, method: "メイン銀行", day: Number(tm.slice(8)), rule: "keep", from: "", to: ""});
-  state.balances.push({id: "bb", date: t, at: Date.now() - 1000, vals: {"メイン銀行": 0, "貯金口座": 0, "PayPay": 0, "交通系IC": 0, "現金": 200000}});
+  state.fixed.push({id: "t1", cat: "その他", name: "テスト引き落とし", amt: 5000, method: "プライベートバンク", day: Number(tm.slice(8)), rule: "keep", from: "", to: ""});
+  state.balances.push({id: "bb", date: t, at: Date.now() - 1000, vals: {"プライベートバンク": 0, "資産運用口座": 0, "PayPay": 0, "金庫の現金": 200000000}});
   renderAll(); const f = freeMoney();
   return f.free > 0 && f.shorts.some(i => i.name === "テスト引き落とし" && i.short === 5000);
 }), "使えるお金がプラスでも、引き落とし口座の不足を見つける");
 await p.click("#tHome");
-ok(await p.isVisible("#shortWarn") && /メイン銀行/.test(await p.textContent("#shortWarn")), "不足の注意を出す");
+ok(await p.isVisible("#shortWarn") && /プライベートバンク/.test(await p.textContent("#shortWarn")), "不足の注意を出す");
 ok(await p.locator("#sched .c.warn", {hasText: "不足"}).count() > 0, "引き落とし一覧にも不足を出す");
 await p.click("#shortMove"); await p.waitForTimeout(300);
-ok(await p.isVisible("#movePlan") && /今日、現金 → メイン銀行へ ¥[0-9,]+/.test(await p.textContent("#movePlan")), "不足の口座への移動プランを出す");
+ok(await p.isVisible("#movePlan") && /今日、金庫の現金 → プライベートバンクへ ¥[0-9,]+/.test(await p.textContent("#movePlan")), "不足の口座への移動プランを出す");
 await p.click("#tAdd");
 // 残高を記録したあとに、それより前の日付の支出を入れる
 await p.click("#kindOut");
@@ -149,13 +149,13 @@ await p.fill("#date", await ev(() => addDays(todayIso(), -1))); await p.fill("#a
 ok(await ev(() => estimate(todayIso(), Date.now()).total) === tot0 - 1000, "まだなら残高から引く");
 await p.fill("#date", await ev(() => todayIso())); await p.fill("#amt", "300"); await p.click("#save");
 ok(await p.isHidden("#balAsk") && await ev(() => estimate(todayIso(), Date.now()).total) === tot0 - 1300, "今日記録した残高のあとの今日の支出は、聞かずに引く");
-ok(await ev(() => { state.balances.push({id: "b2", date: addDays(todayIso(), -2), at: Date.now() + 5, vals: {"メイン銀行": 0, "貯金口座": 0, "PayPay": 0, "交通系IC": 0, "現金": 100}}); return true; }), "");
+ok(await ev(() => { state.balances.push({id: "b2", date: addDays(todayIso(), -2), at: Date.now() + 5, vals: {"プライベートバンク": 0, "資産運用口座": 0, "PayPay": 0, "金庫の現金": 100}}); return true; }), "");
 await p.fill("#date", await ev(() => addDays(todayIso(), -2))); await p.fill("#amt", "300"); await p.click("#save");
 ok(await p.isVisible("#balAsk"), "残高を記録した日（今日以外）と同じ日付なら聞く");
 await p.click("#balAskNo"); await ev(() => { state.balances = state.balances.filter(b => b.id !== "b2"); });
 // カード払いの固定費は、同じ金額の別の買い物では消えない。ひも付けたときだけ消える
 ok(await ev(() => {
-  const key = monthKey(todayIso()), c = "クレジットカード";
+  const key = monthKey(todayIso()), c = "ブラックカード";
   state.cardUses = state.cardUses.filter(u => u.amt !== 2980);
   state.cardUses.push({id: "u1", date: todayIso(), card: c, amt: 2980, cat: "食費", memo: "関係ない買い物", at: 1});
   const a = cardFixedPending(c, key).some(f => f.name === "スマホ");
@@ -164,12 +164,12 @@ ok(await ev(() => {
   return a && b2;
 }), "カード固定費：同じ金額の別の利用では消えず、ひも付けたら消える");
 await p.click("#kindOut"); await p.fill("#date", await ev(() => todayIso()));
-await ev(() => { state.cardUses = state.cardUses.filter(u => u.id !== "u1"); pay = "クレジットカード"; renderAddChips(); });
+await ev(() => { state.cardUses = state.cardUses.filter(u => u.id !== "u1"); pay = "ブラックカード"; renderAddChips(); });
 await p.fill("#amt", "2980");
 ok(await p.isVisible("#fxLink"), "記録画面：同じ金額のカード固定費があれば、ひも付けるか選べる");
 // 休日の「次の平日」は月をまたいでも次の平日
 ok(await ev(() => adjustWeekday("2026-12-31", "next") === "2027-01-04" && adjustWeekday("2027-05-01", "prev") === "2027-04-30"), "次の平日・前の平日は月をまたぐ");
-ok(await ev(() => { state.fixed.push({id: "t31", cat: "その他", name: "月末払い", amt: 100, method: "メイン銀行", day: 31, rule: "next", from: "", to: ""}); return plannedOn("2027-01-04").some(x => x.name === "月末払い") && !plannedOn("2026-12-30").some(x => x.name === "月末払い"); }), "月をまたいだ予定がカレンダーに出る");
+ok(await ev(() => { state.fixed.push({id: "t31", cat: "その他", name: "月末払い", amt: 100, method: "プライベートバンク", day: 31, rule: "next", from: "", to: ""}); return plannedOn("2027-01-04").some(x => x.name === "月末払い") && !plannedOn("2026-12-30").some(x => x.name === "月末払い"); }), "月をまたいだ予定がカレンダーに出る");
 // よく使う記録：金額がまちまちなら「前回の金額を使う」
 await p.click("#kindOut");
 const varFav = p.locator("#favChips .fav").filter({has: p.locator(".fTop .num:text-is('')")}).first();
@@ -230,12 +230,13 @@ ok(await ev(() => getComputedStyle($("tAdd").parentElement).backgroundColor.star
 await p.click("#tAdd"); await p.click("#kindIn");
 await ev(() => { const inc = state.incomes[0]; const t = todayIso(); inc.day = Number(t.slice(8)); inc.rule = "keep"; pay = inc.account; renderAddChips(); });
 await p.fill("#amt", await ev(() => String(state.incomes[0].amt - 3000))); await p.fill("#memo", await ev(() => state.incomes[0].name)); await p.click("#save");
+if (await p.isVisible("#bigAsk")) await p.click("#bigYes");   // サンプルの収入は100万円以上なので、桁の確認が出る
 if (await p.isVisible("#balAsk")) await p.click("#balAskNo");
 const upd = p.locator("#toast button", {hasText: "予定を"});
 ok(await upd.count() === 1, "予定と違う金額の収入なら、予定を合わせるボタン");
 if (await upd.count()) { const want = await ev(() => state.incomes[0].amt - 3000); await upd.click(); ok(await ev(() => state.incomes[0].amt) === want, "押すと毎月の予定が変わる"); }
 // CSV：マイナスの行も理由つきで見える
-ok(await ev(() => { csv = {rows: [["2026-12-01", "店A", "500"], ["2026-12-02", "返品", "-300"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "クレジットカード", on: []}; renderCsv(false); return /返品/.test($("csvPreview").textContent) && /取り込みません/.test($("csvPreview").textContent); }), "CSV：取り込まない行も理由つきで出す");
+ok(await ev(() => { csv = {rows: [["2026-12-01", "店A", "500"], ["2026-12-02", "返品", "-300"]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: "ブラックカード", on: []}; renderCsv(false); return /返品/.test($("csvPreview").textContent) && /取り込みません/.test($("csvPreview").textContent); }), "CSV：取り込まない行も理由つきで出す");
 ok(await ev(() => !!$("csvSample")), "CSVの見本がある");
 // 設定：項目の一覧がスマホ幅でも全部見える・ホーム画面の案内は Android まで書いてある
 await ev(() => { csv = null; openSettings(); }); await p.waitForTimeout(200);
@@ -259,21 +260,21 @@ await p.click("#hideAdd");
 ok(await ev(() => {
   const f0 = freeMoney(), d = addDays(todayIso(), 2), e0 = estimate(todayIso(), Date.now()).total;
   if (d >= f0.next) return true;
-  state.tx.push({id: "fm1", date: d, memo: "x", cat: "移動", amt: 40000, pay: "メイン銀行", to: "貯金口座", at: Date.now()});
+  state.tx.push({id: "fm1", date: d, memo: "x", cat: "移動", amt: 40000, pay: "プライベートバンク", to: "資産運用口座", at: Date.now()});
   const f1 = freeMoney();
   const ok1 = estimate(todayIso(), Date.now()).total === e0 && f1.free === f0.free - Math.max(0, 40000 - f0.saveLeft);
   state.tx = state.tx.filter(t => t.id !== "fm1");
-  state.tx.push({id: "fm2", date: d, memo: "x", cat: "移動", amt: 10000, pay: "メイン銀行", to: "PayPay", at: Date.now()});
+  state.tx.push({id: "fm2", date: d, memo: "x", cat: "移動", amt: 10000, pay: "プライベートバンク", to: "PayPay", at: Date.now()});
   const ok2 = freeMoney().free === f0.free;
   state.tx = state.tx.filter(t => t.id !== "fm2");
   return ok1 && ok2;
 }), "未来の日付の移動：残高はその日まで変えず、貯金への移動を二重に引かない");
 ok(await ev(() => {
   const t = todayIso(), tm = addDays(t, 3);
-  state.fixed.push({id: "fmx", cat: "その他", name: "不足テスト", amt: 5000, method: "メイン銀行", day: Number(tm.slice(8)), rule: "keep", from: "", to: ""});
-  state.balances.push({id: "fmb", date: t, at: Date.now() - 1000, vals: {"メイン銀行": 0, "貯金口座": 0, "PayPay": 0, "交通系IC": 0, "現金": 200000}});
+  state.fixed.push({id: "fmx", cat: "その他", name: "不足テスト", amt: 5000, method: "プライベートバンク", day: Number(tm.slice(8)), rule: "keep", from: "", to: ""});
+  state.balances.push({id: "fmb", date: t, at: Date.now() - 1000, vals: {"プライベートバンク": 0, "資産運用口座": 0, "PayPay": 0, "金庫の現金": 200000000}});
   const a = freeMoney().shorts.some(i => i.name === "不足テスト");
-  state.tx.push({id: "fm3", date: addDays(t, 1), memo: "x", cat: "移動", amt: 20000, pay: "現金", to: "メイン銀行", at: Date.now()});
+  state.tx.push({id: "fm3", date: addDays(t, 1), memo: "x", cat: "移動", amt: 5000000, pay: "金庫の現金", to: "プライベートバンク", at: Date.now()});
   const b2 = !freeMoney().shorts.some(i => i.name === "不足テスト");
   return a && b2 ? true : JSON.stringify([a, freeMoney().shorts.map(i => i.date + i.name + i.short), estimate(t, Date.now()).vals, state.tx.filter(x => x.date > t).map(x => x.date + x.cat + x.amt + x.pay)]);
 }) === true, "未来の日付で不足の口座へ移す予定を入れると、不足の表示が消える");
@@ -288,8 +289,8 @@ ok(/復旧コード/.test(await p.textContent("#guideBg")) && /両方がわか�
 await p.click("#guideClose"); ok(await p.isHidden("#guideBg") && await p.isVisible("#setBg"), "戻ると設定に戻る");
 await ev(() => closeSettings());
 ok(await ev(() => {
-  state.balances.push({id: "eb", date: todayIso(), at: Date.now() - 1000, vals: {"メイン銀行": 100000, "貯金口座": 0, "PayPay": 0, "交通系IC": 0, "現金": 0}});
-  state.tx.push({id: "et", date: todayIso(), memo: "あと", cat: "食費", amt: 1000, pay: "メイン銀行", at: Date.now()});
+  state.balances.push({id: "eb", date: todayIso(), at: Date.now() - 1000, vals: {"プライベートバンク": 100000, "資産運用口座": 0, "PayPay": 0, "金庫の現金": 0}});
+  state.tx.push({id: "et", date: todayIso(), memo: "あと", cat: "食費", amt: 1000, pay: "プライベートバンク", at: Date.now()});
   openEdit(state.tx.find(x => x.id === "et")); return true;
 }), "");
 const e0 = await ev(() => estimate(todayIso(), Date.now()).total);
@@ -298,7 +299,7 @@ ok(await p.isVisible("#eBalAsk"), "記録の日付を残高の記録より前に
 await p.click("#eBalYes");
 ok(await ev(() => state.tx.find(x => x.id === "et").inBal === true) && (await ev(() => estimate(todayIso(), Date.now()).total)) === e0 + 1000, "反映済みなら残高から引かない");
 ok(await ev(() => {
-  const c = "クレジットカード", f = state.fixed.find(x => x.name === "スマホ");
+  const c = "ブラックカード", f = state.fixed.find(x => x.name === "スマホ");
   csv = {rows: [[todayIso(), "どこかの店", String(f.amt)]], cols: {dateCol: 0, memoCol: 1, amtCol: 2}, card: c, on: []};
   renderCsv(false); return !!document.querySelector("#csvPreview .fxAsk") && csv.fxOn[0] === false;
 }), "CSV：固定費と同じ金額の行は、自動ではひも付けずに選ばせる");

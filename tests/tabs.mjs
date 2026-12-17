@@ -49,7 +49,7 @@ await p.click("#setClose");
 await p.click("#tFixed"); await p.click("#addFx2"); await p.waitForTimeout(200);
 for (const id of ["fPrev", "fNext", "fKeep"]) { await p.click("#" + id); await check("seg " + id, "#" + id); }
 const chipOn = async (box, v) => { await p.locator(`${box} button[data-v="${v}"]`).click(); const ok = await p.locator(`${box} button[data-v="${v}"]`).getAttribute("aria-pressed"); if (ok !== "true") bad.push(`chip ${box} ${v}`); };
-await chipOn("#fMethods", "PayPay"); await chipOn("#fMethods", "クレジットカード"); await chipOn("#fMethods", "現金"); await chipOn("#fCats", "趣味");
+await chipOn("#fMethods", "PayPay"); await chipOn("#fMethods", "ブラックカード"); await chipOn("#fMethods", "金庫の現金"); await chipOn("#fCats", "美術品");
 await p.click("#fxClose");
 await p.click("#addInc"); for (const id of ["iOnce", "iMonthly"]) { await p.click("#" + id); await check("seg " + id, "#" + id); } await chipOn("#iAccts", "PayPay"); await p.click("#incClose");
 // 記録する：［カテゴリ］などを押すと候補が下から出て、選ぶと閉じて表示が変わる
@@ -62,8 +62,8 @@ const pick = async (btn, box, v, textId) => {
   if ((await p.textContent(textId)) !== v) bad.push(`${btn}: 表示が「${v}」にならない`);
 };
 await p.click("#tAdd");
-await pick("#pcCat", "#catChips", "日用品", "#pcCatText"); await pick("#pcPay", "#payChips", "クレジットカード", "#pcPayText"); await pick("#pcPay", "#payChips", "現金", "#pcPayText");
-await p.click("#kindMove"); await pick("#pcPay", "#payChips", "PayPay", "#pcPayText"); await pick("#pcTo", "#toChips", "現金", "#pcToText");
+await pick("#pcCat", "#catChips", "日用品", "#pcCatText"); await pick("#pcPay", "#payChips", "ブラックカード", "#pcPayText"); await pick("#pcPay", "#payChips", "金庫の現金", "#pcPayText");
+await p.click("#kindMove"); await pick("#pcPay", "#payChips", "PayPay", "#pcPayText"); await pick("#pcTo", "#toChips", "金庫の現金", "#pcToText");
 await p.click("#kindOut");
 // 記録ボタンが最初の画面に入っている（スマホ幅）
 await p.evaluate(() => window.scrollTo(0, 0));
@@ -85,12 +85,30 @@ for (const tab of ["#tAdd", "#tFixed", "#tHome"]) {
   if (small.length) bad.push(`${tab} の押す所が小さい：${small.slice(0, 5).join(", ")}`);
   if (tiny.length) bad.push(`${tab} に12px未満の文字：${tiny.slice(0, 5).join(", ")}`);
 }
+// 大きな金額（サンプルは大富豪で億単位）でも、文字が枠や画面からはみ出さない（12/17 振り返りの予算の行がはみ出した）
+const OUT = () => [...document.querySelectorAll("body *")].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest(".cal, svg") && getComputedStyle(e).textOverflow !== "ellipsis").filter(e => {
+  const rg = document.createRange(); rg.selectNodeContents(e);   // 要素の箱ではなく、文字そのものの右端で比べる（nowrap で箱から出る文字も拾う）
+  const r = rg.getBoundingClientRect(), box = e.closest("section"), lim = Math.min(innerWidth, box ? box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight) : innerWidth);
+  return r.width && r.right > lim + 1;
+}).map(e => (e.className || e.tagName) + "「" + e.textContent.trim().slice(0, 20) + "」");
+for (const [label, f] of [["使えるお金", () => { showTab("tHome"); showChk("now"); }], ["振り返り", () => { showTab("tHome"); showChk("look"); }], ["記録する", () => showTab("tAdd")], ["履歴・予定", () => showTab("tFixed")]]) {
+  await p.evaluate(f); await p.waitForTimeout(200);
+  const out = await p.evaluate(OUT);
+  if (out.length) bad.push(`${label} で文字がはみ出す：${out.slice(0, 5).join(", ")}`);
+}
+// 「これ買って大丈夫？」に億単位の金額を入れても、はみ出さない
+await p.evaluate(() => { showTab("tHome"); showChk("now"); openBuy(); }); await p.waitForTimeout(200);
+await p.fill("#buyAmt", "300000000"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+if (await p.isVisible("#buyBigYes")) { await p.click("#buyBigYes"); await p.waitForTimeout(300); }
+{ const out = await p.evaluate(OUT); if (out.length) bad.push(`これ買って大丈夫？ で文字がはみ出す：${out.slice(0, 5).join(", ")}`); }
+await p.click("#buyClose"); await p.waitForTimeout(200);
 // 設定のトップと専用ページも同じように確かめる
 for (const pg of ["setBg", "pgAcc", "pgCard", "pgCat", "pgBudget", "pgInc", "pgFx", "pgLock", "pgData"]) {
   await p.evaluate(pg => { closeSetPages(); if (pg === "setBg") openSettings(); else openSetPage(pg); }, pg); await p.waitForTimeout(150);
   const small = await p.evaluate(SMALL), tiny = await p.evaluate(TINY);
   if (small.length) bad.push(`${pg} の押す所が小さい：${small.slice(0, 5).join(", ")}`);
   if (tiny.length) bad.push(`${pg} に12px未満の文字：${tiny.slice(0, 5).join(", ")}`);
+  const out = await p.evaluate(OUT); if (out.length) bad.push(`${pg} で文字がはみ出す：${out.slice(0, 5).join(", ")}`);
   await p.evaluate(() => { closeSetPages(); if (!$("setBg").hidden) closeSettings(true); });
 }
 console.log("tabs " + W + "px:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");

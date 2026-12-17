@@ -3213,69 +3213,83 @@ $("buyLOk").addEventListener("click", () => { buy.Ledit = true; buy.L = Number(d
 $("buyLReset").addEventListener("click", () => { buy.Ledit = false; buy.L = null; $("buyLEdit").hidden = true; renderBuy(); });
 
 function sampleState(){
-  let seed = 20261210;
+  let seed = 20261217;
   const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const between = (a, b, step = 10) => Math.round((a + rnd() * (b - a)) / step) * step;
+  const pick = a => a[Math.floor(rnd() * a.length)];
   const s = emptyState();
   const prev = state; state = s;   // 計算関数は state を見るので、作る間だけ差し替える
   s.sample = true;
-  const BANK = "メイン銀行", SAVE = "貯金口座", PP = "PayPay", IC = "交通系IC", CASH = "現金";
-  Object.assign(s.settings, {accounts: [BANK, SAVE, PP, IC, CASH], savings: [SAVE], cards: ["クレジットカード", "ネット用カード"],
-    cardInfo: {"クレジットカード": {close: 0, lag: 1, pay: 27, account: BANK}, "ネット用カード": {close: 15, lag: 1, pay: 10, account: BANK}}, save: 40000});
+  // サンプルは「大富豪の家計簿」（架空のデータ。発表やお試しで楽しく見られるように）
+  const BANK = "プライベートバンク", SAVE = "資産運用口座", PP = "PayPay", CASH = "金庫の現金";
+  const BLACK = "ブラックカード", PLAT = "プラチナカード";
+  Object.assign(s.settings, {accounts: [BANK, SAVE, PP, CASH], savings: [SAVE], cards: [BLACK, PLAT],
+    cats: ["美食", "お酒", "日用品", "乗り物", "ブランド品", "美術品", "旅行", "社交", "邸宅", "使用人", "光熱費", "通信費", "保険", "エステ", "寄付", "税金", "その他"],
+    cardInfo: {[BLACK]: {close: 0, lag: 1, pay: 27, account: BANK}, [PLAT]: {close: 15, lag: 1, pay: 10, account: BANK}}, save: 10000000});
   const today = todayIso(), cur = monthKey(today), first = addMonthKey(cur, -3) + "-01";
   const at = (iso, h) => isoMs(iso) + h * 3600000;
-  s.balances.push({id: newId(), date: first, at: at(first, 7), vals: {[BANK]: 120000, [SAVE]: 300000, [PP]: 12000, [IC]: 3000, [CASH]: 20000}});
+  s.balances.push({id: newId(), date: first, at: at(first, 7), vals: {[BANK]: 120000000, [SAVE]: 2800000000, [PP]: 300000, [CASH]: 8000000}});
   s.incomes.push(
-    {id: newId(), name: "給料", amt: 270000, day: 25, rule: "prev", account: BANK, from: "", to: ""},
-    {id: newId(), name: "副業", amt: 20000, day: 10, rule: "next", account: BANK, from: addMonthKey(cur, -2), to: ""});
-  s.fixed.push(
-    {id: newId(), cat: "住居", name: "家賃", amt: 68000, method: BANK, day: 27, rule: "next", from: "", to: ""},
-    {id: newId(), cat: "保険", name: "医療保険", amt: 3800, method: BANK, day: 5, rule: "next", from: "", to: ""},
-    {id: newId(), cat: "その他", name: "奨学金の返済", amt: 15000, method: BANK, day: 27, rule: "next", from: "", to: ""},
-    {id: newId(), cat: "趣味", name: "ジム", card: "クレジットカード", amt: 7700, method: CARD_METHOD, day: null, rule: "keep", from: "", to: ""},
-    {id: newId(), cat: "光熱費", name: "水道", amt: 2600, method: BANK, day: 20, rule: "prev", from: "", to: ""},
-    {id: newId(), cat: "光熱費", name: "電気・ガス", card: "クレジットカード", amt: 7800, method: CARD_METHOD, day: null, rule: "keep", from: "", to: "",
-      over: {[addMonthKey(cur, -1)]: 9200, [cur]: 11400}},
-    {id: newId(), cat: "通信費", name: "スマホ", card: "クレジットカード", amt: 2980, method: CARD_METHOD, day: null, rule: "keep", from: "", to: ""},
-    {id: newId(), cat: "趣味", name: "動画サブスク", card: "クレジットカード", amt: 990, method: CARD_METHOD, day: null, rule: "keep", from: "", to: addMonthKey(cur, 2)});
+    {id: newId(), name: "役員報酬", amt: 30000000, day: 25, rule: "prev", account: BANK, from: "", to: ""},
+    {id: newId(), name: "ビルの家賃収入", amt: 12000000, day: 10, rule: "next", account: BANK, from: "", to: ""});
+  const fx = (cat, name, amt, day, rule, more) => s.fixed.push(Object.assign({id: newId(), cat, name, amt, method: BANK, day, rule, from: "", to: ""}, more || {}));
+  const cardFx = (cat, name, amt, more) => s.fixed.push(Object.assign({id: newId(), cat, name, card: BLACK, amt, method: CARD_METHOD, day: null, rule: "keep", from: "", to: ""}, more || {}));
+  fx("邸宅", "都心の邸宅の管理費", 850000, 27, "next");
+  fx("邸宅", "別荘の管理費", 320000, 5, "next");
+  fx("使用人", "執事のお給料", 650000, 25, "prev");
+  fx("使用人", "専属シェフのお給料", 550000, 25, "prev");
+  fx("使用人", "運転手のお給料", 480000, 25, "prev");
+  fx("乗り物", "自家用ジェットの格納庫", 1800000, 10, "next");
+  fx("保険", "美術品の保険", 150000, 5, "next");
+  fx("光熱費", "水道（噴水つき）", 46000, 20, "prev");
+  fx("社交", "ゴルフ会員権の年会費", 1100000, 27, "next", {month: Number(addMonthKey(cur, 2).slice(5))});
+  cardFx("乗り物", "クルーザーの係留料", 380000);
+  cardFx("エステ", "会員制スパ", 220000);
+  cardFx("光熱費", "電気・ガス（プールの温水）", 180000, {over: {[addMonthKey(cur, -1)]: 236000, [cur]: 291000}});
+  cardFx("通信費", "スマホ", 2980);   // 大富豪でもスマホは格安プラン
+  cardFx("その他", "動画サブスク", 990, {to: addMonthKey(cur, 2)});
   const tx = (date, memo, c, amt, p, h = 12, to) => { const r = {id: newId(), date, memo: to ? `${p}→${to}` : memo, cat: c, amt, pay: p, at: at(date, h + rnd())}; if (to) r.to = to; s.tx.push(r); };
-  const cardUse = (date, memo, c, amt) => s.cardUses.push({id: newId(), date, card: "クレジットカード", amt, cat: c, memo, at: at(date, 13)});
+  const cardUse = (date, memo, c, amt, card = BLACK) => s.cardUses.push({id: newId(), date, card, amt, cat: c, memo, at: at(date, 13 + rnd() * 8)});
   for (let d = first; d <= today; d = addDays(d, 1)) {
-    const [, , dd] = parts(d), wk = dow(d), weekend = wk === 0 || wk === 6;
-    // 口座の間の移動：PayPay・交通系ICへのチャージ、ATMでの引き出し（残高がマイナスにならないように）
+    const wk = dow(d), weekend = wk === 0 || wk === 6;
+    // 口座の間の移動：PayPay へのチャージ、金庫への補充、運用口座からの取り崩し（残高がマイナスにならないように）
     const e = estimate(d, at(d, 6.5)).vals;
-    if (e[PP] < 6000) tx(d, "PayPayにチャージ", MOVE, Math.ceil((18000 - e[PP]) / 1000) * 1000, BANK, 7, PP);
-    if (e[IC] < 1500) tx(d, "交通系ICにチャージ", MOVE, 3000, BANK, 7, IC);
-    if (e[CASH] < 6000) tx(d, "ATMで引き出し", MOVE, 20000, BANK, 7, CASH);
-    // 給料日の前日に、メイン銀行に残った分を貯金口座へ
-    if (addDays(incomeDate(s.incomes[0], monthKey(d)), -1) === d && e[BANK] > 50000) tx(d, "残りを貯金", MOVE, Math.floor((e[BANK] - 40000) / 10000) * 10000, BANK, 21, SAVE);
+    if (e[PP] < 100000) tx(d, "PayPayにチャージ", MOVE, Math.ceil((400000 - e[PP]) / 10000) * 10000, BANK, 7, PP);
+    if (e[CASH] < 3000000) tx(d, "金庫に札束を補充", MOVE, 10000000, BANK, 7, CASH);
+    if (e[BANK] < 40000000) tx(d, "運用口座から取り崩し", MOVE, 100000000, SAVE, 7, BANK);
+    // 役員報酬の前日に、プライベートバンクに残った分を運用口座へ
+    if (addDays(incomeDate(s.incomes[0], monthKey(d)), -1) === d && e[BANK] > 150000000) tx(d, "余った分を運用へ", MOVE, Math.floor((e[BANK] - 100000000) / 10000000) * 10000000, BANK, 21, SAVE);
     s.incomes.forEach(inc => {
       if (incomeDate(inc, monthKey(d)) !== d) return;
-      const amt = inc.name === "給料" ? between(262000, 278000, 1000) : between(15000, 25000, 1000);
+      const amt = inc.name === "役員報酬" ? 30000000 : between(11800000, 12400000, 10000);
       tx(d, inc.name, INCOME, amt, inc.account, 9);
-      if (inc.name === "給料") tx(d, "先取り貯金", MOVE, 40000, BANK, 10, SAVE);
+      if (inc.name === "役員報酬") tx(d, "先取りで運用へ", MOVE, 10000000, BANK, 10, SAVE);
     });
-    if (rnd() < 0.6) tx(d, "コンビニ", "食費", between(280, 900), PP);
-    if (rnd() < 0.3) tx(d, "スーパー", "食費", between(1200, 3600), rnd() < 0.3 ? CASH : PP, 18);
-    if (rnd() < 0.08) tx(d, "ドラッグストア", "日用品", between(600, 2500), PP, 19);
-    if (!weekend && rnd() < 0.35) tx(d, "電車", "交通費", [178, 220, 356][Math.floor(rnd() * 3)], IC, 8);
-    if (weekend && rnd() < 0.45) tx(d, "友だちとごはん", "交際費", between(2000, 5000, 100), CASH, 20);
-    if (rnd() < 0.05) tx(d, "本", "趣味", between(800, 2500), CASH, 15);
-    if (rnd() < 0.22) {
+    tx(d, "新聞（経済紙を3紙）", "日用品", 500, PP, 6);
+    if (rnd() < 0.5) tx(d, pick(["コンビニの肉まん", "コンビニのアイス", "コンビニのおにぎり"]), "美食", between(150, 600), PP, 15);
+    if (rnd() < 0.3) tx(d, "百貨店の食品売り場", "美食", between(30000, 120000, 100), PP, 18);
+    if (rnd() < 0.08) tx(d, "ドラッグストア", "日用品", between(800, 3000), PP, 19);
+    if (weekend && rnd() < 0.5) tx(d, pick(["ホームパーティー", "社交界の晩餐会", "チャリティー舞踏会"]), "社交", between(300000, 1500000, 10000), CASH, 20);
+    if (rnd() < 0.05) tx(d, pick(["子ども食堂への寄付", "動物保護団体への寄付", "母校への寄付"]), "寄付", between(1000000, 5000000, 100000), BANK, 15);
+    if (rnd() < 0.02) tx(d, "オークションで絵画", "美術品", between(8000000, 30000000, 1000000), BANK, 16);
+    if (!weekend && rnd() < 0.5) cardUse(d, "ハイヤー", "乗り物", between(8000, 30000, 100));
+    if (rnd() < 0.3) {
       const r = rnd();
-      if (r < 0.35) s.cardUses.push({id: newId(), date: d, card: "ネット用カード", amt: between(1500, 6000), cat: "日用品", memo: "ネット通販", at: at(d, 21)});
-      else if (r < 0.55) cardUse(d, "洋服", "衣服", between(3000, 9000, 100));
-      else if (r < 0.75) cardUse(d, "ランチ", "食費", between(900, 1500));
-      else if (r < 0.9) cardUse(d, "美容院", "美容", between(4000, 6000, 100));
-      else cardUse(d, "", "", between(1500, 4000));
+      if (r < 0.25) cardUse(d, "ネット通販", "日用品", between(20000, 90000), PLAT);
+      else if (r < 0.45) cardUse(d, pick(["銀座の高級寿司", "三つ星フレンチ", "料亭"]), "美食", between(60000, 250000, 1000));
+      else if (r < 0.6) cardUse(d, pick(["ヴィンテージワイン", "シャンパン（1ケース）", "ウイスキー（樽ごと）"]), "お酒", between(100000, 600000, 1000));
+      else if (r < 0.75) cardUse(d, pick(["腕時計", "バッグ", "オーダースーツ", "宝石"]), "ブランド品", between(500000, 3500000, 10000));
+      else if (r < 0.82) cardUse(d, pick(["ファーストクラス（パリ）", "モルディブの水上ヴィラ", "南極クルーズ"]), "旅行", between(2000000, 6000000, 10000));
+      else if (r < 0.92) cardUse(d, "エステ（特別コース）", "エステ", between(50000, 150000, 1000));
+      else cardUse(d, "", "", between(30000, 120000));
     }
   }
-  // 内訳の例：各月はじめのネット通販（ネット用カード）を「日用品」と「趣味」に分ける
+  // 内訳の例：各月はじめのネット通販（プラチナカード）を「日用品」と「お酒」に分ける
   const seen = {};
   s.cardUses.forEach(c => {
     const k = monthKey(c.date);
-    if (c.memo !== "ネット通販" || seen[k] || c.amt < 2500) return;
-    seen[k] = true; c.splits = [{cat: "趣味", amt: Math.round(c.amt * 0.4 / 10) * 10, memo: "本"}];
+    if (c.memo !== "ネット通販" || seen[k] || c.amt < 30000) return;
+    seen[k] = true; c.splits = [{cat: "お酒", amt: Math.round(c.amt * 0.4 / 10) * 10, memo: "炭酸水（輸入）"}];
   });
   // 引き落とし日が過ぎた請求と、明細が出ている（引き落とし日まで2週間以内の）請求は、確定額を入れたことにする
   s.settings.cards.forEach(card => {
@@ -3288,7 +3302,7 @@ function sampleState(){
   // 「これ買って大丈夫？」で「残高が古い」とならないよう、3日前の夜に残高を確かめたことにする
   const b3 = addDays(today, -3);
   if (b3 > first) s.balances.push({id: newId(), date: b3, at: at(b3, 23.5), vals: estimate(b3, at(b3, 23.5)).vals});
-  s.settings.budgets = {"食費": 30000, "日用品": 5000, "趣味": 8000, "交際費": 10000};
+  s.settings.budgets = {"美食": 2500000, "お酒": 1500000, "ブランド品": 6000000, "社交": 3000000};
   state = prev;
   return s;
 }
@@ -3774,7 +3788,7 @@ function start(loaded){
   if (!state) state = emptyState();
   if (SAMPLE_MODE) {
     $("sampleBar").classList.add("slim");
-    $("sampleBar").querySelector("span").textContent = "サンプル（架空のデータ）・操作は保存されません";
+    $("sampleBar").querySelector("span").textContent = "サンプル（架空の大富豪の家計簿）・操作は保存されません";
     $("sbStart").className = "link"; $("sbStart").textContent = "自分の家計簿へ ›";
     document.title = "サンプル｜" + document.title;
   }
