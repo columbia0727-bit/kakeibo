@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612181930">
+<link rel="stylesheet" href="style.css?v=202612182000">
 </head>
 <body>
 <div class="wrap">
@@ -273,7 +273,9 @@
     </section>
     <section aria-labelledby="fxLinkH" id="fxSec">
       <div class="secHead"><h2 id="fxLinkH">毎月の固定費</h2><button class="link" id="openFx" type="button">すべて見る</button></div>
-      <p class="hint" id="fxSummary">家賃やサブスクなど。引き落とし日が来ると自動で残高から引かれます</p>
+      <p class="hint">家賃やサブスクなど。引き落とし日が来ると自動で残高から引かれます。カードで払う固定費は「カード」の請求に入ります</p>
+      <p class="sumLine" id="fxSummary"></p>
+      <div class="ledger" id="fxMonth"></div>
       <button class="btn ghost small" id="addFx2" type="button">＋ 固定費を追加する</button>
     </section>
   </div>
@@ -388,6 +390,7 @@
       <p class="hint" id="buyEmpty">金額を入れると、買ったあとも次の収入まで足りる見込みかを出します（打ち終えて少し待つか、キーボードの「完了（✓）」）。何も保存しません。</p>
       <div id="buyRes" hidden>
         <p id="buyAns" class="buyAns"></p>
+        <div class="buyAct"><button class="btn secondary small" id="buyTry" type="button" hidden></button><button class="btn ghost small" id="buyLiv" type="button" hidden>1日の生活費を仮に入れる</button></div>
         <h3 id="buyFor" class="buyFor"></h3>
         <div id="buyWhenOk" class="buyWhenOk" hidden></div>
         <div id="buyList" class="buyList"></div>
@@ -946,6 +949,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612181930"></script>
+<script src="app.js?v=202612182000"></script>
 </body>
 </html>

@@ -770,3 +770,5 @@ html.welcomeOnly .tabs,html.welcomeOnly .view{display:none !important}
 .accTotal .k{font-size:13px;color:var(--muted)}
 .accTotal b{font-size:20px}
 .accTotal .n{font-size:12.5px;color:var(--muted)}
+.buyAct{display:flex;flex-wrap:wrap;gap:8px;margin:-2px 0 10px}.buyAct:not(:has(button:not([hidden]))){display:none}
+.sumLine{margin:0 0 6px;font-size:13px;color:var(--muted)}

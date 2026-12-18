@@ -509,13 +509,14 @@ function freeMoney(until){
     afterPerDay: Math.floor(afterFree / Math.max(1, daysBetween(next, afterEnd))), est};
 }
 // 月の集計：記録（収入・カード払い以外）＋カードの利用（利用した月）＋固定費＋カード請求のうち利用を記録していない分
-// toToday：今月は、まだ引き落とし日が来ていない固定費を入れない（振り返りの「今日まで」）
+// toToday：今月は、今日より後の日付の記録・カード利用と、まだ引き落とし日が来ていない固定費を入れない（振り返りの「今日まで」）
 function monthStats(key, toToday){
-  const inc = sum(state.tx.filter(t => t.cat === INCOME && monthKey(t.date) === key), t => t.amt);
+  const tday = todayIso(), inDay = d => monthKey(d) === key && !(toToday && d > tday);
+  const inc = sum(state.tx.filter(t => t.cat === INCOME && inDay(t.date)), t => t.amt);
   const cats = {};
   const add = (c, n) => { if (n) cats[c] = (cats[c] || 0) + n; };
-  state.tx.forEach(t => { if (monthKey(t.date) === key && t.cat !== INCOME && t.cat !== CARD_PAY && t.cat !== MOVE) add(t.cat, t.amt); });
-  state.cardUses.forEach(c => { if (monthKey(c.date) === key) cuParts(c).forEach(p => add(p.cat, p.amt)); });
+  state.tx.forEach(t => { if (inDay(t.date) && t.cat !== INCOME && t.cat !== CARD_PAY && t.cat !== MOVE) add(t.cat, t.amt); });
+  state.cardUses.forEach(c => { if (inDay(c.date) && c.date) cuParts(c).forEach(p => add(p.cat, p.amt)); });
   const counted = k => k >= startKey() && k <= monthKey(todayIso());
   if (counted(key)) {
     const t0 = todayIso();
@@ -885,9 +886,11 @@ function renderTempHome(f, noBal){
   if (!n.hidden) {
     // 「仮の支出と収入も入れた金額」だと分かるように、計算に入れた仮の支出・収入の合計を出す。件数は今回の計算に入るものだけ数える（12/18）
     const f0 = freeWithoutTemps(), tOut = f.before.filter(i => i.temp && !isSaving(i.acct)), tIn = f.tempIn;
-    const nIn = tOut.length + tIn.length, nLater = live.filter(t => !isSaving(tempWhen(t).acct) && tempWhen(t).date >= f.next).length;
+    const nIn = tOut.length + tIn.length, nLater = f.valid ? live.filter(t => !isSaving(tempWhen(t).acct) && tempWhen(t).date >= f.next && tempWhen(t).date < f.afterEnd).length : 0;
+    // 収入のあとの期間より先（例：3/1 に引き落とすカード払い）は、どちらの金額にも入らない。件数も数えない（12/18 2回目レビュー）
+    const nFar = f.valid ? live.filter(t => !isSaving(tempWhen(t).acct) && tempWhen(t).date >= f.afterEnd).length : 0;
     const parts = [tOut.length ? `支出 −${freeYen(sum(tOut, i => i.amt))}` : "", tIn.length ? `収入 ＋${freeYen(sum(tIn, t => t.amt))}` : ""].filter(Boolean);
-    const later = nLater ? `${md(f.next)}より後の予定（仮）${nLater}件は「収入のあと」に入れています。` : "";
+    const later = (nLater ? `${md(f.next)}より後の予定（仮）${nLater}件は「収入のあと」に入れています。` : "") + (nFar ? `${md(addDays(f.afterEnd, -1))}より先の${nFar}件は、まだ計算に入れていません。` : "");
     $("tempNoteText").textContent = nIn ? `予定（仮）の${parts.join("・")}を入れた金額です（入れないと ${freeYen(f0.free)}）。${later}` : later || "貯金用の口座の予定（仮）は、使えるお金には入れていません。";
   }
   const pn = $("tempPast");
@@ -990,11 +993,23 @@ $("goIncome").addEventListener("click", () => { showTab("tFixed"); setTimeout(()
 /* ---------- 確認：振り返り ---------- */
 let lookMonth = null, lookOpen = "", calDay = "", lookMode = "today";
 function lookMonths(){ return monthsFrom(startKey(), monthKey(todayIso())); }
-function lookDetails(name, key){
-  const items = [];
-  state.tx.forEach(t => { if (t.cat === name && monthKey(t.date) === key) items.push([t.date, t.memo || name, t.pay, t.amt]); });
-  state.cardUses.forEach(c => { if (monthKey(c.date) === key) cuParts(c).forEach(p => { if (p.cat === name) items.push([c.date, p.memo || "カードの利用", c.card, p.amt]); }); });
-  if (key >= startKey() && key <= monthKey(todayIso())) [...activeFixed(key), ...allCards().flatMap(c => cardFixedPending(c, key))].forEach(f => { if (f.cat === name) items.push(["", f.name, "毎月の固定費", f.amt]); });
+// 月末までに入る予定の収入（まだ記録していないもの）。「月末の見込み」に足す
+function pendingIncomes(key){
+  const today = todayIso(), end = addDays(addMonthKey(key, 1) + "-01", -1);
+  if (key !== monthKey(today)) return [];
+  const used = new Set();
+  return [...missedIncomes().filter(e => monthKey(e.date) === key), ...incomeEvents(addDays(today, 1), end)].filter(e => {
+    const hit = state.tx.find(t => !used.has(t.id) && t.cat === INCOME && t.date > today && Math.abs(daysBetween(e.date, t.date)) <= 5 &&
+      (t.memo === e.name || (t.pay === e.acct && e.amt && Math.abs(t.amt - e.amt) <= e.amt * 0.3)));
+    if (hit) used.add(hit.id);
+    return !hit;
+  });
+}
+function lookDetails(name, key, toToday){
+  const items = [], tday = todayIso(), inDay = d => monthKey(d) === key && !(toToday && d > tday);
+  state.tx.forEach(t => { if (t.cat === name && inDay(t.date)) items.push([t.date, t.memo || name, t.pay, t.amt]); });
+  state.cardUses.forEach(c => { if (inDay(c.date)) cuParts(c).forEach(p => { if (p.cat === name) items.push([c.date, p.memo || "カードの利用", c.card, p.amt]); }); });
+  if (key >= startKey() && key <= monthKey(todayIso())) [...activeFixed(key).filter(f => !(toToday && key === monthKey(tday) && (fixedDate(f, key) || "") > tday)), ...allCards().flatMap(c => cardFixedPending(c, key))].forEach(f => { if (f.cat === name) items.push(["", f.name, "毎月の固定費", f.amt]); });
   // 確定した請求額が、記録したカードの利用より多い分（monthStats と同じ計算。明細の合計がカテゴリの金額と合うように）
   if (name === CARD_OTHER) allCards().forEach(card => { const b = cardBill(card, key); const n = b.confirmed ? Math.max(0, b.amt - b.known) : 0; if (n) items.push([b.date, "請求額のうち、利用を記録していない分", card, n]); });
   return items.sort((a, b) => (b[0] || "9").localeCompare(a[0] || "9"));
@@ -1030,12 +1045,17 @@ function renderLook(){
   $("mH").textContent = `${lookMonth.slice(0, 4)}年${Number(lookMonth.slice(5, 7))}月`;
   $("mPrev").disabled = $("calPrev").disabled = idx <= 0; $("mNext").disabled = $("calNext").disabled = idx >= months.length - 1;
   $("calM").textContent = `${Number(lookMonth.slice(5, 7))}月`;
-  const bal = m.inc - m.exp;
-  $("lInc").textContent = fmtYen(m.inc); $("lExp").textContent = fmtYen(m.exp); $("lBal").textContent = fmtYen(bal);
+  // 月末の見込み：まだの固定費に加えて、月末までに入る予定の収入も足す（12/18 2回目レビュー。給料日前に赤字に見えた）。予定（仮）は記録ではないので入れない
+  const pInc = isCur && !toToday ? sum(pendingIncomes(lookMonth), e => e.amt) : 0;
+  const incShow = m.inc + pInc, bal = incShow - m.exp;
+  $("lInc").textContent = fmtYen(incShow); $("lExp").textContent = fmtYen(m.exp); $("lBal").textContent = fmtYen(bal);
   $("lBal").classList.toggle("good", bal >= 0); $("lBal").classList.toggle("bad", bal < 0);
-  // 今月は、まだ引き落とし日が来ていない固定費も支出に入っている（「使えるお金」の画面の今月の支出・収支と同じ数え方）
-  $("lNote").hidden = !pend;
-  if (pend) $("lNote").textContent = toToday ? `まだ引き落とされていない固定費 ${fmtYen(pend)} は入っていません（「月末の見込み」で入れた金額を見られます）。` : `まだ引き落とされていない固定費 ${fmtYen(pend)} を入れた、月末の見込みです。`;
+  const futN = isCur ? state.tx.filter(t => monthKey(t.date) === lookMonth && t.date > todayIso() && t.cat !== MOVE && t.cat !== CARD_PAY).length + state.cardUses.filter(c => monthKey(c.date) === lookMonth && c.date > todayIso()).length : 0;
+  const pIncAll = isCur ? sum(pendingIncomes(lookMonth), e => e.amt) : 0;
+  const parts2 = toToday ? [pend ? `まだ引き落とされていない固定費 ${fmtYen(pend)}` : "", pIncAll ? `まだの収入 ${fmtYen(pIncAll)}` : "", futN ? `明日からの日付の記録${futN}件` : ""].filter(Boolean) : [];
+  $("lNote").hidden = !(toToday ? parts2.length : (pend || pInc || futN));
+  $("lNote").textContent = toToday ? `${parts2.join("・")}は入っていません（「月末の見込み」で入れた金額を見られます）。`
+    : `${[pend ? `まだの固定費 −${fmtYen(pend)}` : "", pInc ? `まだの収入 ＋${fmtYen(pInc)}` : "", futN ? `明日からの日付の記録${futN}件` : ""].filter(Boolean).join("・")}を入れた、月末の見込みです（予定（仮）は入れていません）。`;
 
   const box = $("lCats"); box.innerHTML = "";
   if (!m.cats.length) box.innerHTML = '<span class="empty">この月の支出はありません。</span>';
@@ -1061,7 +1081,7 @@ function renderLook(){
     }
     if (lookOpen === name) {
       const det = el("div", "ledger det");
-      const items = lookDetails(name, lookMonth);
+      const items = lookDetails(name, lookMonth, toToday);
       if (!items.length) det.appendChild(el("span", "empty", name === CARD_OTHER ? "カードの請求額のうち、カードの利用として記録していない分です。" : "明細はありません。"));
       items.forEach(([iso, memo, sub, amt]) => {
         const l = el("div", "line"), t = el("span", "t", memo);
@@ -1110,7 +1130,8 @@ function renderTrend(months){
   const box = $("lTrend"); box.innerHTML = "";
   const sel = months.indexOf(lookMonth);
   const start = Math.max(0, Math.min(sel - 5, months.length - 12));
-  const data = months.slice(start, start + 12).map(k => { const s = monthStats(k); return {k, inc: s.inc, exp: s.exp}; });
+  // 今月は、上の［今日まで］［月末の見込み］と同じ数え方にする
+  const data = months.slice(start, start + 12).map(k => { const cur = k === monthKey(todayIso()), tt = cur && lookMode === "today", s = monthStats(k, tt); return {k, inc: s.inc + (cur && !tt ? sum(pendingIncomes(k), e => e.amt) : 0), exp: s.exp}; });
   const top = Math.max(1, ...data.map(d => Math.max(d.inc, d.exp)));
   const step = [10000, 20000, 50000, 100000, 200000, 500000].find(s => s * 3 >= top) || Math.ceil(top / 3 / 100000) * 100000;
   const max = step * Math.ceil(top / step);
@@ -1311,7 +1332,7 @@ const fxNavMark = () => fxShow(fxCur);
 fxShow(fxCur);
 // 説明文は、まだ何もないときだけ出す。あるときは見出しの横の「？」で開く
 const FX_HELP = {calSec: () => true, recSec: () => state.tx.length + state.cardUses.length > 0, tmpSec: () => state.temps.length > 0,
-  incSec: () => state.incomes.length + state.plans.length > 0, billSec: () => S().cards.length > 0};
+  incSec: () => state.incomes.length + state.plans.length > 0, billSec: () => true, fxSec: () => state.fixed.length > 0};
 Object.keys(FX_HELP).forEach(id => {
   const sec = $(id), hint = sec.querySelector(":scope > p.hint"), head = sec.querySelector(".secHead");
   if (!hint || !head) return;
@@ -1530,6 +1551,7 @@ function saveAdd(inBal){
     extra);
 }
 
+let bankAuto = false;
 function renderBankInputs(){
   const box = $("bankInputs"), est = estimate(todayIso(), Date.now());
   const keep = {}; box.querySelectorAll("input").forEach(i => keep[i.dataset.acct] = i.value);
@@ -1543,7 +1565,8 @@ function renderBankInputs(){
   });
   $("bankTotal").textContent = est.rec ? fmtYen(est.total) : "未入力";
   $("bankWhen").textContent = est.rec ? `${md(est.rec.date)}の記録${est.since ? "＋その後の入出金から計算" : ""}` : "口座ごとの今の残高を入れてください";
-  if (!est.rec) bankForm(true);
+  // 残高がまだないときは開いておき、ほかの所（はじめの設定など）で残高が入ったら閉じる（12/18 開いたままだった）
+  if (!est.rec) { bankForm(true); bankAuto = true; } else if (bankAuto) { bankForm(false); bankAuto = false; }
   $("bankHint").textContent = est.rec
     ? `薄い数字は、${md(est.rec.date)}の記録${est.since ? "とその後の入出金" : ""}から計算した今の残高です。実際と違う口座だけ入れてください（空欄はその金額のまま）。`
     : "はじめに、口座・お財布ごとの今の残高を入れてください。ここからの入出金で残高を計算します。入れない口座は0円になります。";
@@ -1871,7 +1894,6 @@ function billsOf(card){
 function renderBills(){
   const box = $("bills"); box.innerHTML = "";
   const cards = S().cards;
-  $("billHint").hidden = !cards.length;
   $("addCard").hidden = $("openCsv").hidden = $("moreBill").hidden = !cards.length;
   if (!cards.length) {
     box.appendChild(el("span", "empty", "クレジットカードは登録されていません。使う場合は「設定」で追加すると、利用の記録・請求の見込み・明細CSVの取り込みができます。"));
@@ -1961,7 +1983,16 @@ function renderFixed(box = $("fixed")){
   box.innerHTML = "";
   const key = monthKey(todayIso()), on = state.fixed.filter(f => fixedActive(f, key));
   const n = state.fixed.length, total = sum(on, f => fixedAmt(f, key));
-  if (box.id === "fixed") $("fxSummary").textContent = n ? `${n === on.length ? `${n}件` : `登録${n}件（今月は${on.length}件）`}・今月 ${fmtYen(total)}。引き落とし日が来ると自動で残高から引かれます` : "家賃やサブスクなど。登録しておくと、引き落とし日に自動で残高から引かれます";
+  if (box.id === "fixed") {
+    $("fxSummary").textContent = n ? `${n === on.length ? `${n}件` : `登録${n}件（今月は${on.length}件）`}・今月 ${fmtYen(total)}` : "";
+    $("fxSummary").hidden = !n;
+    // 履歴・予定の「固定費」にも、今月の分を日付順に出す（12/18 2回目レビュー。要約だけで中身が見えなかった）
+    const fm = $("fxMonth"), key = monthKey(todayIso()); fm.innerHTML = "";
+    if (!n) fm.innerHTML = '<span class="empty">固定費はまだありません。家賃やスマホ代などを入れると、引き落とし日に自動で残高から引かれます。</span>';
+    const mon = activeFixed(key).map(f => ({f, d: f.method === CARD_METHOD ? "" : (fixedDate(f, key) || "")})).sort((a, b) => (a.d || "9").localeCompare(b.d || "9"));
+    mon.slice(0, 8).forEach(({f, d}) => fm.appendChild(line(md(d), f.name, f.method, Number(f.amt) || 0, {tap: () => openFx(state.fixed.find(x => x.id === f.id))})));
+    if (mon.length > 8) fm.appendChild(el("span", "muted", `ほか${mon.length - 8}件は「すべて見る」で`));
+  }
   if (!n) { box.innerHTML = '<span class="empty">固定費はまだありません。</span>'; return; }
   const groups = [["口座・お財布から", state.fixed.filter(f => f.method !== CARD_METHOD)], ["カードで（カードの請求に含まれます）", cardFixed()]];
   groups.forEach(([title, list]) => {
@@ -2342,16 +2373,20 @@ $("tmpSave").addEventListener("click", () => {
   if (fromAdd) clearAdd();
   renderAll(); closeTemp();
   const fm = freeMoney();
-  toast(`予定（仮）「${name}」を${isNew ? "入れました" : "直しました"}。` + (fm.est.rec ? " " + tempEffect(fb, fm) : ""),
+  toast(`予定（仮）「${name}」を${isNew ? "入れました" : "直しました"}。` + (fm.est.rec ? " " + tempEffect(fb, fm, rec) : ""),
     isNew ? () => { change(st => { st.temps = st.temps.filter(v => v.id !== id); }); renderAll(); } : null,
     fm.est.rec ? ["使えるお金を見る", () => { showTab("tHome"); showChk("now"); }] : null);
 });
 // 予定（仮）を入れた・直したとき、どの金額が変わったかを伝える（次の収入より後の予定は「収入のあと」だけが変わる, 12/18）
-function tempEffect(fb, fm){
+function tempEffect(fb, fm, t){
   if (fm.free !== fb.free) return `次の収入まで使えるお金は ${fmtYen(fb.free)} → ${fmtYen(fm.free)} です。`;
   const d = fm.afterFree - fb.afterFree;
   if (d) return `${md(fm.next)}の収入のあとに使えるお金が${fmtYen(Math.abs(d))}${d < 0 ? "減ります" : "増えます"}。次の収入までの金額は変わりません。`;
-  return `この予定は今の計算の期間（${md(addDays(fm.afterEnd, -1))}まで）より先、または貯金用の口座なので、使えるお金はまだ変わりません。`;
+  // 変わらない理由は1つに絞る（12/18 2回目レビュー）
+  const w = t ? tempWhen(t) : null;
+  if (w && isSaving(w.acct)) return `貯金用の口座（${w.acct}）の予定なので、使えるお金には入れていません。`;
+  if (w && w.card) return `${w.card}の引き落としが${md(w.date)}で、今の計算の期間（${md(addDays(fm.afterEnd, -1))}まで）より先なので、使えるお金はまだ変わりません。`;
+  return `${w ? md(w.date) + "は" : "この予定は"}今の計算の期間（${md(addDays(fm.afterEnd, -1))}まで）より先なので、使えるお金はまだ変わりません。`;
 }
 // 「記録する」の画面から：入れかけた内容（金額・内容・支払方法・日付）のまま、予定（仮）のシートを開く（12/18 利用者の希望）
 $("addToTemp").addEventListener("click", () => {
@@ -3237,7 +3272,10 @@ $("suNext").addEventListener("click", () => {
     if (e3) return err(e3);
     su.done = true;
     if (!change(st => delete st.settings.setupLater)) return err(SETUP_FAIL);
-    closeSetup(); showTab("tHome"); showChk("now"); return;
+    closeSetup(); showTab("tHome"); showChk("now");
+    // 次の一歩を1回だけ知らせる（12/18 2回目レビュー）
+    toast("準備ができました。使ったら「記録する」から入れてください。", null, ["記録する", () => { showTab("tAdd"); setKind("out"); }]);
+    return;
   }
   su.step++; renderSetup();
 });
@@ -3459,6 +3497,10 @@ function renderBuy(){
   const sel = all.find(r => r.method === buy.pay) || all[0];
   const list = [sel, ...all.filter(r => r !== sel).sort((a, b) => BUY_ORDER[a.level] - BUY_ORDER[b.level])];
   $("buyAns").className = "buyAns " + sel.level; $("buyAns").textContent = buyAnswer(sel, list.slice(1));
+  // 答えの下に、すぐ切り替えられるボタン（ほかの払い方）・ふだんの生活費を入れるボタン
+  const alt = sel.level === "ok" ? null : buyAlt(list.slice(1));
+  $("buyTry").hidden = !alt; if (alt) { $("buyTry").textContent = `${alt.method}で試す`; $("buyTry").dataset.method = alt.method; }
+  $("buyLiv").hidden = !(sel.fix === "living");
   const nOther = list.length - 1;
   $("buyMore").hidden = !nOther; $("buyMore").textContent = buy.more ? "ほかの払い方を閉じる" : `ほかの払い方と比べる（${nOther}件）`;
   $("buyMore").setAttribute("aria-expanded", String(buy.more));
@@ -3538,9 +3580,10 @@ function renderBuy(){
     todo.forEach((r, i) => {
       const p = box.querySelector(`details[data-method="${CSS.escape(r.method)}"] .buyEarly`); if (!p) return;
       p.hidden = false;
-      p.textContent = r.method in found ? (found[r.method] ? `${dateLong(found[r.method])}以降なら足りる見込みです` : `${md(end)}までの登録内容では、足りる見込みの日が見つかりません`) : "いつなら足りるかは、調べきれませんでした";
+      p.textContent = r.method in found ? (found[r.method] ? `${dateLong(found[r.method])}以降なら足りる見込みです` : r.fix === "charge" && !incomeEvents(date, end).some(e => e.acct === r.method) && !state.tx.some(t => t.cat === MOVE && t.to === r.method && t.date >= date && t.date <= end) ? `${md(end)}までに${r.method}へお金が入る予定がありません（チャージや移動を記録すると変わります）` : `${md(end)}までの登録内容では、足りる見込みの日が見つかりません`) : "いつなら足りるかは、調べきれませんでした";
     });
-    if (!list.some(r => r.level === "ok")) {
+    // 一番上の「いつなら」は、今払える方法（足りる見込み・注意）が1つもないときだけ
+    if (!list.some(r => r.level === "ok" || r.level === "warn")) {
       const best = todo.filter(r => found[r.method]).sort((a, b) => found[a.method].localeCompare(found[b.method]))[0];
       const w = $("buyWhenOk"); w.hidden = false;
       if (best) {
@@ -3552,15 +3595,27 @@ function renderBuy(){
   };
   setTimeout(step, 0);
 }
-// 一文の答え：選んだ払い方でどうなるか ＋ 足りないときは大丈夫な払い方
+// 一文の答え：選んだ払い方でどうなるか ＋ 足りない・注意のときは、ほかの払い方の結果（比べた一覧と必ず同じ判定から作る。12/18 2回目レビュー）
+function buyAlt(others){
+  return others.find(r => r.level === "ok") || others.find(r => r.level === "warn") || null;
+}
 function buyAnswer(sel, others){
-  const oks = others.filter(r => r.level === "ok").map(r => r.method);
-  const alt = oks.length ? `${oks.slice(0, 2).join("か")}${oks.length > 2 ? "など" : ""}なら足りる見込みです。` : "";
-  if (sel.level === "ok") return `${sel.method}で払っても、次の収入まで足りる見込みです。`;
-  if (sel.level === "short") return `${sel.method}だと足りません（${sel.reason}）。` + (alt || "ほかの払い方でも足りません。");
-  if (sel.level === "warn") return `${sel.method}だと注意が必要です（${sel.reason}）。` + alt;
+  const oks = others.filter(r => r.level === "ok").map(r => r.method), warns = others.filter(r => r.level === "warn");
+  const left = r => `次の収入まで残り ${fmtYen(r.f1.free)}`;
+  let alt = "";
+  if (oks.length) alt = `${oks.slice(0, 2).join("か")}${oks.length > 2 ? "など" : ""}なら足りる見込みです。`;
+  else if (warns.length) alt = `${warns[0].method}なら払えますが、注意があります（${warns[0].reason}）。`;
+  else if (others.length && others.every(r => r.level === "short")) alt = "ほかの払い方でも足りません。";
+  else if (others.length) alt = "ほかの払い方は、いまの登録内容では判定できません。";
+  if (sel.level === "ok") return `${sel.method}で払っても、次の収入まで足りる見込みです（${left(sel)}）。`;
+  // 記録が少ないときは「注意」でも、まず計算できた残りの金額を出す
+  if (sel.level === "warn" && sel.fix === "living") return `${sel.method}で払うと、${left(sel)}です。ふだんの生活費はまだ入っていません（記録が少ないため）。`;
+  if (sel.level === "short") return `${sel.method}だと足りません（${sel.reason}）。` + alt;
+  if (sel.level === "warn") return `${sel.method}だと注意が必要です（${sel.reason}）。` + (oks.length ? alt : "");
   return `${sel.method}だと判定できません（${sel.reason}）。` + alt;
 }
+$("buyTry").addEventListener("click", () => { buy.pay = $("buyTry").dataset.method; drawBuyPays(); renderBuy(); });
+$("buyLiv").addEventListener("click", openLEdit);
 $("buyMore").addEventListener("click", () => {
   buy.more = !buy.more;
   $("buyList").querySelectorAll("details.other").forEach(d => d.hidden = !buy.more);
