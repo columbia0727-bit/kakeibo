@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612181300">
+<link rel="stylesheet" href="style.css?v=202612181400">
 </head>
 <body>
 <div class="wrap">
@@ -91,30 +91,31 @@
     </div>
     <div class="view" id="pNow">
       <section class="hero" aria-labelledby="freeH">
-        <div class="heroTop"><h2 id="freeH">次の収入まで使えるお金</h2><span class="pill" id="freeDays"></span></div>
-        <button class="eyeBtn" id="hideFree" type="button" aria-pressed="false" aria-label="金額を隠す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="eyeOpen" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eyeOpen" cx="12" cy="12" r="3"/><path class="eyeShut" d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span id="hideFreeText">金額を隠す</span></button>
+        <div class="heroTop"><h2 id="freeH">次の収入まで使えるお金</h2><button class="eyeBtn iconOnly" id="hideFree" type="button" aria-pressed="false" aria-label="金額を隠す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="eyeOpen" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eyeOpen" cx="12" cy="12" r="3"/><path class="eyeShut" d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span class="sr" id="hideFreeText">金額を隠す</span></button></div>
         <div id="freeMain">
           <div class="big num" id="freeAmt">—</div>
-          <div class="perday num" id="freePerDay"></div>
+          <div class="heroMeta"><span class="perday num" id="freePerDay"></span><span class="pill" id="freeDays"></span></div>
+          <p class="tempLine" id="tempNote" hidden><span id="tempNoteText"></span></p>
         </div>
-        <button class="buyOpen" id="buyOpen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><span>これ買って大丈夫？</span></button>
-        <details class="breakdown" id="freeBd" hidden><summary>計算の内訳を見る</summary><div id="freeBdBody"></div></details>
         <div id="noBal" class="heroEmpty" hidden>
           <p>まず今の残高を入れてください。残高がわかると、使えるお金を計算できます。</p>
           <button class="btn primary small" id="goBank" type="button">残高を入れる</button>
         </div>
+        <button class="buyOpen" id="buyOpen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><span>これ買って大丈夫？</span></button>
         <div id="shortWarn" class="note bad" hidden><span id="shortText"></span><button class="noteLink" id="shortMove" type="button">移動プランを見る ›</button></div>
         <div id="freeWarn" class="note" hidden></div>
         <div id="fxWarn" class="note" hidden>固定費（家賃・サブスクなど）がまだ登録されていないので、計算に入っていません。<button class="noteLink" id="fxWarnAdd" type="button">固定費を追加する ›</button></div>
-        <div id="tempNote" class="note" hidden><span id="tempNoteText"></span></div>
         <div id="tempPast" class="note" hidden><span id="tempPastText"></span><button class="noteLink" id="tempPastGo" type="button">予定（仮）を見る ›</button></div>
-        <div class="after" id="afterBox" hidden><span class="afterK" id="afterK"></span><span id="afterH"></span><span>使えるお金 <b class="num" id="afterAmt"></b><span class="muted" id="afterDay"></span></span></div>
-        <button class="heroLink" id="tempAdd" type="button">＋ 予定の支出・収入（仮）を入れて計算する ›</button>
-        <button class="heroLink" id="goIncome" type="button">収入の予定・先取り貯金を設定する ›</button>
+        <div class="after" id="afterBox" hidden><span class="afterK" id="afterK"></span><span class="afterV"><b class="num" id="afterAmt"></b><span class="muted num" id="afterDay"></span></span><span class="afterH" id="afterH"></span></div>
+        <div class="heroMenu">
+          <details class="breakdown" id="freeBd" hidden><summary>計算の内訳</summary><div id="freeBdBody"></div></details>
+          <button class="heroLink" id="tempAdd" type="button">予定の支出・収入（仮）を入れる</button>
+          <button class="heroLink" id="goIncome" type="button">収入の予定・先取り貯金</button>
+        </div>
       </section>
       <section aria-labelledby="accH" id="accSec" hidden>
         <h2 id="accH">口座ごとのお金</h2>
-        <p class="hint">今の残高と、そのうち次の収入日の前日までにその口座から引き落とされる予定の分です。</p>
+        <p class="hint">今の残高のうち、次の収入日の前日までに引き落とされる分と残りです。</p>
         <div class="accLegend" aria-hidden="true"><span class="k1">引き落とし予定</span><span class="k2">残り</span><span class="k3">不足</span></div>
         <div id="accBars"></div>
         <div id="movePlan" class="movePlan" hidden></div>
@@ -918,6 +919,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612181300"></script>
+<script src="app.js?v=202612181400"></script>
 </body>
 </html>

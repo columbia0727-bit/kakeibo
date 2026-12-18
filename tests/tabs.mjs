@@ -123,6 +123,27 @@ for (const pg of ["setBg", "pgAcc", "pgCard", "pgCat", "pgBudget", "pgInc", "pgF
   const out = await p.evaluate(OUT); if (out.length) bad.push(`${pg} で文字がはみ出す：${out.slice(0, 5).join(", ")}`);
   await p.evaluate(() => { closeSetPages(); if (!$("setBg").hidden) closeSettings(true); });
 }
+// 使えるお金の画面がごちゃつかないこと（12/18 見直し）
+await p.evaluate(() => { closeSetPages(); showTab("tHome"); showChk("now"); window.scrollTo(0, 0); }); await p.waitForTimeout(200);
+{
+  const r = await p.evaluate(() => {
+    const out = [], eye = $("hideFree").getBoundingClientRect();
+    if (!$("hideFree").closest(".heroTop")) out.push("金額を隠すボタンが見出しの行にない");
+    if (eye.width < 44 || eye.height < 44) out.push(`金額を隠すボタンが小さい ${eye.width}x${eye.height}`);
+    [...document.querySelectorAll(".heroMenu > button, .heroMenu summary")].forEach(x => { if (x.offsetParent && x.getBoundingClientRect().height < 44) out.push("一覧の行が低い：" + x.textContent); });
+    if (/引き落とし予定 ¥0/.test($("accBars").textContent)) out.push("口座ごとのお金に「引き落とし予定 ¥0」が出ている");
+    const later = [...document.querySelectorAll("#sched .line.later")], shown = later.filter(x => !x.hidden).length, more = document.querySelector("#sched .schedMore");
+    if (later.length > 4 && (shown > 3 + later.filter(x => x.querySelector(".c.bad")).length || !more)) out.push(`収入のあとの予定が全部出ている（${shown}/${later.length}）`);
+    return out;
+  });
+  bad.push(...r);
+  if (await p.locator("#sched .schedMore").count()) {
+    await p.click("#sched .schedMore"); await p.waitForTimeout(150);
+    if (await p.evaluate(() => [...document.querySelectorAll("#sched .line.later")].some(x => x.hidden))) bad.push("「すべて見る」で全部出ない");
+    await p.click("#sched .schedMore"); await p.waitForTimeout(150);
+    if (!(await p.evaluate(() => [...document.querySelectorAll("#sched .line.later")].some(x => x.hidden)))) bad.push("「閉じる」で短く戻らない");
+  }
+}
 console.log("tabs " + W + "px:", bad.length ? "NG\n" + bad.join("\n") : "すべてOK", errs.length ? errs : "");
 await b.close();
 if (bad.length || errs.length) process.exit(1);

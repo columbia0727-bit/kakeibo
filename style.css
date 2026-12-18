@@ -89,7 +89,7 @@ h3{font-size:15px;margin:10px 0 0;font-weight:700}
 .line .amt{font-weight:600} .line .amt.plus{color:var(--good)}
 .line.tap{cursor:pointer}
 .line.tap:active{background:var(--surface2);border-radius:8px}
-.line.later{opacity:.55}
+.line.later{opacity:.72}
 .line.day{grid-template-columns:minmax(0,1fr) auto}
 .groupH{font-size:13px;color:var(--muted);font-weight:700;padding:10px 0 2px}
 .groupH:first-child{padding-top:0}
@@ -482,8 +482,11 @@ section.navOn{box-shadow:0 0 0 2px var(--accent)}
 @media (prefers-color-scheme: light){
   .hero{color:#2A1D00}
   .hero h2,.hero .perday,.afterK,.hero .saveNote,.bdNote,.bdRow small,.bdRow.muted,.after .muted{color:rgba(42,29,0,.78)}
-  .pill,.hero .note,.after,.heroLink,.eyeBtn:not(.light),.hero details.breakdown{background:rgba(255,255,255,.45)}
+  .pill,.hero .note,.after,.eyeBtn:not(.light),.heroMenu{background:rgba(255,255,255,.45)}
+  .hero .heroMenu .heroLink,.hero .heroMenu details.breakdown{background:none}
+  .heroMenu>*+*{border-top-color:rgba(42,29,0,.14)!important}
   .heroLink:active{background:rgba(255,255,255,.65)}
+  .tempLine,.afterH{color:rgba(42,29,0,.78)!important}
   .heroLink,.eyeBtn:not(.light),.hero details.breakdown,.hero details.breakdown summary,.noteLink{color:#2A1D00}
   .bdRow{border-top-color:rgba(42,29,0,.15)}
   .hero .big.bad{color:#B3261E}
@@ -656,3 +659,34 @@ body.lkShown{overflow:hidden}
 .siTx b{font-size:15.5px}
 .siTx small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .setPage .setBody{display:flex;flex-direction:column;gap:12px}
+
+/* 12/18 使えるお金の見直し（スマホでごちゃつかないように）
+   ・目のボタンは見出しの右に丸いアイコンだけ（押せる大きさは44px）
+   ・1日あたりと「あと○日」は金額の下に1行で
+   ・予定（仮）の注記は箱にせず小さな1行
+   ・計算の内訳・予定（仮）・収入の予定は、1つの箱にまとめた一覧（右に ›） */
+.eyeBtn.iconOnly{align-self:center;margin:0;padding:0;width:44px;height:44px;min-height:44px;justify-content:center;border-radius:50%;flex:none}
+.eyeBtn.iconOnly svg{width:20px;height:20px}
+.heroTop{min-height:44px}
+.heroMeta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-top:4px}
+.tempLine{margin:6px 0 0;font-size:13px;color:rgba(255,255,255,.85)}
+.after{flex-direction:column;gap:2px;margin-top:10px}
+.afterV{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.after .afterV b{font-size:20px;margin:0}
+.afterV .muted{font-size:13.5px}
+.afterH{font-size:12.5px;color:rgba(255,255,255,.8);line-height:1.5}
+.heroMenu{display:flex;flex-direction:column;margin-top:10px;background:rgba(255,255,255,.12);border-radius:14px;overflow:hidden}
+.heroMenu>*+*{border-top:1px solid rgba(255,255,255,.16)}
+.hero .heroMenu details.breakdown{margin:0;border-radius:0;background:none;padding:0}
+.hero .heroMenu summary,.heroMenu .heroLink{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;margin:0;padding:0 14px;border-radius:0;background:none;text-align:left;font-size:14.5px;font-weight:700}
+.hero .heroMenu summary::before,.hero .heroMenu details[open] summary::before{content:none}
+.hero .heroMenu summary::after,.heroMenu .heroLink::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:4px;opacity:.75}
+.hero .heroMenu summary::after{transform:rotate(45deg);margin-top:-4px}
+.hero .heroMenu details[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.hero .heroMenu details[open] summary{margin-bottom:0}
+.hero .heroMenu #freeBdBody{padding:0 14px 10px}
+.schedMore{margin-top:2px}
+/* 暗いテーマでは --accent-text と --accent が同じ黄色なので、3色バーの「引き落とし予定」を濃い琥珀色にして「残り」と見分けられるようにする */
+@media (prefers-color-scheme: dark){
+  .seg_keep,.accLegend .k1::before,.accNote .k1::before{background:#A86F00}
+}
