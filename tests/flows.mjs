@@ -212,23 +212,23 @@ await p.locator("#suBank input").nth(0).fill("100000"); await p.click("#suNext")
 await p.fill("#suIncAmt", "250000"); await p.click("#suNext"); await p.click("#suNext"); await p.click("#suNext");
 await p.click("#tHome");
 ok(/[0-9]/.test(await p.textContent("#freeAmt")), "はじめは金額を表示");
-await p.click("#hideFree");
+await p.click("#hideTop");
 ok(!/[0-9]/.test(await p.textContent("#freeAmt")) && !/¥[0-9]/.test(await p.textContent("#freePerDay")), "押すと金額が隠れる");
 ok(await ev(() => JSON.parse(localStorage.getItem("kakeibo-v1")).settings.hideFree === true), "隠した設定を保存する");
 ok(await ev(() => !/¥[0-9]/.test(document.querySelector("#freeBdBody .bdRow.total").textContent)), "計算の内訳の結果も隠す");
 await p.reload(); await p.waitForTimeout(300); await p.click("#tHome");
-ok(!/[0-9]/.test(await p.textContent("#freeAmt")) && (await p.getAttribute("#hideFree", "aria-pressed")) === "true", "開き直しても隠れたまま");
+ok(!/[0-9]/.test(await p.textContent("#freeAmt")) && (await p.getAttribute("#hideTop", "aria-pressed")) === "true", "開き直しても隠れたまま");
 await p.click("#tAdd"); await p.fill("#amt", "100"); await p.click("#save");
 ok(!/使えるお金は残り/.test(await p.textContent("#toast")), "隠しているときは記録後のメッセージにも金額を出さない");
-await p.click("#tHome"); await p.click("#hideFree");
+await p.click("#tHome"); await p.click("#hideTop");
 ok(/[0-9]/.test(await p.textContent("#freeAmt")) && await ev(() => JSON.parse(localStorage.getItem("kakeibo-v1")).settings.hideFree === false), "もう一度押すと表示に戻り、保存される");
 
 // 14. 3回目のレビュー：請求の見た目・カレンダーの金額・使い道の合計・隠す範囲・収入の予定・CSVの除外行・上のタブ・設定の項目
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
 ok(await ev(() => { const s = monthStats(monthKey(todayIso())); return sum(s.cats, c => c[1]) === s.exp; }), "使い道の合計＝今月の支出");
-await p.click("#hideFree");
+await p.click("#hideTop");
 ok(await ev(() => !/¥\s?[0-9]/.test($("pNow").innerText)), "隠すと使えるお金の画面の金額がすべて隠れる");
-await p.click("#hideFree");
+await p.click("#hideTop");
 ok(await ev(() => /¥[0-9]/.test($("bank").textContent)), "表示に戻すと金額が出る");
 await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]');
 ok(await ev(() => ![...document.querySelectorAll("#pCal .a")].some(e => /万/.test(e.textContent) && !/^[0-9]{2,}万$|億/.test(e.textContent))), "カレンダーの金額は10万円未満なら丸めない（10万円からは「27万」）");
@@ -260,13 +260,13 @@ await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
 await p.click("#tAdd"); await p.click("#bankOpen"); await p.waitForTimeout(400);
 ok(await ev(() => !document.activeElement || !document.activeElement.closest("#bankInputs")), "「残高を更新する」で入力欄に勝手に入らない（キーボードで隠れない）");
 ok(await ev(() => Math.abs($("bankSec").getBoundingClientRect().top) < 150 || Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2), "「残高を更新する」で残高の欄まで動く");
-await p.click("#hideAdd");
+await p.click("#hideTop");
 ok(await ev(() => !/¥\s?[0-9]/.test($("vAdd").innerText) && ![...document.querySelectorAll("#bankInputs input")].some(i => /[0-9]/.test(i.placeholder))), "記録する画面の金額を隠す（残高・薄い数字・よく使う記録）");
 ok(await ev(() => !/¥\s?[0-9]/.test($("pNow").innerText)), "記録する画面で隠すと、使えるお金の画面も隠れる（同じ設定）");
 for (const k of ["kindIn", "kindMove", "kindOut"]) { await p.click("#" + k); ok(await ev(() => !/¥\s?[0-9]/.test($("vAdd").innerText)), "支出・収入・移動のどれでも隠れたまま：" + k); }
 await p.fill("#amt", "700"); await p.click("#save"); if (await p.isVisible("#balAsk")) await p.click("#balAskNo");
 ok(await ev(() => !/¥\s?[0-9]/.test($("toast").textContent)), "隠しているときは記録後のメッセージの金額も隠す");
-await p.click("#hideAdd");
+await p.click("#hideTop");
 // 未来の日付の移動：今の残高は変えず、その日に動かす。貯金用への移動は先取り貯金と二重に引かない。不足の口座へ移す予定は不足の計算に入る
 ok(await ev(() => {
   const f0 = freeMoney(), d = addDays(todayIso(), 2), e0 = estimate(todayIso(), Date.now()).total;
@@ -292,7 +292,7 @@ ok(await ev(() => {
 
 // 16. 実機テスト2回目：隠すボタンは今の残高の枠の中・使い方のページ・日付を直したときも聞く・CSVの固定費は選んだときだけ
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300); await p.click("#tAdd");
-ok(await ev(() => !!$("hideAdd").closest("#bankSec")), "記録する画面の「金額を隠す」は今の残高の枠の中");
+ok(await ev(() => !$("hideAdd") && !$("hideFree") && !!$("hideTop")), "金額を隠すボタンは右上の1つだけ");
 await ev(() => openSettings()); await p.click("#openGuide"); await p.waitForTimeout(200);
 ok(await p.isVisible("#guideBg") && /ホーム画面に追加/.test(await p.textContent("#guideBg")) && /書き出す/.test(await p.textContent("#guideBg")), "設定から使い方と注意のページを開ける");
 ok(/Android の Chrome/.test(await p.textContent("#guideBg")) && /iPhone・iPad/.test(await p.textContent("#guideBg")), "使い方のページにブラウザごとの違い");

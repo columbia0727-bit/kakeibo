@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612182000">
+<link rel="stylesheet" href="style.css?v=202612182100">
 </head>
 <body>
 <div class="wrap">
@@ -75,6 +75,11 @@
     <div class="btns"><button class="btn small ghost" id="updLater" type="button">あとで</button><button class="btn small primary" id="updNow" type="button">更新する</button></div>
   </div>
 
+  <div class="banner info" id="moveBar" hidden>
+    <span id="moveText"></span>
+    <div class="btns"><button class="btn small ghost" id="moveNot" type="button">まだ</button><button class="btn small primary" id="moveDone" type="button">移した</button></div>
+  </div>
+
   <div class="banner info" id="missBar" hidden>
     <span id="missText"></span>
     <div class="btns"><button class="btn small ghost" id="missLater" type="button">あとで</button><button class="btn small primary" id="missRec" type="button">記録する</button></div>
@@ -94,7 +99,7 @@
     </div>
     <div class="view" id="pNow">
       <section class="hero" aria-labelledby="freeH">
-        <div class="heroTop"><h2 id="freeH">次の収入まで使えるお金</h2><button class="eyeBtn iconOnly" id="hideFree" type="button" aria-pressed="false" aria-label="金額を隠す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="eyeOpen" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eyeOpen" cx="12" cy="12" r="3"/><path class="eyeShut" d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span class="sr" id="hideFreeText">金額を隠す</span></button></div>
+        <div class="heroTop"><h2 id="freeH">次の収入まで使えるお金</h2></div>
         <div id="freeMain">
           <div class="big num" id="freeAmt">—</div>
           <div class="heroMeta"><span class="perday num" id="freePerDay"></span><span class="pill" id="freeDays"></span></div>
@@ -109,22 +114,22 @@
         <div id="freeWarn" class="note" hidden></div>
         <div id="fxWarn" class="note" hidden>家賃などの毎月の引き落としは、まだ引いていません。<button class="noteLink" id="fxWarnAdd" type="button">毎月の引き落としを入れる ›</button></div>
         <div id="tempPast" class="note" hidden><span id="tempPastText"></span><button class="noteLink" id="tempPastGo" type="button">予定（仮）を見る ›</button></div>
-        <div class="after" id="afterBox" hidden><span class="afterK" id="afterK"></span><span class="afterV"><b class="num" id="afterAmt"></b><span class="muted num" id="afterDay"></span></span><span class="afterH" id="afterH"></span></div>
+        <div class="after" id="afterBox" hidden><span class="afterK" id="afterK"></span><span class="afterV"><b class="num" id="afterAmt"></b></span><span class="afterH" id="afterH"></span></div>
         <div class="heroMenu">
           <details class="breakdown" id="freeBd" hidden><summary>計算の内訳</summary><div id="freeBdBody"></div></details>
-          <button class="heroLink" id="tempAdd" type="button">予定の支出・収入（仮）を入れる</button>
-          <button class="heroLink" id="goIncome" type="button">収入の予定・先に分ける貯金</button>
+          <button class="heroLink" id="tempAdd" type="button">予定（仮）を入れる</button>
+          <button class="heroLink" id="goIncome" type="button">収入の予定・先に分けておく貯金</button>
         </div>
       </section>
       <section aria-labelledby="schH">
-        <h2 id="schH">これからの引き落とし</h2>
+        <h2 id="schH">これから出ていくお金</h2>
         <div id="sched"></div>
       </section>
       <section aria-labelledby="accH" id="accSec" hidden>
         <h2 id="accH">口座ごとのお金</h2>
         <p class="accTotal"><span class="k">今の残高（合計）</span><b class="num" id="bank">—</b><span class="n" id="bankNote"></span></p>
         <p class="hint">今の残高のうち、次の収入日の前日までに引き落とされる分と残りです。</p>
-        <div class="accLegend" aria-hidden="true"><span class="k1">引き落とし予定</span><span class="k2">残り</span><span class="k3">不足</span></div>
+        <div class="accLegend" aria-hidden="true"><span class="k1">出ていく予定</span><span class="k2">残り</span><span class="k3">不足</span></div>
         <div id="accBars"></div>
         <div id="movePlan" class="movePlan" hidden></div>
       </section>
@@ -175,7 +180,7 @@
 
   <!-- 記録する -->
   <div class="view" id="vAdd" role="tabpanel" aria-labelledby="tAdd">
-    <button class="freeLine" id="freeLine" type="button" hidden><span id="freeLineT"></span><span class="chev" aria-hidden="true">›</span></button>
+    <div class="freeRow"><button class="freeLine" id="freeLine" type="button" hidden><span id="freeLineT"></span><span class="chev" aria-hidden="true">›</span></button><button class="freeBuy" id="freeBuy" type="button" hidden>買う前に<br>確かめる</button></div>
     <section aria-labelledby="addH">
       <div class="seg" role="group" aria-label="種類">
         <button type="button" id="kindOut" aria-pressed="true">支出</button>
@@ -209,7 +214,7 @@
       </div>
     </section>
     <section aria-labelledby="bankH" id="bankSec">
-      <div class="secHead"><h2 id="bankH">今の残高</h2><button class="eyeBtn light" id="hideAdd" type="button" aria-pressed="false" aria-label="この画面の金額を隠す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="eyeOpen" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eyeOpen" cx="12" cy="12" r="3"/><path class="eyeShut" d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span id="hideAddText">金額を隠す</span></button></div>
+      <div class="secHead"><h2 id="bankH">今の残高</h2></div>
       <div class="bankSum" id="bankSum"><div><b class="num" id="bankTotal">—</b><small id="bankWhen"></small></div><button class="btn ghost small" id="bankOpen" type="button" aria-expanded="false" aria-controls="bankForm">残高を更新する</button></div>
       <div id="bankForm" hidden>
         <p class="hint" id="bankHint"></p>
@@ -242,12 +247,12 @@
       <div class="ledger" id="ledger"></div>
     </section>
     <section aria-labelledby="tmpH" id="tmpSec">
-      <div class="secHead"><h2 id="tmpH">仮の予定（支出・収入）</h2></div>
+      <div class="secHead"><h2 id="tmpH">予定（仮）</h2></div>
       <p class="hint">来月の飲み会・旅行・返してもらうお金など、これからの見込みを仮で入れておくと「使えるお金」の計算に入ります。記録ではないので、振り返りや残高には入りません</p>
       <div class="ledger" id="temps"></div>
       <div class="btns">
-        <button class="btn ghost small" id="addTempOut" type="button">＋ 予定の支出</button>
-        <button class="btn ghost small" id="addTempIn" type="button">＋ 予定の収入</button>
+        <button class="btn ghost small" id="addTempOut" type="button">＋ 予定（仮）の支出</button>
+        <button class="btn ghost small" id="addTempIn" type="button">＋ 予定（仮）の収入</button>
       </div>
     </section>
     <section aria-labelledby="incH" id="incSec">
@@ -342,6 +347,7 @@
       <div id="suCardWrap" class="stack">
         <div class="cardEd" id="suCards"></div>
         <button class="link left" id="suCardAdd" type="button">＋ カードを追加する</button>
+        <div class="stack" id="suCardBills"></div>
       </div>
     </div>
     <div id="suMsg" class="msg" hidden></div>
@@ -484,7 +490,7 @@
 <!-- 予定の支出・収入（仮） -->
 <div class="sheetBg" id="tmpBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tmpEditH">
-    <div class="top"><h2 id="tmpEditH" class="sheetTitle">予定（仮）を追加する</h2><button class="btn ghost small" id="tmpClose" type="button">閉じる</button></div>
+    <div class="top"><h2 id="tmpEditH" class="sheetTitle">予定（仮）を入れる</h2><button class="btn ghost small" id="tmpClose" type="button">閉じる</button></div>
     <div class="seg" role="group" aria-label="予定の種類">
       <button type="button" id="tmpKOut" aria-pressed="true">支出</button>
       <button type="button" id="tmpKIn" aria-pressed="false">収入</button>
@@ -494,6 +500,7 @@
       <label for="tmpAmt">金額（円）<input id="tmpAmt" inputmode="numeric" placeholder="0" autocomplete="off"></label>
     </div>
     <label for="tmpDate" id="tmpDateL">使う日<input id="tmpDate" type="date"></label>
+    <div class="chips dateQuick" id="tmpQuick" role="group" aria-label="日付の近道"><button type="button" data-q="1">明日</button><button type="button" data-q="7">来週</button><button type="button" data-q="m">来月</button></div>
     <div class="field"><span class="label" id="tmpPayL">支払方法</span><div class="chips" id="tmpPays"></div></div>
     <p class="hint" id="tmpHint"></p>
     <button class="btn primary" id="tmpSave" type="button">追加する</button>
@@ -645,7 +652,7 @@
     <div class="row2">
       <label for="cuMemo">内容<input id="cuMemo" placeholder="例：ネット通販" autocomplete="off"></label>
       <label for="cuDate">利用日<input id="cuDate" type="date"></label>
-      <div class="field" id="cuFxWrap" hidden><span class="label">カード払いの固定費の引き落としですか？</span><div class="chips" id="cuFx"></div><span class="hint">固定費とひも付けると、その月の請求の見込みに固定費を二重に足しません。</span></div>
+      <div class="field" id="cuFxWrap" hidden><span class="label">カード払いの固定費の引き落としですか？</span><div class="chips" id="cuFx"></div><span class="hint">固定費とひも付けると、その月の請求の予想に固定費を二重に足しません。</span></div>
     </div>
     <div class="field"><span class="label" id="cuCatLabel">カテゴリ</span><div class="chips" id="cuCats"></div></div>
     <div class="splitBox">
@@ -678,7 +685,7 @@
     <p class="hint">タップすると、カテゴリや内訳（食費と日用品に分けるなど）を直せます</p>
     <div class="ledger" id="bUses"></div>
     <button class="btn ghost small" id="bAddUse" type="button">＋ このカードの利用を追加</button>
-    <button class="btn danger" id="bDel" type="button" hidden>確定額を消して見込みに戻す</button>
+    <button class="btn danger" id="bDel" type="button" hidden>確定額を消して予想に戻す</button>
   </div>
 </div>
 
@@ -767,7 +774,7 @@
       <section class="gCard">
         <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></span>便利な機能</h3>
         <div class="gRow"><b>これ買って大丈夫？</b><span>「お金の状況」→「使えるお金」のボタンから。金額を入れると、口座・カードごとに次の収入まで足りる見込みかを出します。試算するだけで、何も保存しません。</span></div>
-        <div class="gRow"><b>口座ごとのお金・移動プラン</b><span>口座ごとに、引き落とし予定・残り・足りない分を色で見せます。足りなくなる口座があれば、どこからいつまでにいくら移せばよいかを出します。</span></div>
+        <div class="gRow"><b>口座ごとのお金・移動プラン</b><span>口座ごとに、出ていく予定・残り・足りない分を色で見せます。足りなくなる口座があれば、どこからいつまでにいくら移せばよいかを出します。</span></div>
         <div class="gRow"><b>残高を合わせる・今日から再開</b><span>記録を忘れても大丈夫です。「記録する」→「残高を更新する」で今の残高を入れれば、そこから計算し直します。計算との差は支出には数えません。</span></div>
         <div class="gRow"><b>年1回の固定費</b><span>自動車税などは、固定費で「年1回」を選びます。毎月12分の1ずつ「使えるお金」から先に取り分けて計算します。</span></div>
         <div class="gRow"><b>カード明細の取り込み</b><span>カード会社のCSVを読み込めます。登録済みの利用や、前後3日に同じ金額の利用があるものは、最初からチェックを外します。</span></div>
@@ -949,6 +956,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612182000"></script>
+<script src="app.js?v=202612182100"></script>
 </body>
 </html>

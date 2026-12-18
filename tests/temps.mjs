@@ -41,16 +41,16 @@ ok(r.next === "2026-12-25", "収入（仮）で次の収入日を変えない：
 ok(/飲み会（仮）5000@2026-12-20/.test(r.before), "これからの引き落としに支出（仮）が入る：" + r.before);
 await p.click("#tHome"); await p.click("#freeBd summary");
 const bd = await p.textContent("#freeBdBody");
-ok(/予定の支出（仮）/.test(bd) && /12\/20 飲み会/.test(bd) && /予定の収入（仮）/.test(bd) && /12\/15 立て替えた分/.test(bd), "計算の内訳に予定（仮）を出す：" + bd);
-ok(/予定（仮）の支出 −¥5,000・収入 ＋¥3,000を入れた金額です/.test(await p.textContent("#tempNote")) && /入れないと ¥100,000/.test(await p.textContent("#tempNote")), "入れなかった場合の金額も出す：" + await p.textContent("#tempNote"));
+ok(/予定（仮）の支出/.test(bd) && /12\/20 飲み会/.test(bd) && /予定（仮）の収入/.test(bd) && /12\/15 立て替えた分/.test(bd), "計算の内訳に予定（仮）を出す：" + bd);
+ok(/予定（仮）2件（支出 −¥5,000・収入 ＋¥3,000）を入れた金額です/.test(await p.textContent("#tempNote")) && /予定（仮）を入れないと ¥100,000/.test(await p.textContent("#freeBdBody")), "入れなかった場合の金額は計算の内訳に出す：" + await p.textContent("#tempNote"));
 ok(/飲み会（仮）/.test(await p.textContent("#sched")) && /予定（仮）/.test(await p.textContent("#sched")), "これからの引き落としの一覧に出す");
 await p.click('#sched .line.tap:has-text("飲み会")'); await p.waitForTimeout(150);
 ok(await p.isVisible("#tmpBg") && await p.inputValue("#tmpName") === "飲み会", "一覧の予定（仮）を押すと直せる");
 await p.keyboard.press("Escape"); await p.waitForTimeout(100);
 // 金額を隠しているときは、注記の金額も隠す
-await p.click("#hideFree"); await p.waitForTimeout(100);
+await p.click("#hideTop"); await p.waitForTimeout(100);
 ok(!/¥[0-9]/.test(await p.textContent("#tempNote")), "金額を隠すと注記の金額も隠す：" + await p.textContent("#tempNote"));
-await p.click("#hideFree"); await p.waitForTimeout(100);
+await p.click("#hideTop"); await p.waitForTimeout(100);
 
 // 3. 次の収入日より後の予定は、収入のあとの見込みに入る
 await load([T("c", "out", "旅行", 30000, "2027-01-10", "銀行"), T("d", "in", "お祝い", 10000, "2027-01-05", "銀行")]);

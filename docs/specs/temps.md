@@ -23,3 +23,9 @@
 
 - app.js：`tempLive()` / `tempPast()` / `tempWhen()` / `freeWithoutTemps()`、`schedule()` と `freeMoney()` への組み込み、`renderTempHome()`、`renderTemps()`、`openTemp()`、`recordTemp()`、`saveAdd()` の予定外し、`plannedOn()`、`usageOf()`・`applyRenames()`、サンプルの例 3件。
 - テスト：tests/temps.mjs（390px / 1280px）、tests/pressed.mjs・tests/tabs.mjs に入力画面を追加。
+
+## 追加（2026-12-18 2回目のレビュー）
+
+- 呼び方は「予定（仮）」1つにそろえた（見出し・ボタン・計算の内訳）。上の箱の注記は1行で、押すと「計算の内訳」を開く。入れなかった場合の金額と、収入のあと・それより先の件数は内訳に書く。
+- 予定に入れた口座の間の移動（移動プランの「この移動を予定に入れる」、`plan:1`）と明日からの移動は、この一覧の下に「口座の間の移動の予定」として出す（押すと記録の修正）。移動は記録なので、計算にはもう入っている。
+- 日付に「明日・来週・来月」の近道。エラーは入力を直したら消す。

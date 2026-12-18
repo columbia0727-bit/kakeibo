@@ -59,7 +59,7 @@ await p.click("#lEnd"); await p.waitForTimeout(100);
 const lc = await ev(() => [...document.querySelectorAll("#lCats .cat.hasBud")].map(r => r.dataset.cat));
 ok(lc[0] === "住居" && lc.length === 3, "振り返りは予算を超えたカテゴリが一番上：" + lc);
 ok(await ev(() => [...document.querySelectorAll("#lCats .cat.hasBud")].every(r => r.querySelectorAll(".bGauge").length === 1 && !r.querySelector(".bar")) && !document.querySelector("#lCats .lBud .bGauge")), "予算のあるカテゴリのバーは1本");
-ok(/残り ¥9,000（予算の10%）/.test(await p.textContent("#lCats")) && await ev(() => !!document.querySelector("#lCats .lBud.over svg.budMark") && !!document.querySelector("#lCats .lBud.warn svg.budMark") && !document.querySelector("#lCats .lBud.ok svg.budMark")), "残りと%を文字で、注意・超えは「!」の印も");
+ok(/10%使用・残り ¥9,000/.test(await p.textContent("#lCats")) && await ev(() => !!document.querySelector("#lCats .lBud.over svg.budMark") && !!document.querySelector("#lCats .lBud.warn svg.budMark") && !document.querySelector("#lCats .lBud.ok svg.budMark")), "残りと%を文字で、注意・超えは「!」の印も");
 ok(await gauge("#lCats .cat.ok .bGauge i") === await cssColor("--good"), "予算内は緑");
 await p.click("#lToday"); await p.click("#cNow");
 // 4. 記録すると、予算の何%になったかを知らせる
@@ -82,12 +82,12 @@ const before = await ev(() => localStorage.getItem("kakeibo-v1"));
 await p.click("#buyClose"); ok(await ev(() => localStorage.getItem("kakeibo-v1")) === before, "買う前判定は何も保存しない");
 // 6. 振り返り：過去の月も今の予算と比べる
 await p.click("#cLook"); await p.click("#mPrev"); await p.waitForTimeout(150);
-ok(/食費.*¥40,000予算を ¥15,000 超え（160%）/.test(await p.textContent("#lCats")), "振り返りでも予算と比べる：" + await p.textContent("#lCats"));
+ok(/食費.*¥40,000160%使用・¥15,000 超え/.test(await p.textContent("#lCats")), "振り返りでも予算と比べる：" + await p.textContent("#lCats"));
 ok(await p.isHidden("#lMode"), "過去の月は「今日まで／月末の見込み」の切り替えを出さない");
 // 7. 金額を隠すと予算の金額も隠す
-await p.click("#cNow"); await p.click("#hideFree"); await p.waitForTimeout(100);
+await p.click("#cNow"); await p.click("#hideTop"); await p.waitForTimeout(100);
 ok(!/[0-9],[0-9]{3}/.test(await p.textContent("#budgets")), "金額を隠すと予算の金額も伏せる");
-await p.click("#hideFree");
+await p.click("#hideTop");
 // 8. カテゴリの名前を変えると予算もついていく。消すと予算もなくなる
 await ev(() => openSetPage("pgCat")); await p.waitForTimeout(150);
 await ev(() => { const r = stCats.find(x => x.name === "食費"); r.name = "食料品"; stCats = stCats.filter(x => x.name !== "住居" || (x.orig === "住居" && false)); drawCats(); });

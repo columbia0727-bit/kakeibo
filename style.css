@@ -675,7 +675,7 @@ body.lkShown{overflow:hidden}
 .tempLine{margin:6px 0 0;font-size:13px;color:rgba(255,255,255,.85)}
 .after{flex-direction:column;gap:2px;margin-top:10px}
 .afterV{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
-.after .afterV b{font-size:20px;margin:0}
+.after .afterV b{font-size:17px;margin:0}
 .afterV .muted{font-size:13.5px}
 .afterH{font-size:12.5px;color:rgba(255,255,255,.8);line-height:1.5}
 .heroMenu{display:flex;flex-direction:column;margin-top:10px;background:rgba(255,255,255,.12);border-radius:14px;overflow:hidden}
@@ -731,7 +731,8 @@ body.lkShown{overflow:hidden}
 .setMore>summary::-webkit-details-marker{display:none}
 .setMore>summary::after{content:"";position:absolute;right:4px;top:50%;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg)}
 .setMore[open]>summary::after{transform:translateY(-30%) rotate(-135deg)}
-.setMore>summary h3{margin:0;font-size:16px}
+.setMore>summary h3{margin:0;padding:0;border:0;font-size:16px}
+#setBg .setMore>summary h3{margin:0;padding:0;border:0}
 .setMore>summary small{font-size:12.5px;color:var(--muted)}
 .setMore[open]{padding-bottom:12px}
 html.welcomeOnly .tabs,html.welcomeOnly .view{display:none !important}
@@ -749,7 +750,8 @@ html.welcomeOnly .tabs,html.welcomeOnly .view{display:none !important}
 .buyAns.short{border-left-color:var(--bad)}
 #buyMore{margin-top:6px}
 /* 記録する画面の上の「使えるお金」1行（12/18） */
-.freeLine{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin:0 0 12px;padding:8px 14px;border:0;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--ink);font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
+.freeRow{display:flex;gap:8px;align-items:stretch;margin:0 0 12px}
+.freeLine{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;min-height:44px;margin:0;padding:8px 14px;border:0;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--ink);font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
 .freeLine .chev{color:var(--accent-text);font-size:20px}
 .freeLine.bad #freeLineT{color:var(--bad)}
 /* 履歴・予定：説明は「？」で開く（12/18） */
@@ -772,3 +774,16 @@ html.welcomeOnly .tabs,html.welcomeOnly .view{display:none !important}
 .accTotal .n{font-size:12.5px;color:var(--muted)}
 .buyAct{display:flex;flex-wrap:wrap;gap:8px;margin:-2px 0 10px}.buyAct:not(:has(button:not([hidden]))){display:none}
 .sumLine{margin:0 0 6px;font-size:13px;color:var(--muted)}
+.buyRow.sel .buyWhy{display:none}
+.mvRow p.mvWhy{font-size:12.5px;font-weight:400;margin:-4px 0 0}
+.suFxHow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
+.suFxHow .link{min-height:40px;padding:0 4px}
+.suShift{margin:0}
+.ledgerH{font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 2px}
+.freeBuy{flex:none;min-height:44px;padding:4px 12px;border:1px solid var(--accent);border-radius:var(--radius-s);background:var(--surface);color:var(--accent-text);font:inherit;font-size:12.5px;font-weight:700;line-height:1.3;cursor:pointer}
+.freeRow:has(.freeLine[hidden]){margin:0}
+.banner.wait{display:none}
+#tpHint{white-space:normal}
+.buyBud .k{flex:none;white-space:nowrap}
+.dateQuick{margin-top:-4px}
+.dateQuick button{min-height:40px}

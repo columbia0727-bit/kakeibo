@@ -65,8 +65,8 @@ ok(counts[0] === counts[1] ? fxS.startsWith(counts[0] + "件") : fxS.includes(`�
 
 // 4. 予定（仮）：次の収入日より後の予定は、件数にも金額にも入れず、通知で「収入のあと」が変わると伝える
 await p.click("#tHome"); await p.click("#cNow"); await p.waitForTimeout(150);
-const note0 = await txt(p, "#tempNoteText"), later0 = Number((note0.match(/より後の予定（仮）([0-9]+)件/) || [0, 0])[1]);
-ok(/予定（仮）の支出 −¥[0-9,]+・収入 ＋¥[0-9,]+を入れた金額です/.test(note0), "使えるお金に、仮の支出と収入も入れた金額だと書く：" + note0);
+const note0 = await txt(p, "#tempNoteText"), later0 = Number(((await p.textContent("#freeBdBody")).match(/より後の予定（仮）([0-9]+)件/) || [0, 0])[1]);
+ok(/^予定（仮）\d+件（支出 −¥[0-9,]+・収入 ＋¥[0-9,]+）を入れた金額です ›$/.test(note0), "使えるお金に、仮の支出と収入も入れた金額だと1行で書く：" + note0);
 await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="tmpSec"]'); await p.click("#addTempOut"); await p.waitForTimeout(150);
 await p.fill("#tmpName", "飲み会"); await p.fill("#tmpAmt", "4000");
 await p.evaluate(() => { $("tmpDate").value = addDays(freeMoney().next, 5); });
@@ -74,7 +74,7 @@ await p.click("#tmpSave"); await p.waitForTimeout(300);
 const tst = await p.evaluate(() => document.querySelector(".toast").innerText);
 ok(/収入のあとに使えるお金が¥4,000減ります。次の収入までの金額は変わりません/.test(tst), "次の収入より後の予定は「収入のあと」が変わると伝える：" + tst.replace(/\s+/g, " "));
 await p.click("#tHome"); await p.click("#cNow"); await p.waitForTimeout(150);
-const note1 = await txt(p, "#tempNoteText");
+const note1 = await p.textContent("#freeBdBody");
 ok(new RegExp(`より後の予定（仮）${later0 + 1}件は`).test(note1), "次の収入より後の予定は、別に数える：" + note1);
 await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="tmpSec"]'); await p.click("#addTempOut"); await p.waitForTimeout(150);
 await p.fill("#tmpName", "本"); await p.fill("#tmpAmt", "2000");

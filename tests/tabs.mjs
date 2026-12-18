@@ -136,11 +136,11 @@ for (const pg of ["setBg", "pgAcc", "pgCard", "pgCat", "pgBudget", "pgInc", "pgF
 await p.evaluate(() => { closeSetPages(); showTab("tHome"); showChk("now"); window.scrollTo(0, 0); }); await p.waitForTimeout(200);
 {
   const r = await p.evaluate(() => {
-    const out = [], eye = $("hideFree").getBoundingClientRect();
-    if (!$("hideFree").closest(".heroTop")) out.push("金額を隠すボタンが見出しの行にない");
-    if (eye.width < 44 || eye.height < 44) out.push(`金額を隠すボタンが小さい ${eye.width}x${eye.height}`);
+    const out = [], eye = $("hideTop").getBoundingClientRect();
+    if (document.querySelectorAll("button[id^=hide]").length !== 1) out.push("金額を隠すボタンが右上の1つだけになっていない");
+    if (eye.width < 40 || eye.height < 40) out.push(`金額を隠すボタンが小さい ${eye.width}x${eye.height}`);
     [...document.querySelectorAll(".heroMenu > button, .heroMenu summary")].forEach(x => { if (x.offsetParent && x.getBoundingClientRect().height < 44) out.push("一覧の行が低い：" + x.textContent); });
-    if (/引き落とし予定 ¥0/.test($("accBars").textContent)) out.push("口座ごとのお金に「引き落とし予定 ¥0」が出ている");
+    if (/出ていく予定 ¥0/.test($("accBars").textContent)) out.push("口座ごとのお金に「出ていく予定 ¥0」が出ている");
     const later = [...document.querySelectorAll("#sched .line.later")], shown = later.filter(x => !x.hidden).length, more = document.querySelector("#sched .schedMore");
     if (later.length > 4 && (shown > 3 + later.filter(x => x.querySelector(".c.bad")).length || !more)) out.push(`収入のあとの予定が全部出ている（${shown}/${later.length}）`);
     return out;

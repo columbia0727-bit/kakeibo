@@ -60,10 +60,10 @@ await p.click("#cNow");
 const far = await ev(() => { const f = freeMoney(); const card = S().cards[0]; let d = addDays(f.next, 1), w;
   for (let i = 0; i < 40; i++) { w = tempWhen({kind: "out", pay: card, date: d}); if (w.date >= f.afterEnd) break; d = addDays(d, 1); }
   return {d, card, w: w.date, end: f.afterEnd}; });
-const n0 = await ev(() => (/(\d+)件は「収入のあと」/.exec($("tempNoteText").textContent) || [0, "0"])[1]);
-const f0 = await ev(() => Number((/より先の(\d+)件/.exec($("tempNoteText").textContent) || [0, "0"])[1]));
+const n0 = await ev(() => (/(\d+)件は「収入のあと」/.exec($("freeBdBody").textContent) || [0, "0"])[1]);
+const f0 = await ev(() => Number((/より先の(\d+)件/.exec($("freeBdBody").textContent) || [0, "0"])[1]));
 await ev(t => { state.temps.push({id: "farT", kind: "out", name: "遠いカード払い", amt: 10000, date: t.d, pay: t.card}); renderAll(); }, far);
-const note = await txt("#tempNoteText");
+const note = await txt("#freeBdBody");
 ok((/(\d+)件は「収入のあと」/.exec(note) || [0, "0"])[1] === n0 && note.includes(`より先の${f0 + 1}件は、まだ計算に入れていません`), `期間より先のカード払いは「収入のあと」に数えない（${far.w}）：` + note);
 
 // 4. 履歴・予定の説明：カード・固定費も「？」、固定費は今月の一覧
