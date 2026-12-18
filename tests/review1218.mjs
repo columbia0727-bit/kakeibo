@@ -12,7 +12,7 @@ let p = await page();
 // タブ名
 ok((await p.textContent("#tHome")).trim() === "お金の状況", "タブ名が「お金の状況」");
 // 1. 移動を予定に入れたら、口座のバーにも反映して「不足」を消す
-await p.click("#tFixed"); await p.click("#addTempOut"); await p.waitForTimeout(150);
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="tmpSec"]'); await p.click("#addTempOut"); await p.waitForTimeout(150);
 await p.fill("#tmpName", "大きな買い物"); await p.fill("#tmpAmt", "250000");
 await p.evaluate(() => { $("tmpDate").value = addDays(todayIso(), 2); });
 await p.locator('#tmpPays button[data-v="PayPay"]').click(); await p.click("#tmpSave"); await p.waitForTimeout(300);
@@ -27,16 +27,16 @@ await p.close();
 // 2. 金額を隠すと、履歴・予定と振り返りの金額も隠れる（上の目のボタンでも同じ）
 p = await page();
 await p.click("#hideTop"); await p.waitForTimeout(200);
-await p.click("#tFixed"); await p.waitForTimeout(300);
-ok(!(await p.evaluate(() => /¥\s?[0-9]/.test($("vFixed").innerText))), "隠すと履歴・予定の ¥ の金額が出ない");
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.waitForTimeout(300);
+ok(!(await p.evaluate(() => /¥\s?[0-9]/.test($("vFixed").textContent))), "隠すと履歴・予定の ¥ の金額が出ない");
 ok(!(await p.evaluate(() => [...document.querySelectorAll("#vFixed .cal .a")].some(a => /[0-9]/.test(a.textContent)))), "隠すとカレンダーの金額も出ない");
 await p.locator("#pCal button:not(:disabled)").nth(3).click().catch(() => {}); await p.waitForTimeout(200);
-ok(!(await p.evaluate(() => /¥\s?[0-9]/.test($("vFixed").innerText))), "隠したまま日付を押しても金額が出ない");
+ok(!(await p.evaluate(() => /¥\s?[0-9]/.test($("vFixed").textContent))), "隠したまま日付を押しても金額が出ない");
 await p.click("#tHome"); await p.click("#cLook"); await p.waitForTimeout(200);
 ok(!(await p.evaluate(() => /¥\s?[0-9]|[0-9]万/.test($("pLook").innerText))), "隠すと振り返りの金額も出ない");
 await p.click("#hideTop"); await p.waitForTimeout(200);
 ok(await p.evaluate(() => /¥[0-9]/.test($("pLook").innerText)), "表示に戻すと振り返りの金額が出る");
-await p.click("#tFixed"); await p.waitForTimeout(200);
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.waitForTimeout(200);
 ok(await p.evaluate(() => /¥[0-9]/.test($("vFixed").innerText)), "表示に戻すと履歴・予定の金額が出る");
 
 // 3. 支出→移動→支出で支払方法が変わらない
@@ -52,7 +52,7 @@ await p.fill("#amt", "500"); await p.evaluate(() => { $("date").value = "2999-01
 await p.click("#save"); await p.waitForTimeout(200);
 ok(/日付を確かめて/.test(await txt(p, "#saveMsg")), "記録：2999年の日付は止める");
 await p.evaluate(() => { $("date").value = todayIso(); }); await p.click("#clearAdd");
-await p.click("#tFixed"); await p.click("#addTempOut"); await p.waitForTimeout(150);
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="tmpSec"]'); await p.click("#addTempOut"); await p.waitForTimeout(150);
 await p.fill("#tmpName", "x"); await p.fill("#tmpAmt", "1000"); await p.evaluate(() => { $("tmpDate").value = "2999-01-01"; });
 await p.click("#tmpSave"); await p.waitForTimeout(200);
 ok(await p.isVisible("#tmpBg") && /日付を確かめて/.test(await txt(p, "#tmpMsg")), "予定（仮）：2999年の日付は止める");
@@ -67,7 +67,7 @@ ok(counts[0] === counts[1] ? fxS.startsWith(counts[0] + "件") : fxS.includes(`�
 await p.click("#tHome"); await p.click("#cNow"); await p.waitForTimeout(150);
 const note0 = await txt(p, "#tempNoteText"), later0 = Number((note0.match(/より後の予定（仮）([0-9]+)件/) || [0, 0])[1]);
 ok(/予定（仮）の支出 −¥[0-9,]+・収入 ＋¥[0-9,]+を入れた金額です/.test(note0), "使えるお金に、仮の支出と収入も入れた金額だと書く：" + note0);
-await p.click("#tFixed"); await p.click("#addTempOut"); await p.waitForTimeout(150);
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="tmpSec"]'); await p.click("#addTempOut"); await p.waitForTimeout(150);
 await p.fill("#tmpName", "飲み会"); await p.fill("#tmpAmt", "4000");
 await p.evaluate(() => { $("tmpDate").value = addDays(freeMoney().next, 5); });
 await p.click("#tmpSave"); await p.waitForTimeout(300);
@@ -76,7 +76,7 @@ ok(/収入のあとに使えるお金が¥4,000減ります。次の収入まで
 await p.click("#tHome"); await p.click("#cNow"); await p.waitForTimeout(150);
 const note1 = await txt(p, "#tempNoteText");
 ok(new RegExp(`より後の予定（仮）${later0 + 1}件は`).test(note1), "次の収入より後の予定は、別に数える：" + note1);
-await p.click("#tFixed"); await p.click("#addTempOut"); await p.waitForTimeout(150);
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="tmpSec"]'); await p.click("#addTempOut"); await p.waitForTimeout(150);
 await p.fill("#tmpName", "本"); await p.fill("#tmpAmt", "2000");
 await p.evaluate(() => { $("tmpDate").value = addDays(todayIso(), 1); });
 await p.locator('#tmpPays button[data-v="PayPay"]').click(); await p.click("#tmpSave"); await p.waitForTimeout(300);
@@ -123,8 +123,10 @@ if (W < 900) {
   await swipe(120, 300); ok((await p.getAttribute("#tFixed", "aria-selected")) === "true", "右へスワイプで前のタブ");
   await swipe(5, 300); ok((await p.getAttribute("#tFixed", "aria-selected")) === "true", "画面の端から始めたスワイプでは移らない（iPhone の戻る操作）");
   await p.click("#tAdd"); await p.focus("#amt"); await p.waitForTimeout(100);
-  ok(!(await p.isVisible(".tabs")), "入力中は下のタブを隠す");
-  await p.locator("#amt").blur(); await p.waitForTimeout(100);
+  ok(await p.isVisible(".tabs"), "キーボードが出ていない（画面が縮まない）ときはタブを隠さない");
+  const vs = p.viewportSize(); await p.setViewportSize({width: vs.width, height: vs.height - 300}); await p.waitForTimeout(150);
+  ok(!(await p.isVisible(".tabs")), "入力中にキーボードで画面が縮んだら下のタブを隠す");
+  await p.locator("#amt").blur(); await p.setViewportSize(vs); await p.waitForTimeout(150);
   ok(await p.isVisible(".tabs"), "入力が終わるとタブが戻る");
   // 下のタブで本文の最後が隠れない
   await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(200);

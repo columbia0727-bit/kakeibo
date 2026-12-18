@@ -17,7 +17,7 @@ await p.click("#tAdd");
 for (const id of ["kindIn", "kindMove", "kindOut"]) { await p.click("#" + id); await check("seg " + id, "#" + id); }
 await p.click("#tHome"); for (const id of ["cLook", "cNow"]) { await p.click("#" + id); await check("seg " + id, "#" + id); }
 // fxNav
-await p.click("#tFixed");
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]');
 const nav = async (navSel, label, extra) => {
   const n = await p.locator(navSel + " button[data-go]").count();
   for (let i = 0; i < n; i++) {
@@ -30,9 +30,18 @@ const nav = async (navSel, label, extra) => {
   }
 };
 await nav("#fxNav", "予定・修正");
-// scroll back up and check the first again
-await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300);
-if (!(await p.locator("#fxNav button").first().evaluate(x => x.classList.contains("on")))) bad.push("予定・修正: 上に戻るとカレンダーに色なし");
+// 項目ボタンは切り替え：押した項目だけが出る（12/18）
+for (const go of ["recSec", "calSec"]) {
+  await p.click(`#fxNav button[data-go="${go}"]`); await p.waitForTimeout(150);
+  if (await p.evaluate(g => [...document.querySelectorAll("#fxNav button[data-go]")].some(b => (b.dataset.go === g) === document.getElementById(b.dataset.go).hidden), go)) bad.push(`履歴・予定 ${go}: 押した項目だけが出ない`);
+}
+// 説明はデータがあるときは「？」で開く。最近の記録は今日まで
+await p.click('#fxNav button[data-go="recSec"]');
+if (!(await p.isHidden("#recSec p.secHelp")) || !(await p.isVisible("#recSec .helpBtn"))) bad.push("最近の記録: データがあるのに説明が出ている／？がない");
+await p.click("#recSec .helpBtn"); if (!(await p.isVisible("#recSec p.secHelp"))) bad.push("？で説明が開かない");
+await p.click("#recSec .helpBtn");
+if (await p.evaluate(() => [...document.querySelectorAll("#ledger .line")].some(l => l.dataset.date && l.dataset.date > todayIso()))) bad.push("最近の記録に今日より後の記録が出ている");
+await p.click('#fxNav button[data-go="calSec"]');
 await p.click("#openSet"); await p.waitForTimeout(300);
 // 設定のトップは項目の一覧。押すとその項目の専用ページが開き、「戻る」でトップに戻る（12/11 項目が多くなり、1ページが長くなったため）
 for (const pg of await p.evaluate(() => [...document.querySelectorAll("#setBg .setItem")].map(b => b.dataset.page))) {
@@ -46,12 +55,12 @@ await p.click("#wsMon"); await check("seg wsMon", "#wsMon"); await p.click("#wsS
 await p.click("#pgView .setBack"); await p.waitForTimeout(150);
 await p.click("#setClose");
 // fixed sheet segs & chips
-await p.click("#tFixed"); await p.click("#addFx2"); await p.waitForTimeout(200);
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="fxSec"]'); await p.click("#addFx2"); await p.waitForTimeout(200);
 for (const id of ["fPrev", "fNext", "fKeep"]) { await p.click("#" + id); await check("seg " + id, "#" + id); }
 const chipOn = async (box, v) => { await p.locator(`${box} button[data-v="${v}"]`).click(); const ok = await p.locator(`${box} button[data-v="${v}"]`).getAttribute("aria-pressed"); if (ok !== "true") bad.push(`chip ${box} ${v}`); };
 await chipOn("#fMethods", "PayPay"); await chipOn("#fMethods", "ブラックカード"); await chipOn("#fMethods", "金庫の現金"); await chipOn("#fCats", "投資");
 await p.click("#fxClose");
-await p.click("#addInc"); for (const id of ["iOnce", "iMonthly"]) { await p.click("#" + id); await check("seg " + id, "#" + id); } await chipOn("#iAccts", "PayPay"); await p.click("#incClose");
+await p.click('#fxNav [data-go="incSec"]'); await p.click("#addInc"); for (const id of ["iOnce", "iMonthly"]) { await p.click("#" + id); await check("seg " + id, "#" + id); } await chipOn("#iAccts", "PayPay"); await p.click("#incClose");
 // 記録する：［カテゴリ］などを押すと候補が下から出て、選ぶと閉じて表示が変わる
 const pick = async (btn, box, v, textId) => {
   await p.click(btn); await p.waitForTimeout(100);
@@ -70,7 +79,7 @@ await p.evaluate(() => window.scrollTo(0, 0));
 const sb = await p.evaluate(() => $("save").getBoundingClientRect().bottom);
 if (W < 600 && sb > 844) bad.push(`記録ボタンが最初の画面に入らない（${Math.round(sb)}px）`);
 // 項目ボタンは横にはみ出さず、全部が画面に入っている（はみ出して見えない項目があった）
-await p.evaluate(() => { if (!$("setBg").hidden) closeSettings(); }); await p.click("#tFixed"); await p.waitForTimeout(150);
+await p.evaluate(() => { if (!$("setBg").hidden) closeSettings(); }); await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.waitForTimeout(150);
 if (await p.evaluate(() => [...document.querySelectorAll("#fxNav button")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("履歴・予定の項目ボタンが画面からはみ出す");
 await p.evaluate(() => openSettings()); await p.waitForTimeout(150);
 if (await p.evaluate(() => [...document.querySelectorAll("#setBg .setItem")].some(b => b.getBoundingClientRect().right > innerWidth + 1))) bad.push("設定の項目の一覧が画面からはみ出す");

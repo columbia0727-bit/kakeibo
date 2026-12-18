@@ -19,10 +19,20 @@ ok(await ev(() => JSON.parse(JSON.parse(localStorage.getItem("kakeibo-backup")).
 
 // 2. はじめから：はじめの設定
 await p.evaluate(() => localStorage.clear()); await p.reload(); await p.click("#wEmpty"); await p.waitForTimeout(200);
-await p.click("#suNext"); await p.locator("#suBank input").nth(0).fill("100000"); await p.click("#suNext");
+ok(await p.textContent("#suTitle") === "今の残高" && await p.textContent("#suStep") === "1 / 4", "はじめの設定は残高から（4つの手順）");
+await p.locator("#suBank input").nth(0).fill("100000"); await p.click("#suNext");
 await p.click("#suIncDay .pickBtn"); await p.click("#suIncDay .pickPanel button:has-text('月末')");
-await p.fill("#suIncAmt", "250000"); await p.click("#suNext"); await p.click("#suCardNo"); await p.click("#suNext"); await p.click("#suNext");
+await p.fill("#suIncAmt", "250000"); await p.click("#suNext");
+ok(await p.textContent("#suTitle") === "毎月の引き落とし", "3つ目は毎月の引き落とし");
+await p.click("#suFxPre button:has-text('家賃')"); await p.click("#suNext");
+ok(await p.isVisible("#suMsg") && /金額/.test(await p.textContent("#suMsg")), "金額のない引き落としは知らせる");
+await p.locator("#suFx input.num").nth(0).fill("60000"); await p.click("#suNext");
+ok(await ev(() => state.fixed.length === 1 && state.fixed[0].name === "家賃" && state.fixed[0].amt === 60000 && state.fixed[0].cat === "住居" && state.fixed[0].day === 27), "はじめの設定で引き落とし（固定費）が入る");
+ok(await p.getAttribute("#suCardNo", "aria-pressed") === "true" && await p.isHidden("#suCardWrap"), "カードは最初「使っていない」で、入力欄は閉じている");
+await p.click("#suNext");
 ok(await ev(() => state.incomes[0] && state.incomes[0].day === 31 && state.incomes[0].amt === 250000), "はじめの設定で収入が入る");
+ok(await p.isHidden("#setupBg") && await p.isVisible("#pNow") && await ev(() => !S().cards.length), "終えたらすぐ使えるお金を見せる（カードなし）");
+await ev(() => { change(st => st.fixed = []); renderAll(); });   // この先の固定費の確認のため、はじめの設定で入れた分は外す
 
 // 3. 記録する：記録・取り消し・移動・新しく作る
 await p.click("#tAdd"); await p.fill("#amt", "500"); await p.click("#save");
@@ -40,7 +50,7 @@ await p.click("#pcCat"); await p.locator("#catChips .addNew").click(); await p.l
 ok(await ev(() => state.settings.cats.includes("ペット") && cat === "ペット"), "その場でカテゴリを作る");
 
 // 4. 固定費：日付・期間の選択、月ごとの金額
-await p.click("#tFixed"); await p.click("#addFx2");
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="fxSec"]'); await p.click("#addFx2");
 await p.fill("#fName", "家賃"); await p.fill("#fAmt", "60000");
 await p.click("#fDay .pickBtn"); await p.click("#fDay .pickPanel button:has-text('月末')");
 ok(await ev(() => pickVal("fFrom") === monthKey(todayIso())), "いつからの初期値は今月");
@@ -75,7 +85,7 @@ ok(await ev(() => $("stSample").hidden), "サンプルのページでは「サ�
 await ev(() => closeSettings(true));
 
 // 7. 予定・修正のカレンダー：日付をタップすると、その日の記録が出て修正できる
-await p.click("#tFixed"); await p.locator("#pCal button").nth(0).click();
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.locator("#pCal button").nth(0).click();
 ok(await p.locator("#pCalDay .line.tap").count() > 0, "カレンダーの日付から記録を開ける");
 
 ok((await p.textContent("#tFixed")).includes("履歴・予定"), "タブ名は「履歴・予定」");
@@ -87,7 +97,7 @@ ok(await ev(() => !document.getElementById("toast") || getComputedStyle($("toast
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
 await p.click("#tHome"); ok(await p.isVisible("#freeBd"), "計算の内訳がある");
 ok(await ev(() => /期間/.test($("freeBdBody").textContent) && /＝ 使えるお金/.test($("freeBdBody").textContent)), "内訳に期間と結果");
-ok(await ev(() => /これからの固定費/.test($("expPrev").textContent)), "今月の支出に、これからの固定費を分けて表示");
+ok(await ev(() => { showChk("look"); renderLook(); const t = $("lNote").textContent; showChk("now"); return /まだ引き落とされていない固定費/.test(t); }), "振り返りで、これからの固定費を入れたかどうかを分けて表示");
 await p.click("#tAdd"); await p.fill("#amt", ""); await p.type("#amt", "-500");
 ok(await p.locator(".minusWarn").count() === 1, "マイナスを入れたら知らせる");
 ok(await ev(() => getComputedStyle(document.querySelector("#catChips button[aria-pressed=true]")).backgroundColor) === await ev(() => getComputedStyle($("save")).backgroundColor), "選んでいるカテゴリは緑");
@@ -198,8 +208,8 @@ ok(await p.isHidden("#updBar"), "サンプルでも出さない");
 
 // 13. 使えるお金の金額を隠す：表示が隠れ、設定が保存され、開き直しても隠れたまま。ほかに金額が出る所も隠す
 await p.goto(BASE); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.click("#wEmpty"); await p.waitForTimeout(200);
-await p.click("#suNext"); await p.locator("#suBank input").nth(0).fill("100000"); await p.click("#suNext");
-await p.fill("#suIncAmt", "250000"); await p.click("#suNext"); await p.click("#suCardNo"); await p.click("#suNext"); await p.click("#suNext");
+await p.locator("#suBank input").nth(0).fill("100000"); await p.click("#suNext");
+await p.fill("#suIncAmt", "250000"); await p.click("#suNext"); await p.click("#suNext"); await p.click("#suNext");
 await p.click("#tHome");
 ok(/[0-9]/.test(await p.textContent("#freeAmt")), "はじめは金額を表示");
 await p.click("#hideFree");
@@ -216,12 +226,11 @@ ok(/[0-9]/.test(await p.textContent("#freeAmt")) && await ev(() => JSON.parse(lo
 // 14. 3回目のレビュー：請求の見た目・カレンダーの金額・使い道の合計・隠す範囲・収入の予定・CSVの除外行・上のタブ・設定の項目
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
 ok(await ev(() => { const s = monthStats(monthKey(todayIso())); return sum(s.cats, c => c[1]) === s.exp; }), "使い道の合計＝今月の支出");
-ok(await ev(() => /合計（今月の支出）/.test($("cats").textContent) && (monthStats(monthKey(todayIso())).cats.length <= 5 || /ほか\d+カテゴリ/.test($("cats").textContent))), "使い道に「ほか」と合計の行");
 await p.click("#hideFree");
 ok(await ev(() => !/¥\s?[0-9]/.test($("pNow").innerText)), "隠すと使えるお金の画面の金額がすべて隠れる");
 await p.click("#hideFree");
 ok(await ev(() => /¥[0-9]/.test($("bank").textContent)), "表示に戻すと金額が出る");
-await p.click("#tFixed");
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]');
 ok(await ev(() => ![...document.querySelectorAll("#pCal .a")].some(e => /万/.test(e.textContent) && !/^[0-9]{2,}万$|億/.test(e.textContent))), "カレンダーの金額は10万円未満なら丸めない（10万円からは「27万」）");
 ok(await ev(() => calYen(99999) === "99,999" && calYen(273130) === "27万" && calYen(1862030) === "186万"), "カレンダーの金額の短い書き方");
 ok(await ev(() => [...document.querySelectorAll("#pCal .a")].filter(e => e.textContent).every(e => parseFloat(getComputedStyle(e).fontSize) >= 12)), "カレンダーの金額は12px以上");
@@ -308,18 +317,20 @@ ok(await ev(() => {
 
 // 17. 4回目のレビュー：読み込み前の確認と戻す・保存の失敗・金額の入力・記録後の入力欄・口座の削除・設定の未保存・はじめの設定・検索・CSVの取り消し
 await p.goto(BASE); await ev(() => localStorage.clear()); await p.reload(); await p.click("#wEmpty"); await p.waitForTimeout(200);
-ok(await p.textContent("#suStep") === "1 / 5" && /5つの手順/.test(await p.textContent("#suLead")), "はじめの設定に手順の数と所要時間");
+ok(await p.textContent("#suStep") === "1 / 4" && /4つの手順/.test(await p.textContent("#suLead")), "はじめの設定に手順の数と所要時間");
 await p.click("#suClose");
 ok(await ev(() => !!state.settings.setupLater), "「あとで」を覚える");
 await p.reload(); await p.waitForTimeout(300);
 ok(await p.isHidden("#setupBg") && await p.isVisible("#setupBar"), "「あとで」のあとは勝手に開かず、続きの案内を出す");
-await p.click("#setupResume"); await p.click("#suNext"); await p.click("#suNext"); await p.click("#suNext"); await p.click("#suCardNo"); await p.click("#suNext");
-ok(/あと少し/.test(await p.textContent("#suTitle")) && /今の残高がまだ/.test(await p.textContent("#suDone")) && /毎月の収入がまだ/.test(await p.textContent("#suDone")), "最後の手順で、入れていない残高・収入を知らせる");
-await p.click("#suDone button:has-text('残高を入れる')"); ok(await p.textContent("#suStep") === "2 / 5", "そこから残高の手順に戻れる");
+await p.click("#setupResume");
 await p.locator("#suBank input").nth(0).type("-5000");
 ok((await p.locator("#suBank input").nth(0).inputValue()) === "-5,000", "はじめの設定の残高はマイナスも入れられる");
 await p.locator("#suBank input").nth(0).fill(""); await p.locator("#suBank input").nth(0).type("200000");
-await p.click("#suNext"); await p.fill("#suIncAmt", "250000"); await p.click("#suNext"); await p.click("#suNext"); await p.click("#suNext");
+await p.click("#suAccAdd"); await p.locator("#suNewAcc input").nth(1).fill("3000"); await p.click("#suNext");
+ok(/名前/.test(await p.textContent("#suMsg")), "足した口座の名前がないときは知らせる");
+await p.locator("#suNewAcc input").nth(0).fill("へそくり"); await p.click("#suNext");
+ok(await ev(() => S().accounts.includes("へそくり") && state.balances[0].vals["へそくり"] === 3000 && state.balances[0].vals[S().accounts[0]] === 200000), "はじめの設定で口座を足して残高を入れられる");
+await p.fill("#suIncAmt", "250000"); await p.click("#suNext"); await p.click("#suNext"); await p.click("#suNext");
 ok(await ev(() => !state.settings.setupLater && state.balances.length === 1), "設定を終えたら「あとで」の印は消える");
 // 金額の入力
 await p.click("#tAdd"); await p.fill("#amt", ""); await p.type("#amt", "１２３");
@@ -385,7 +396,7 @@ ok(await p.isHidden("#pgAcc") && await ev(() => state.settings.accounts[0] === "
 // 専用ページは設定以外からも開ける（固定費・収入の「すべて見る」、残高・カード・カテゴリ選び）
 await ev(() => { closeSetPages(); if (!$("setBg").hidden) closeSettings(true); showTab("tFixed"); });
 for (const [btn, pg] of [["#openFx", "pgFx"], ['#incSec [data-page="pgInc"]', "pgInc"], ['#billSec [data-page="pgCard"]', "pgCard"]]) {
-  await p.click(btn); await p.waitForTimeout(120);
+  await p.evaluate(b => fxShow(document.querySelector(b).closest("section").id), btn); await p.click(btn); await p.waitForTimeout(120);
   ok(await p.isVisible("#" + pg) && await p.isHidden("#setBg"), `${btn} から専用ページ ${pg} を開く`);
   await p.click(`#${pg} .setBack`); await p.waitForTimeout(120);
   ok(await p.isVisible("#vFixed"), `${pg} の「戻る」で元の画面に戻る`);
@@ -395,11 +406,11 @@ ok(await p.isVisible("#pgAcc"), "今の残高から口座のページを開く")
 await p.click("#pcCat"); await p.click('#catWrap [data-page="pgCat"]'); await p.waitForTimeout(120);
 ok(await p.isVisible("#pgCat") && await p.isHidden("#choiceBg"), "カテゴリを選ぶ画面からカテゴリのページを開く"); await p.click("#pgCat .setBack");
 ok(await ev(() => /固定費を追加/.test($("pgFx").textContent) && !document.getElementById("vFxAll")), "固定費の一覧は1つのページだけ（設定と履歴・予定で同じ）");
-// 今月の収支の表示
-ok(/ここまで/.test(await ev(() => $("bal").closest(".tile").textContent)), "今月の収支は「ここまで」の分と書く");
+// 今月の収支の表示（振り返りは最初「今日まで」）
+ok(await ev(() => lookMode === "today"), "今月の収支は最初「今日まで」の分");
 // 検索：金額・ひらがな・カテゴリ未設定
 await ev(() => { state.tx.push({id: "s1", date: todayIso(), memo: "コンビニ", cat: "食費", amt: 1234, pay: "現金", at: Date.now()}); renderAll(); });
-await p.click("#tFixed"); await p.click("#moreTx");
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="recSec"]'); await p.click("#moreTx");
 await p.fill("#txQ", "こんびに"); ok(/コンビニ/.test(await p.textContent("#ledgerAll")), "ひらがなでもカタカナの記録が見つかる");
 await p.fill("#txQ", "1234"); ok(/コンビニ/.test(await p.textContent("#ledgerAll")), "金額でも探せる");
 await p.fill("#txQ", "1,234"); ok(/コンビニ/.test(await p.textContent("#ledgerAll")), "カンマつきの金額でも探せる");
@@ -453,7 +464,7 @@ ok(await ev(() => !$("lNote").hidden && $("lNote").textContent.includes(fmtYen(m
 
 // 左上のアプリ名で「記録する」の「支出」へ。設定・使い方はページ全体のスクロール（iPhone の上を押して最上部へが効く）、ページ名を押すと最上部へ（12/11）
 await p.goto(BASE + "?sample"); await p.waitForTimeout(300);
-await p.click("#tFixed"); await p.click("#tAdd"); await p.click("#kindIn"); await p.click("#tHome"); await p.click("#brand");
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click("#tAdd"); await p.click("#kindIn"); await p.click("#tHome"); await p.click("#brand");
 ok(await ev(() => !$("vAdd").hidden && kind === "out" && $("kindOut").getAttribute("aria-pressed") === "true"), "アプリ名を押すと「記録する」の「支出」");
 await p.click("#openSet"); await p.waitForTimeout(200);
 ok(await ev(() => getComputedStyle($("setBg")).position === "static" && document.documentElement.scrollHeight > innerHeight), "設定はページ全体でスクロールする");
@@ -501,7 +512,7 @@ if (recDay) {
 await p.locator("#vCalDay button:has-text('この日の記録を追加')").click(); await p.waitForTimeout(200);
 ok(await ev(() => $("pgView").hidden && $("setBg").hidden && !$("vAdd").hidden && $("date").value), "「この日の記録を追加」で設定を閉じて記録する画面へ");
 // 履歴・予定・振り返りのカレンダーから、カレンダーの表示のページへ
-await p.click("#tFixed"); await p.click('#calSec [data-page="pgView"]'); await p.waitForTimeout(150);
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#calSec [data-page="pgView"]'); await p.waitForTimeout(150);
 ok(await ev(() => !$("pgView").hidden && $("setBg").hidden), "履歴・予定のカレンダーから開ける");
 await p.click("#pgView .setBack"); await p.waitForTimeout(150);
 ok(await ev(() => $("pgView").hidden && !$("vFixed").hidden && !document.body.classList.contains("pageOpen")), "戻ると履歴・予定へ");

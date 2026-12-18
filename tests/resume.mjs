@@ -31,7 +31,7 @@ await p.click("#resumeGo"); await p.waitForTimeout(300);
 ok(await p.isVisible("#bankForm"), "「残高を入れて再開する」で残高の入力を開く");
 // 2. 残高を合わせると差を見せる（財布の推定 ¥9,000 → 実際 ¥6,000）
 await p.fill('#bankInputs input[data-acct="財布"]', "6000"); await p.click("#saveBank"); await p.waitForTimeout(200);
-ok(/推定との差：財布 −¥3,000/.test(await p.textContent("#bankMsg")) && /数えていません/.test(await p.textContent("#bankMsg")), "推定との差を見せる：" + await p.textContent("#bankMsg"));
+ok(/計算との差：財布 −¥3,000/.test(await p.textContent("#bankMsg")) && /数えていません/.test(await p.textContent("#bankMsg")), "推定との差を見せる：" + await p.textContent("#bankMsg"));
 ok(await p.isHidden("#resumeBar"), "残高を入れたら「今日から再開」は消える");
 const exp0 = await ev(() => monthStats(monthKey(todayIso())).exp);
 ok(await ev(() => estimate(todayIso(), Date.now()).vals["財布"]) === 6000, "残高は入れた金額に合う");

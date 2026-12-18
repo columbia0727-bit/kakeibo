@@ -721,3 +721,52 @@ body.lkShown{overflow:hidden}
 /* よく使う記録の名前は2行まで出す（12/18 「朝の缶コー…」と切れていた） */
 .fav .fTop{align-items:flex-start}
 .fav .fTop b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;word-break:break-all}
+/* 設定の項目はグループに分ける（12/18）：お金の置き場所・毎月のこと・データと安全・見た目 */
+.setGrp{margin:18px 4px -10px;font-size:13px;color:var(--muted);font-weight:700}
+.setRowTp{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
+.setRowTp .siTx{display:flex;flex-direction:column;gap:2px}
+.setRowTp small{font-size:12.5px;color:var(--muted)}
+.setMore{margin-top:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:0 14px}
+.setMore>summary{list-style:none;cursor:pointer;padding:12px 26px 12px 0;position:relative;min-height:40px;display:flex;flex-direction:column;gap:2px}
+.setMore>summary::-webkit-details-marker{display:none}
+.setMore>summary::after{content:"";position:absolute;right:4px;top:50%;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg)}
+.setMore[open]>summary::after{transform:translateY(-30%) rotate(-135deg)}
+.setMore>summary h3{margin:0;font-size:16px}
+.setMore>summary small{font-size:12.5px;color:var(--muted)}
+.setMore[open]{padding-bottom:12px}
+html.welcomeOnly .tabs,html.welcomeOnly .view{display:none !important}
+/* はじめの設定（12/18 残高→収入→毎月の引き落とし→カード） */
+.edRow.suAccRow{grid-template-columns:40px minmax(0,1fr) minmax(0,8em)}
+.suPre{margin-bottom:10px}
+.suFxList{display:flex;flex-direction:column;gap:10px}
+.suFxRow{border:1px solid var(--line);border-radius:var(--radius-s);padding:10px;display:flex;flex-direction:column;gap:8px}
+.suFxRow label>span{display:block}
+/* これ買って大丈夫？：一文の答え・払い方（12/18） */
+.buyPayF{margin-top:4px}
+.buyAns{margin:0 0 10px;padding:12px 14px;border-radius:var(--radius-s);font-size:16px;font-weight:700;line-height:1.55;background:var(--surface2);border-left:5px solid var(--muted)}
+.buyAns.ok{border-left-color:var(--good)}
+.buyAns.warn,.buyAns.unknown{border-left-color:var(--accent)}
+.buyAns.short{border-left-color:var(--bad)}
+#buyMore{margin-top:6px}
+/* 記録する画面の上の「使えるお金」1行（12/18） */
+.freeLine{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin:0 0 12px;padding:8px 14px;border:0;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--ink);font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
+.freeLine .chev{color:var(--accent-text);font-size:20px}
+.freeLine.bad #freeLineT{color:var(--bad)}
+/* 履歴・予定：説明は「？」で開く（12/18） */
+.secHead:has(.helpBtn){justify-content:flex-start;align-items:center}
+.secHead:has(.helpBtn)>.link,.secHead:has(.helpBtn)>.miniNav{margin-left:auto}
+.helpBtn{flex:none;width:40px;height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.helpBtn[aria-expanded="true"]{color:var(--accent-text);border-color:var(--accent-text)}
+/* 振り返り：今日まで／月末の見込み、予算はバー1本（12/18） */
+#lMode{margin-bottom:10px}
+.cat.hasBud .bGauge{height:8px}
+.lBud{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin-top:-4px}
+.lBud.warn{color:var(--warn-ink)}
+.lBud.over{color:var(--bad);font-weight:700}
+.budMark{width:18px;height:18px;flex:none}
+.budMark circle{fill:currentColor}
+.budMark path{fill:none;stroke:var(--surface);stroke-width:2.8;stroke-linecap:round}
+.accTotal{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 6px}
+.accTotal .k{font-size:13px;color:var(--muted)}
+.accTotal b{font-size:20px}
+.accTotal .n{font-size:12.5px;color:var(--muted)}

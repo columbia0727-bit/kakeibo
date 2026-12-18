@@ -36,7 +36,7 @@ ok(r.after === 274000, "引き落としが済んだあとの見込みは、次�
 ok(await ev(() => monthStats("2026-12").exp) === 24000 && await ev(() => monthStats("2027-01").exp) === 0, "振り返りは引き落としの月だけに入る");
 // 3. 画面で年1回を登録する
 await load([]);
-await p.click("#tFixed"); await p.click("#addFx2"); await p.waitForTimeout(150);
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="fxSec"]'); await p.click("#addFx2"); await p.waitForTimeout(150);
 ok(await p.isHidden("#fMonthWrap"), "最初は毎月");
 await p.fill("#fName", "車検"); await p.fill("#fAmt", "120000");
 await p.click("#fYearly");

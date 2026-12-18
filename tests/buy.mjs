@@ -61,8 +61,14 @@ r = await judge("財布", 8000, "2026-12-18"); ok(r.level === "ok", "移動の�
 
 // 画面：いつなら買える・並び順・おすすめなし
 await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "8000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(1800);
-const levels = await ev(() => [...document.querySelectorAll("#buyList details")].map(d => d.dataset.level));
-ok(levels.join() === [...levels].sort((a, c) => ({ok: 0, warn: 1, unknown: 2, short: 3}[a] - {ok: 0, warn: 1, unknown: 2, short: 3}[c])).join(), "判定の順に並ぶ：" + levels);
+const levels = await ev(() => [...document.querySelectorAll("#buyList details")].slice(1).map(d => d.dataset.level));
+ok(levels.join() === [...levels].sort((a, c) => ({ok: 0, warn: 1, unknown: 2, short: 3}[a] - {ok: 0, warn: 1, unknown: 2, short: 3}[c])).join(), "選んだ払い方のほかは、判定の順に並ぶ：" + levels);
+ok(await ev(() => { const d = [...document.querySelectorAll("#buyList details")]; return d[0].dataset.method === buy.pay && !d[0].hidden && d.slice(1).every(x => x.hidden); }), "選んだ払い方だけを出し、ほかは畳む");
+ok(await ev(() => { const a = $("buyAns").textContent; return a.startsWith(buy.pay) && /。/.test(a); }), "一番上に一文の答え：" + await p.textContent("#buyAns"));
+await p.click("#buyMore"); ok(await ev(() => [...document.querySelectorAll("#buyList details")].every(x => !x.hidden)) && /閉じる/.test(await p.textContent("#buyMore")), "「ほかの払い方と比べる」で全部出る");
+await p.click("#buyMore");
+await p.click('#buyPays button:has-text("財布")'); await p.waitForTimeout(300);
+ok(await ev(() => document.querySelector("#buyList details").dataset.method === "財布" && document.querySelectorAll("#buyPays button[aria-pressed=true]").length === 1) && /^財布だと足りません（.+）。/.test(await p.textContent("#buyAns")), "払い方を選ぶと答えが変わり、足りない理由が出る：" + await p.textContent("#buyAns"));
 ok(!(await ev(() => /おすすめ/.test($("buyRes").textContent))), "おすすめの印は付けない");
 ok(/12\/18（金）以降なら足りる見込み/.test(await p.textContent('#buyList details[data-method="財布"] .buyEarly')), "いつなら買える：移動の日が出る");
 await p.fill("#buyAmt", "120000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(2500);
@@ -114,14 +120,16 @@ ok(await ev(() => { SIMULATING = true; let threw = false; try { change(st => st.
 ok(await snap() === before, "失敗のあとも保存データが変わらない");
 // この内容で記録する
 await p.click("#buyOpen"); await p.fill("#buyAmt", "30000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(900);
-await p.locator('#buyList details[data-method="銀行"] summary').click(); await p.locator('#buyList details[data-method="銀行"] .btn.secondary').click();
+await p.click('#buyPays button:has-text("銀行")'); await p.waitForTimeout(200); await p.locator('#buyList details[data-method="銀行"] summary').click(); await p.locator('#buyList details[data-method="銀行"] .btn.secondary').click();
 ok(await p.isVisible("#vAdd") && (await p.inputValue("#amt")) === "30,000" && await ev(() => pay === "銀行" && $("date").value === "2026-12-11"), "この内容で記録する：記録画面に入る");
 ok(await snap() === before, "「記録する」を押すまで保存しない");
 // 打っている途中は試算しない（「完了（✓）」・Enter で試算する）。金額の欄と要約は上に残る
-await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "30000"); await p.waitForTimeout(800);
-ok(await p.isHidden("#buyRes"), "打っただけでは試算しない");
-await p.press("#buyAmt", "Enter"); await p.waitForTimeout(300); ok(await p.isVisible("#buyRes") && /足りる見込み \d件/.test(await p.textContent("#buyLive")), "Enter で試算し、判定の要約が出る");
-await p.focus("#buyAmt"); await p.keyboard.press("End"); await p.keyboard.type("0"); await p.waitForTimeout(800);
+await p.click("#tHome"); await p.click("#buyOpen"); await p.fill("#buyAmt", "30000"); await p.waitForTimeout(200);
+ok(await p.isHidden("#buyRes"), "打っている途中は試算しない");
+await p.waitForTimeout(1000); ok(await p.isVisible("#buyRes") && /：(足りる見込み|注意|わからない|足りない)/.test(await p.textContent("#buyLive")), "打ち終えて少し待つと試算し、判定の要約が出る");
+await p.fill("#buyAmt", "20000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(300); ok(/20,000/.test(await p.textContent("#buyFor")), "Enter ですぐ試算する");
+await p.fill("#buyAmt", "30000"); await p.press("#buyAmt", "Enter"); await p.waitForTimeout(300);
+await p.focus("#buyAmt"); await p.keyboard.press("End"); await p.keyboard.type("0"); await p.waitForTimeout(200);
 ok(await ev(() => $("buyRes").classList.contains("stale")) && /完了/.test(await p.textContent("#buyLive")), "金額を変えると前の結果を薄くして、✓を押すよう出す");
 await p.evaluate(() => $("buyAmt").blur()); await p.waitForTimeout(300);
 ok(await ev(() => !$("buyRes").classList.contains("stale")) && /300,000/.test(await p.textContent("#buyFor")), "欄の外を押しても試算する");

@@ -43,7 +43,7 @@ for (const persisted of [false, true]) {
   const txt = (await q.textContent("#installHint")) + (await q.textContent("#persistHint"));
   ok(/ホーム画面から開いています/.test(txt) && !/追加して|追加すると|使えていません/.test(txt), "ホーム画面から開いているとき、設定に「追加して」と出さない（persisted=" + persisted + "）：" + txt);
   await q.click("#setClose"); await q.evaluate(() => openSetup()); await q.waitForTimeout(150);
-  await q.evaluate(() => { su.step = 4; renderSetup(); }).catch(() => {});
+  await q.evaluate(() => { su.step = SU_LAST; renderSetup(); }).catch(() => {});
   ok(!/ホーム画面に追加/.test(await q.textContent("#setupBg")), "はじめの設定の最後にも、ホーム画面に追加をすすめない");
   await c2.close();
 }

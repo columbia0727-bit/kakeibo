@@ -73,7 +73,7 @@ ok(r.free === 100000 && /服（仮）10000@2027-01-12/.test(r.after2) && r.after
 
 // 6. 画面で追加する（過去の日付は入れられない・取り消せる）
 await load([]);
-await p.click("#tFixed"); await p.click("#addTempOut"); await p.waitForTimeout(150);
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#fxNav [data-go="tmpSec"]'); await p.click("#addTempOut"); await p.waitForTimeout(150);
 ok(await p.isVisible("#tmpBg") && await p.getAttribute("#tmpKOut", "aria-pressed") === "true" && await p.isHidden("#tmpRec") && await p.isHidden("#tmpDel"), "支出（仮）の追加を開く");
 await p.fill("#tmpName", "飲み会"); await p.fill("#tmpAmt", "4500");
 await p.click("#tmpSave"); ok(/日を入れて/.test(await p.textContent("#tmpMsg")), "日付がないと保存しない");
@@ -88,7 +88,7 @@ ok(/使えるお金は ¥100,000 → ¥95,500 です/.test(await p.textContent("
 await p.click("#toast .undo"); await p.waitForTimeout(100);
 ok(await ev(() => state.temps.length) === 0, "追加を取り消せる");
 // 収入（仮）
-await p.click("#addTempIn"); await p.waitForTimeout(150);
+await p.click('#fxNav [data-go="tmpSec"]'); await p.click("#addTempIn"); await p.waitForTimeout(150);
 ok(await p.getAttribute("#tmpKIn", "aria-pressed") === "true" && !(await p.textContent("#tmpPays")).includes("カード"), "収入（仮）ではカードを選ばせない");
 await p.fill("#tmpName", "返してもらう"); await p.fill("#tmpAmt", "2000"); await p.fill("#tmpDate", "2026-12-12"); await p.click("#tmpSave"); await p.waitForTimeout(150);
 ok((await fm()).free === 102000, "収入（仮）を保存すると増える");
@@ -121,7 +121,7 @@ ok(await ev(() => state.temps.length) === 0 && await p.isHidden("#tmpBg"), "確�
 // 9. カレンダーに出す・名前の変更についていく・これ買って大丈夫？にも入る
 await load([T("n", "out", "飲み会", 5000, "2026-12-20", "銀行"), T("o", "in", "臨時", 1000, "2026-12-20", "財布")]);
 ok(await ev(() => plannedOn("2026-12-20").filter(x => x.t).length) === 2, "カレンダーのその日の予定に出す");
-await p.click("#tFixed"); await p.click('#pCal button:has-text("20")'); await p.waitForTimeout(150);
+await p.click("#tFixed"); await p.click('#fxNav [data-go="calSec"]'); await p.click('#pCal button:has-text("20")'); await p.waitForTimeout(150);
 ok(/飲み会（仮）/.test(await p.textContent("#pCalDay")), "カレンダーで日を押すと予定（仮）が出る：" + await p.textContent("#pCalDay"));
 ok(await ev(() => usageOf("acc", "銀行")) >= 1 && await ev(() => { applyRenames(state, {"銀行": "メイン"}, {}, {}); return state.temps[0].pay; }) === "メイン", "口座の名前を変えると予定（仮）もついていく");
 await load([T("n", "out", "飲み会", 5000, "2026-12-20", "銀行")]);
