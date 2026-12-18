@@ -42,7 +42,7 @@ ok(/飲み会（仮）5000@2026-12-20/.test(r.before), "これからの引き落
 await p.click("#tHome"); await p.click("#freeBd summary");
 const bd = await p.textContent("#freeBdBody");
 ok(/予定の支出（仮）/.test(bd) && /12\/20 飲み会/.test(bd) && /予定の収入（仮）/.test(bd) && /12\/15 立て替えた分/.test(bd), "計算の内訳に予定（仮）を出す：" + bd);
-ok(/予定（仮）2件を入れた金額です/.test(await p.textContent("#tempNote")) && /入れないと ¥100,000/.test(await p.textContent("#tempNote")), "入れなかった場合の金額も出す：" + await p.textContent("#tempNote"));
+ok(/予定（仮）の支出 −¥5,000・収入 ＋¥3,000を入れた金額です/.test(await p.textContent("#tempNote")) && /入れないと ¥100,000/.test(await p.textContent("#tempNote")), "入れなかった場合の金額も出す：" + await p.textContent("#tempNote"));
 ok(/飲み会（仮）/.test(await p.textContent("#sched")) && /予定（仮）/.test(await p.textContent("#sched")), "これからの引き落としの一覧に出す");
 await p.click('#sched .line.tap:has-text("飲み会")'); await p.waitForTimeout(150);
 ok(await p.isVisible("#tmpBg") && await p.inputValue("#tmpName") === "飲み会", "一覧の予定（仮）を押すと直せる");
@@ -84,7 +84,7 @@ ok(await p.isHidden("#tmpBg") && await ev(() => state.temps.length === 1 && stat
 ok(await ev(() => JSON.parse(localStorage.getItem("kakeibo-v1")).temps.length) === 1, "端末に保存される");
 ok((await fm()).free === 95500, "保存した予定が使えるお金に入る");
 ok(/飲み会/.test(await p.textContent("#temps")) && /財布/.test(await p.textContent("#temps")), "一覧に出る");
-ok(/使えるお金は¥95,500/.test(await p.textContent("#toast")), "保存したあとに使えるお金を知らせる：" + await p.textContent("#toast"));
+ok(/使えるお金は ¥100,000 → ¥95,500 です/.test(await p.textContent("#toast")), "保存したあとに使えるお金の前後を知らせる：" + await p.textContent("#toast"));
 await p.click("#toast .undo"); await p.waitForTimeout(100);
 ok(await ev(() => state.temps.length) === 0, "追加を取り消せる");
 // 収入（仮）

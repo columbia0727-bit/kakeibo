@@ -222,7 +222,9 @@ ok(await ev(() => !/¥\s?[0-9]/.test($("pNow").innerText)), "隠すと使える�
 await p.click("#hideFree");
 ok(await ev(() => /¥[0-9]/.test($("bank").textContent)), "表示に戻すと金額が出る");
 await p.click("#tFixed");
-ok(await ev(() => ![...document.querySelectorAll("#pCal .a")].some(e => /万/.test(e.textContent))), "カレンダーの金額は丸めない");
+ok(await ev(() => ![...document.querySelectorAll("#pCal .a")].some(e => /万/.test(e.textContent) && !/^[0-9]{2,}万$|億/.test(e.textContent))), "カレンダーの金額は10万円未満なら丸めない（10万円からは「27万」）");
+ok(await ev(() => calYen(99999) === "99,999" && calYen(273130) === "27万" && calYen(1862030) === "186万"), "カレンダーの金額の短い書き方");
+ok(await ev(() => [...document.querySelectorAll("#pCal .a")].filter(e => e.textContent).every(e => parseFloat(getComputedStyle(e).fontSize) >= 12)), "カレンダーの金額は12px以上");
 ok(await ev(() => { const r = allRecords().find(x => x.r.cat === "カード払い"); if (!r) return true; const l = recordLine(r); return l.classList.contains("billLine") && /請求/.test(l.textContent) && /支出の合計には入りません/.test(l.textContent); }), "カードの請求は支出と見た目を分ける");
 ok(await ev(() => { const t = state.tx.find(x => x.cat === "カード払い"); if (!t) return true; PCALS[0].d = t.date; PCALS[0].m = monthKey(t.date); renderPlanCal(); return $("pCalDay").textContent.split(t.card + "の").length - 1 === 1; }), "確定した請求を記録と予定に重ねて出さない");
 ok(await ev(() => getComputedStyle($("tAdd").parentElement).backgroundColor.startsWith("rgb(") && getComputedStyle($("fxNav")).backgroundColor.startsWith("rgb(")), "上のタブ・項目ボタンの背景は不透明");

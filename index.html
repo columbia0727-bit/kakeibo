@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612181400">
+<link rel="stylesheet" href="style.css?v=202612181700">
 </head>
 <body>
 <div class="wrap">
@@ -26,9 +26,12 @@
       <img src="icons/icon.svg" alt="" width="28" height="28">
       <h1>My家計簿</h1>
     </div>
+    <div class="appbarR">
+    <button class="iconbtn eyeTop" id="hideTop" type="button" aria-pressed="false" aria-label="すべての画面の金額を隠す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="eyeOpen" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eyeOpen" cx="12" cy="12" r="3"/><path class="eyeShut" d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
     <button class="iconbtn" id="openSet" type="button" aria-label="設定">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
+    </div>
   </header>
 
   <section class="welcome" id="welcome" hidden>
@@ -80,10 +83,10 @@
   <nav class="tabs" role="tablist" aria-label="画面">
     <button type="button" role="tab" id="tAdd" aria-controls="vAdd" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>記録する</button>
     <button type="button" role="tab" id="tFixed" aria-controls="vFixed" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>履歴・予定</button>
-    <button type="button" role="tab" id="tHome" aria-controls="vHome" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>確認</button>
+    <button type="button" role="tab" id="tHome" aria-controls="vHome" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>お金の状況</button>
   </nav>
 
-  <!-- 確認 -->
+  <!-- お金の状況 -->
   <div class="view" id="vHome" role="tabpanel" aria-labelledby="tHome" hidden>
     <div class="seg" role="group" aria-label="確認の表示">
       <button type="button" id="cNow" aria-pressed="true">使えるお金</button>
@@ -198,6 +201,7 @@
         <button class="btn ghost" id="clearAdd" type="button">クリア</button>
         <button class="btn primary" id="save" type="button">記録する</button>
       </div>
+      <button class="link left" id="addToTemp" type="button">＋ 先の予定（飲み会など）は「予定（仮）」で入れる</button>
       <div id="balAsk" class="delAsk soft" hidden><p id="balAskText"></p><div class="btns"><button class="btn ghost small" id="balAskNo" type="button">まだ（残高から引く）</button><button class="btn primary small" id="balAskYes" type="button">反映済み（残高は変えない）</button></div></div>
       <div id="bigAsk" class="delAsk soft" hidden><p id="bigAskText"></p><div class="btns"><button class="btn ghost small" id="bigNo" type="button">直す</button><button class="btn primary small" id="bigYes" type="button">このまま記録する</button></div></div>
       <div id="saveMsg" class="msg" hidden></div>
@@ -230,7 +234,7 @@
       <div class="secHead"><h2 id="pcalH">カレンダー</h2>
         <div class="miniNav"><button class="iconbtn" id="pcalPrev" type="button" aria-label="前の月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><span class="num" id="pcalM"></span><button class="iconbtn" id="pcalNext" type="button" aria-label="次の月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div>
       </div>
-      <p class="hint">日付をタップすると、その日の記録と予定が出ます。タップして修正できます。数字はその日に使った金額。<span class="dotI"></span>は収入、<span class="dotO"></span>は引き落としの日です</p>
+      <p class="hint">日付をタップすると、その日の記録と予定が出ます。タップして修正できます。数字はその日に使った金額（10万円からは「27万」のように短く出します）。<span class="dotI"></span>は収入、<span class="dotO"></span>は引き落としの日です</p>
       <div class="cal" id="pCal"></div>
       <div class="stack" id="pCalDay"></div>
       <button class="link left" data-page="pgView" type="button">週のはじまり（日曜・月曜）を変える ›</button>
@@ -762,7 +766,7 @@
       </section>
       <section class="gCard">
         <h3><span class="gIco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></span>便利な機能</h3>
-        <div class="gRow"><b>これ買って大丈夫？</b><span>「確認」→「使えるお金」のボタンから。金額を入れると、口座・カードごとに次の収入まで足りる見込みかを出します。試算するだけで、何も保存しません。</span></div>
+        <div class="gRow"><b>これ買って大丈夫？</b><span>「お金の状況」→「使えるお金」のボタンから。金額を入れると、口座・カードごとに次の収入まで足りる見込みかを出します。試算するだけで、何も保存しません。</span></div>
         <div class="gRow"><b>口座ごとのお金・移動プラン</b><span>口座ごとに、引き落とし予定・残り・足りない分を色で見せます。足りなくなる口座があれば、どこからいつまでにいくら移せばよいかを出します。</span></div>
         <div class="gRow"><b>残高を合わせる・今日から再開</b><span>記録を忘れても大丈夫です。「記録する」→「残高を更新する」で今の残高を入れれば、そこから計算し直します。推定との差は支出には数えません。</span></div>
         <div class="gRow"><b>年1回の固定費</b><span>自動車税などは、固定費で「年1回」を選びます。毎月12分の1ずつ「使えるお金」から先に取り分けて計算します。</span></div>
@@ -795,6 +799,13 @@
     <button class="guideLink sub" id="openFb" type="button" hidden><b>不具合・改善案を送る</b><span>おかしな動き・使いにくいところ・ほしい機能を、アプリを作った人に知らせます</span></button>
     <button class="guideLink sub" id="stSample" type="button"><b>サンプルを見る（別のページ）</b><span id="stSampleHint">架空のデータで全部の機能を試せます。別のページで開くので、あなたのデータはそのまま残ります。</span></button>
 
+
+    <h3 id="secTabPos">タブの位置（お試し中）</h3>
+    <div class="seg" role="group" aria-label="タブの位置">
+      <button type="button" id="tpTop" aria-pressed="true">画面の上</button>
+      <button type="button" id="tpBottom" aria-pressed="false">画面の下</button>
+    </div>
+    <p class="hint" id="tpHint">「画面の下」にすると、「記録する」「履歴・予定」「お金の状況」のタブが親指の届く下に並び、画面を左右にスワイプしてもタブを移れます。スマホで開いているときだけ下に出ます。</p>
 
     <h3 id="secApp">ホーム画面に追加</h3>
     <p class="hint" id="installHint">ホーム画面に追加すると、アプリのようにアイコンから開けて、電波がないところでも使えます。iPhone のブラウザ（Safari・Chrome など）では、しばらく開かないとサイトのデータが消されることがありますが、ホーム画面に追加すると消えにくくなります。<br>・iPhone：Safari の共有ボタン（<span class="shareIco" role="img" aria-label="共有ボタンのマーク"></span>）→「ホーム画面に追加」<br>・iPhone の Chrome：アドレス欄の右の共有ボタン →「ホーム画面に追加」<br>・Android：Chrome の右上のメニュー（点が縦に3つ）→「ホーム画面に追加」</p>
@@ -851,7 +862,7 @@
 <div class="sheetBg fullPage page setPage" id="pgBudget" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="secBudget">
     <div class="setTop"><div class="top"><button class="btn ghost small setBack" type="button">‹ 戻る</button><h2 id="secBudget" class="sheetTitle">月の予算</h2></div></div>
-    <p class="hint">カテゴリごとに1か月に使う上限を入れると、「確認」の「今月の使い道」に残りが出ます。80%を使うと黄色、超えると赤で知らせます。空にすると予算なしです。入れた金額はすぐに保存されます。</p>
+    <p class="hint">カテゴリごとに1か月に使う上限を入れると、「お金の状況」の「今月の使い道」に残りが出ます。80%を使うと黄色、超えると赤で知らせます。空にすると予算なしです。入れた金額はすぐに保存されます。</p>
     <div class="budgetEd" id="stBudget"></div>
     <div id="budgetMsg" class="msg" hidden></div>
 
@@ -919,6 +930,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612181400"></script>
+<script src="app.js?v=202612181700"></script>
 </body>
 </html>
