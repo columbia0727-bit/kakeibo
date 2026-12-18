@@ -17,7 +17,7 @@
 <title>My家計簿 ― 次の収入まで使えるお金がわかる</title>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-kaku-gothic-new-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=202612171530">
+<link rel="stylesheet" href="style.css?v=202612181300">
 </head>
 <body>
 <div class="wrap">
@@ -106,7 +106,10 @@
         <div id="shortWarn" class="note bad" hidden><span id="shortText"></span><button class="noteLink" id="shortMove" type="button">移動プランを見る ›</button></div>
         <div id="freeWarn" class="note" hidden></div>
         <div id="fxWarn" class="note" hidden>固定費（家賃・サブスクなど）がまだ登録されていないので、計算に入っていません。<button class="noteLink" id="fxWarnAdd" type="button">固定費を追加する ›</button></div>
+        <div id="tempNote" class="note" hidden><span id="tempNoteText"></span></div>
+        <div id="tempPast" class="note" hidden><span id="tempPastText"></span><button class="noteLink" id="tempPastGo" type="button">予定（仮）を見る ›</button></div>
         <div class="after" id="afterBox" hidden><span class="afterK" id="afterK"></span><span id="afterH"></span><span>使えるお金 <b class="num" id="afterAmt"></b><span class="muted" id="afterDay"></span></span></div>
+        <button class="heroLink" id="tempAdd" type="button">＋ 予定の支出・収入（仮）を入れて計算する ›</button>
         <button class="heroLink" id="goIncome" type="button">収入の予定・先取り貯金を設定する ›</button>
       </section>
       <section aria-labelledby="accH" id="accSec" hidden>
@@ -220,7 +223,7 @@
   <!-- 履歴・予定 -->
   <div class="view" id="vFixed" role="tabpanel" aria-labelledby="tFixed" hidden>
     <nav class="subNav" id="fxNav" aria-label="履歴・予定の項目">
-      <button type="button" data-go="calSec">カレンダー</button><button type="button" data-go="recSec">記録</button><button type="button" data-go="incSec">収入</button><button type="button" data-go="billSec">カード</button><button type="button" data-go="fxSec">固定費</button>
+      <button type="button" data-go="calSec">カレンダー</button><button type="button" data-go="recSec">記録</button><button type="button" data-go="tmpSec">予定</button><button type="button" data-go="incSec">収入</button><button type="button" data-go="billSec">カード</button><button type="button" data-go="fxSec">固定費</button>
     </nav>
     <section aria-labelledby="pcalH" id="calSec">
       <div class="secHead"><h2 id="pcalH">カレンダー</h2>
@@ -235,6 +238,15 @@
       <div class="secHead"><h2 id="recH">最近の記録</h2><button class="link" id="moreTx" type="button">すべて見る・探す</button></div>
       <p class="hint">タップすると修正・削除できます</p>
       <div class="ledger" id="ledger"></div>
+    </section>
+    <section aria-labelledby="tmpH" id="tmpSec">
+      <h2 id="tmpH">予定の支出・収入（仮）</h2>
+      <p class="hint">来月の飲み会・旅行・返してもらうお金など、これからの見込みを仮で入れておくと「使えるお金」の計算に入ります。記録ではないので、振り返りや残高には入りません</p>
+      <div class="ledger" id="temps"></div>
+      <div class="btns">
+        <button class="btn ghost small" id="addTempOut" type="button">＋ 予定の支出</button>
+        <button class="btn ghost small" id="addTempIn" type="button">＋ 予定の収入</button>
+      </div>
     </section>
     <section aria-labelledby="incH" id="incSec">
       <div class="secHead"><h2 id="incH">収入の予定</h2><button class="link" data-page="pgInc" type="button">すべて見る</button></div>
@@ -461,6 +473,32 @@
       <button class="btn danger solid" id="fDelYes" type="button">本当に削除する</button>
     </div>
     <div id="fMsg" class="msg" hidden></div>
+  </div>
+</div>
+
+<!-- 予定の支出・収入（仮） -->
+<div class="sheetBg" id="tmpBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tmpEditH">
+    <div class="top"><h2 id="tmpEditH" class="sheetTitle">予定（仮）を追加する</h2><button class="btn ghost small" id="tmpClose" type="button">閉じる</button></div>
+    <div class="seg" role="group" aria-label="予定の種類">
+      <button type="button" id="tmpKOut" aria-pressed="true">支出</button>
+      <button type="button" id="tmpKIn" aria-pressed="false">収入</button>
+    </div>
+    <div class="row2">
+      <label for="tmpName">内容<input id="tmpName" placeholder="例：飲み会" autocomplete="off"></label>
+      <label for="tmpAmt">金額（円）<input id="tmpAmt" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+    </div>
+    <label for="tmpDate" id="tmpDateL">使う日<input id="tmpDate" type="date"></label>
+    <div class="field"><span class="label" id="tmpPayL">支払方法</span><div class="chips" id="tmpPays"></div></div>
+    <p class="hint" id="tmpHint"></p>
+    <button class="btn primary" id="tmpSave" type="button">追加する</button>
+    <button class="btn secondary" id="tmpRec" type="button">実際に使ったので記録する</button>
+    <button class="btn danger" id="tmpDel" type="button">この予定を削除する</button>
+    <div class="btns" id="tmpDelConfirm" hidden>
+      <button class="btn ghost" id="tmpDelNo" type="button">やめる</button>
+      <button class="btn danger solid" id="tmpDelYes" type="button">本当に削除する</button>
+    </div>
+    <div id="tmpMsg" class="msg" hidden></div>
   </div>
 </div>
 
@@ -880,6 +918,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612171530"></script>
+<script src="app.js?v=202612181300"></script>
 </body>
 </html>

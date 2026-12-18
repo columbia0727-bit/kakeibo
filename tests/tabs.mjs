@@ -102,6 +102,18 @@ await p.fill("#buyAmt", "300000000"); await p.keyboard.press("Enter"); await p.w
 if (await p.isVisible("#buyBigYes")) { await p.click("#buyBigYes"); await p.waitForTimeout(300); }
 { const out = await p.evaluate(OUT); if (out.length) bad.push(`これ買って大丈夫？ で文字がはみ出す：${out.slice(0, 5).join(", ")}`); }
 await p.click("#buyClose"); await p.waitForTimeout(200);
+// 予定（仮）の入力（支出・収入）も同じように確かめる
+for (const k of ["tmpKOut", "tmpKIn"]) {
+  await p.evaluate(k => { showTab("tFixed"); openTemp(state.temps[0]); $(k).click(); }, k); await p.waitForTimeout(150);
+  const small = await p.evaluate(SMALL), tiny = await p.evaluate(TINY), out = await p.evaluate(OUT);
+  if (small.length) bad.push(`予定（仮）${k} の押す所が小さい：${small.slice(0, 5).join(", ")}`);
+  if (tiny.length) bad.push(`予定（仮）${k} に12px未満の文字：${tiny.slice(0, 5).join(", ")}`);
+  if (out.length) bad.push(`予定（仮）${k} で文字がはみ出す：${out.slice(0, 5).join(", ")}`);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+}
+// 履歴・予定の項目ボタンは、横に送らなくても全部見える（12/18 「予定」を足したとき、スマホ幅で「固定費」が切れた）
+await p.evaluate(() => showTab("tFixed")); await p.waitForTimeout(150);
+if (await p.evaluate(() => { const n = $("fxNav"); return n.scrollWidth > n.clientWidth + 1 || [...n.querySelectorAll("button")].some(b => b.getBoundingClientRect().height > 48); })) bad.push("履歴・予定の項目ボタンが1行に収まらない");
 // 設定のトップと専用ページも同じように確かめる
 for (const pg of ["setBg", "pgAcc", "pgCard", "pgCat", "pgBudget", "pgInc", "pgFx", "pgLock", "pgData"]) {
   await p.evaluate(pg => { closeSetPages(); if (pg === "setBg") openSettings(); else openSetPage(pg); }, pg); await p.waitForTimeout(150);

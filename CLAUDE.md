@@ -15,6 +15,7 @@
 - 不具合・改善案は Googleフォームに送る（`FEEDBACK` に formResponse と entry 番号）。送るのは利用者が内容を見て「送る」を押したときだけ。家計簿のデータは入れない。エラーのときも自動では送らず「報告する」を出すだけ（docs/specs/feedback.md）。
 - 「これ買って大丈夫？」の試算（`simulate()`）は state の写しで計算し、試算中（`SIMULATING`）は `change()` が保存しない。試算の結果は「使えるお金」と同じ `freeMoney()` で出す（計算を2か所に書かない）。仕様は docs/specs/buy-check.md。
 
+- 予定の支出・収入（仮）は `state.temps`（version 7、docs/specs/temps.md）。記録ではないので `monthStats()`・`estimate()`（残高）には入れず、`freeMoney()`（`schedule()` と予定の収入）にだけ入れる。今日以降の日付の分だけ数え、過ぎた分は知らせる。収入（仮）で「次の収入日」を変えない。記録に変えるときは `recordTemp()` → `saveAdd()` が同じ保存で予定から外す（二重に数えない）。口座・カードの名前の変更は `applyRenames()` でついていく。
 - 開く前の確認（docs/specs/open-check.md）：起動は `gateCheck()` → `boot()`。保存できず読めるデータもないときは `#gateScr` で止める（入力させない）。アプリの中のブラウザは `inAppName()` で見分け、X の iPhone 版はリンクの `?from=x` で聞く。iPhone 向けの文言は Safari だけでなく Chrome も含める（iPhone の Chrome も7日で消える対象）。
 
 ## 仕様書
@@ -24,7 +25,7 @@
 - 実在の銀行名・実際の金額・メールアドレス・スプレッドシートのIDなどは入れない。既定の口座は「メイン銀行, PayPay, 現金」。
 
 ## 直したら、言われなくても必ずテストする
-- 公開（main に push）する前に `sh tests/run.sh` を実行し、すべて合格してから公開する（flows・tabs・buy・pressed・safari・lock・move・resume・yearly・budget・feedback・gate）。
+- 公開（main に push）する前に `sh tests/run.sh` を実行し、すべて合格してから公開する（flows・tabs・buy・pressed・safari・lock・move・resume・yearly・budget・feedback・gate・temps）。
 - 不具合を1つ直したら、同じ仕組み・同じ部品を使っている所を全画面で探して一緒に直す（例：選択ボタン、項目ボタン、「＋新しく作る」）。見つけた種類の確認は tests/ に足して、二度と起きないようにする。
 - スマホ幅（390px）と PC 幅（1280px）の両方で見た目も確かめる。
 
@@ -37,6 +38,7 @@
 - 選択肢があるところは、どの画面でも「＋ 新しく作る」で口座・カード・カテゴリを作れるようにする。
 - 「ホーム画面に追加」のお知らせ・文言は、ホーム画面から開いているとき（`standalone()`）に「追加してください」と出さない（12/11 矛盾した文言が出た）。
 - 丸の中のアイコン（!・番号・絵文字）は文字で描かず SVG にし、行とは flex の align-items:center でそろえる（Mac/iPhone のフォントで下にずれた, 12/10）。
+- 履歴・予定の項目ボタン（6つ）は、幅の狭いスマホでも横に送らず1行に収める（tests/tabs.mjs。12/18 「予定」を足したとき「固定費」が切れた）。項目を足すときは文字数に気をつける。
 - 文字は12px以上、押す所は高さ40px以上（tests/tabs.mjs で確認。12/10 に全体を1段階大きくした）。
 - 日付・月はカレンダーのような表から選ぶ。設定は全画面のページ。一覧の × は左端。
 

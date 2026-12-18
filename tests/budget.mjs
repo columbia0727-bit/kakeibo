@@ -30,7 +30,7 @@ const load = async (budgets, version) => {
 };
 // 1. 古いデータ（version 5、予算なし）はそのまま読めて、予算は空
 await load(null, 5);
-ok(await ev(() => JSON.stringify(S().budgets)) === "{}" && await ev(() => state.version) === 6, "version 5 のデータは予算なしで読み込む");
+ok(await ev(() => JSON.stringify(S().budgets)) === "{}" && await ev(() => state.version === VERSION && VERSION >= 6), "version 5 のデータは予算なしで読み込む");
 ok(await ev(() => !!localStorage.getItem("kakeibo-backup")), "形が変わるときは元のデータを保管する");
 await p.click("#tHome");
 ok(await p.isHidden("#budgets") || await ev(() => !$("budgets").children.length), "予算がなければ予算の一覧は出さない");
